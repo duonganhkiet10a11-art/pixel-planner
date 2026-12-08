@@ -118,7 +118,7 @@ export function InteractiveProfessionShowcase({
                 key={name}
                 type="button"
                 onClick={() => handleSelectAi(name)}
-                className={`min-h-[38px] rounded-full px-3.5 text-xs font-semibold transition-all sm:min-h-[34px] ${
+                className={`min-h-[44px] rounded-full px-3.5 text-xs font-semibold transition-all sm:min-h-[34px] ${
                   active
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -186,7 +186,7 @@ export function InteractiveProfessionShowcase({
                   <button
                     type="button"
                     onClick={() => setScheduled(false)}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)]"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:min-h-[38px]"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Hoàn tác</span>

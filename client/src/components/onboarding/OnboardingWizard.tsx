@@ -108,9 +108,9 @@ export function OnboardingWizard({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 12, scale: 0.98 }}
           transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-          className="luxury-glass max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl p-4 shadow-2xl sm:p-6"
+          className="luxury-glass flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl p-4 shadow-2xl sm:p-6"
         >
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex shrink-0 items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
                 <Sparkles className="h-4 w-4" strokeWidth={1.6} />
@@ -135,7 +135,7 @@ export function OnboardingWizard({
             </button>
           </div>
 
-          <div className="mt-3 grid grid-cols-4 gap-1.5" aria-hidden="true">
+          <div className="mt-3 grid shrink-0 grid-cols-4 gap-1.5" aria-hidden="true">
             {([1, 2, 3, 4] as const).map((s) => (
               <div
                 key={s}
@@ -146,20 +146,21 @@ export function OnboardingWizard({
             ))}
           </div>
 
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={step}
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-4"
-            >
-              <OnboardingStepContent step={step} form={form} onPatch={patchForm} />
-            </motion.div>
-          </AnimatePresence>
+          <div data-lenis-prevent className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={step}
+                initial={{ opacity: 0, x: 10 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -10 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <OnboardingStepContent step={step} form={form} onPatch={patchForm} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+          <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
             <button
               type="button"
               disabled={saving}

@@ -119,7 +119,7 @@ export function AiCompanionStage({
           disabled={isAiThinking}
           onClick={onOpenStudio}
           title="Tùy chỉnh Người bạn AI & Ngữ cảnh"
-          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[30px]"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[30px] sm:px-2.5"
         >
           <SlidersHorizontal className="h-3 w-3" strokeWidth={1.6} />
           <span className="hidden sm:inline">Tùy chỉnh</span>
@@ -143,7 +143,7 @@ export function AiCompanionStage({
                 disabled={isAiThinking}
                 onClick={() => onChangeProvider(id)}
                 title={`${shortLabel} (${ok ? 'Đã kết nối' : 'Chưa sẵn sàng'})`}
-                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-all disabled:opacity-45 sm:min-h-[28px] ${
+                className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-all disabled:opacity-45 sm:min-h-[28px] ${
                   active
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -168,7 +168,7 @@ export function AiCompanionStage({
             onClick={onClearMessages}
             title="Làm mới hội thoại"
             aria-label="Làm mới hội thoại"
-            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[30px] sm:min-w-0 sm:px-2.5"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[30px] sm:min-w-0 sm:px-2.5"
           >
             <RotateCcw className="h-3 w-3" strokeWidth={1.6} />
             <span className="hidden md:inline">Làm mới</span>

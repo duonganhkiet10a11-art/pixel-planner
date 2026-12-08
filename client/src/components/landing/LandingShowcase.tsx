@@ -97,7 +97,7 @@ export function LandingShowcase({
             </div>
 
             {canReturnToWorkspace ? (
-              <ShimmerButton type="button" onClick={onEnterWorkspace} className="min-h-[40px] px-3.5 py-1.5 text-xs font-semibold">
+              <ShimmerButton type="button" onClick={onEnterWorkspace} className="min-h-[44px] px-3.5 py-1.5 text-xs font-semibold sm:min-h-[40px]">
                 <span>Quay lại Workspace</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.7} />
               </ShimmerButton>
@@ -105,7 +105,7 @@ export function LandingShowcase({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="ceramic-surface inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)]"
+                className="ceramic-surface inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] sm:min-h-[40px]"
               >
                 <LogIn className="h-3.5 w-3.5" strokeWidth={1.6} />
                 <span>Đăng nhập</span>
@@ -168,7 +168,7 @@ export function LandingShowcase({
               <button
                 type="button"
                 onClick={scrollToDemo}
-                className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-xs font-semibold text-[var(--accent-primary)] hover:underline"
               >
                 <ArrowDown className="h-3.5 w-3.5" />
                 <span>Xem thử AI chia lịch ngay bên dưới</span>

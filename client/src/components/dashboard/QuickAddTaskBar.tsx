@@ -152,7 +152,7 @@ export function QuickAddTaskBar({
             key={tpl.title}
             type="button"
             onClick={() => applyTemplate(tpl)}
-            className="min-h-[34px] rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1 text-left text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+            className="min-h-[44px] rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1 text-left text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[34px]"
           >
             + {tpl.title}
           </button>

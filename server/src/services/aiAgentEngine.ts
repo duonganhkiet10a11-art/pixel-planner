@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { GoogleGenAI, Type, type FunctionDeclaration } from '@google/genai';
 import type { ChatMessage, Task } from '@prisma/client';
 import type { AIVibe, AiProvider } from '../schemas/apiSchemas';
@@ -47,9 +48,16 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
+function resolveLoopback(url: string): string {
+  if (fs.existsSync('/.dockerenv')) {
+    return url.replace(/^http:\/\/(127\.0\.0\.1|localhost)(?=[:/]|$)/i, 'http://host.docker.internal');
+  }
+  return url;
+}
+
 function buildProviderChain(aiProvider: AiProvider, localAiUrl: string, localAiModel: string): ProviderAttempt[] {
-  const freellmUrl = aiProvider === 'freellmapi' ? localAiUrl : 'http://localhost:3002/v1';
-  const ollamaUrl = aiProvider === 'ollama' ? localAiUrl : 'http://localhost:11434/v1';
+  const freellmUrl = resolveLoopback(aiProvider === 'freellmapi' ? localAiUrl : 'http://localhost:3002/v1');
+  const ollamaUrl = resolveLoopback(aiProvider === 'ollama' ? localAiUrl : 'http://localhost:11434/v1');
   const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
   const chain: ProviderAttempt[] = [];
 

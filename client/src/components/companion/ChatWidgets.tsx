@@ -199,7 +199,7 @@ export function ChatInputForm({
             <button
               type="button"
               onClick={onAbort}
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-500 hover:text-white"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-500 hover:text-white sm:min-h-[38px]"
             >
               <Square className="h-3 w-3 fill-current" />
               <span>Dừng</span>
@@ -208,7 +208,7 @@ export function ChatInputForm({
             <ShimmerButton
               type="submit"
               disabled={!draft.trim() || disabled}
-              className="min-h-[40px] min-w-[44px] rounded-xl px-3.5 text-xs"
+              className="min-h-[44px] min-w-[44px] rounded-xl px-3.5 text-xs sm:min-h-[38px]"
               aria-label="Gửi lệnh cho AI Agent"
             >
               <Send className="h-3.5 w-3.5" />

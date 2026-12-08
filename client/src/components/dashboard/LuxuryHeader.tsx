@@ -154,7 +154,7 @@ export function LuxuryHeader({
             onClick={() => onChangeTab(activeTab === 'calendar' ? 'today' : 'calendar')}
             aria-label="Mở Lịch & Ngày quan trọng"
             title="Lịch & Ngày quan trọng"
-            className={`ceramic-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors lg:hidden ${
+            className={`ceramic-surface flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 lg:hidden ${
               activeTab === 'calendar' ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'
             }`}
           >
@@ -177,7 +177,7 @@ export function LuxuryHeader({
             {sfxEnabled ? <Volume2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.6} /> : <VolumeX className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.6} />}
           </button>
 
-          <div className="ceramic-surface flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)]">
+          <div className="ceramic-surface flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9">
             <span className={`h-2 w-2 shrink-0 rounded-full ${isConnected ? 'animate-pulse bg-emerald-500' : 'bg-amber-400'}`} />
             <span className="font-mono-num">
               {isConnected ? (

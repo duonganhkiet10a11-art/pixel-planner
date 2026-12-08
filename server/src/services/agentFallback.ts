@@ -33,10 +33,11 @@ export async function runOfflineAgentFallback(
   }
 
   const wantsCreate = /^(tạo|thêm|lên|nhắc)\b/.test(lower);
-  const wantsSchedule = /chia lịch|time.?block|sắp xếp|xếp lịch|tự động/.test(lower);
+  const wantsSchedule = /chia lịch|tự\s*chia\s*(giờ|lịch)|chia\s*giờ|time.?block|sắp xếp|xếp lịch|tự động/.test(lower);
   if (wantsCreate) {
     const body = text
       .replace(/^(tạo|thêm|lên|nhắc)\b/i, '')
+      .replace(/\b(và\s+)?(tự\s*)?(chia\s*(giờ|lịch)|sắp\s*xếp\s*lịch)\b.*$/i, '')
       .replace(/\b(\d+\s*)?(các|những)?\s*(task|việc|công việc|lịch)\b/gi, '')
       .replace(/\b(giúp tôi|cho tôi|hôm nay)\b/gi, '')
       .replace(/^[\s:,-]+/, '')

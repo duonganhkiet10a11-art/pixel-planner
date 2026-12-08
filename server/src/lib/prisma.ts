@@ -4,7 +4,8 @@ export const prisma = new PrismaClient();
 
 async function initSqlitePragmas(): Promise<void> {
   try {
-    await prisma.$queryRawUnsafe('PRAGMA journal_mode = WAL;');
+    // Use DELETE mode so Docker Windows bind mounts never hit WAL shared-memory I/O errors
+    await prisma.$queryRawUnsafe('PRAGMA journal_mode = DELETE;');
     await prisma.$queryRawUnsafe('PRAGMA busy_timeout = 5000;');
   } catch (err) {
     console.warn('[prisma] SQLite PRAGMA setup skipped:', (err as Error).message);

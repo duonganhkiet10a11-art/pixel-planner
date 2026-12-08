@@ -142,7 +142,7 @@ export function SortableTaskRow({
           {...attributes}
           {...listeners}
           aria-label="Kéo để sắp xếp"
-          className="flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[var(--text-muted)] opacity-45 transition-opacity hover:opacity-100 active:cursor-grabbing sm:mt-0.5 sm:h-6 sm:w-5"
+          className="flex h-11 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[var(--text-muted)] opacity-45 transition-opacity hover:opacity-100 active:cursor-grabbing sm:mt-0.5 sm:h-6 sm:w-5"
         >
           <GripVertical className="h-3.5 w-3.5" strokeWidth={1.6} />
         </button>
@@ -212,7 +212,7 @@ export function SortableTaskRow({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={`Tùy chọn cho ${task.title}`}
               aria-expanded={mobileMenuOpen}
-              className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] md:hidden"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] md:hidden"
             >
               <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
             </button>
@@ -276,7 +276,7 @@ export function SortableTaskRow({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className={`mt-1 block w-full text-left text-xs transition-colors ${
+            className={`mt-1 flex min-h-[44px] w-full items-center text-left text-xs transition-colors sm:block sm:min-h-0 ${
               expanded
                 ? 'whitespace-pre-wrap break-words leading-relaxed text-[var(--text-secondary)]'
                 : 'truncate text-[var(--text-muted)] hover:text-[var(--text-secondary)]'

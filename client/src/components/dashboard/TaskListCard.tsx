@@ -151,7 +151,7 @@ export const TaskListCard = memo(function TaskListCard({
                   key={item.id}
                   type="button"
                   onClick={() => setDensity(item.id)}
-                  className={`min-h-[34px] rounded-full px-3 py-0.5 transition-colors ${
+                  className={`min-h-[44px] rounded-full px-3 py-0.5 transition-colors sm:min-h-[34px] ${
                     active
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -201,7 +201,7 @@ export const TaskListCard = memo(function TaskListCard({
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`relative min-h-[38px] flex-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[34px] sm:flex-initial sm:px-3 sm:text-xs ${
+              className={`relative min-h-[44px] flex-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[34px] sm:flex-initial sm:px-3 sm:text-xs ${
                 active
                   ? 'text-[var(--accent-contrast)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

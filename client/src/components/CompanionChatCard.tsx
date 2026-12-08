@@ -77,7 +77,7 @@ export function CompanionChatCard({
     <BentoCard
       hoverable={false}
       padding="none"
-      className="flex min-h-[520px] flex-col gap-3 p-3.5 sm:p-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[600px]"
+      className="flex min-h-[520px] min-w-0 max-w-full flex-col gap-3 overflow-hidden p-3.5 sm:p-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[600px]"
     >
       <AiCompanionStage
         companionName={displayName}
