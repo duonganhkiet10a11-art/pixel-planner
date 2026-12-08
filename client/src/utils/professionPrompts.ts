@@ -129,8 +129,8 @@ export const PROFESSION_OPTIONS: Record<Profession, ClientProfessionOption> = {
   },
   FITNESS_LIFESTYLE: {
     id: 'FITNESS_LIFESTYLE',
-    label: 'Gymer / Kỷ luật bản thân',
-    shortLabel: 'Fitness',
+    label: 'Thể hình & Đời sống',
+    shortLabel: 'Sức khỏe',
     description: 'Cân bằng công việc, lịch tập, Macro & Streak kỷ luật',
     keywords: 'Set · Cardio · Recovery',
     greeting: 'Giữ vững nhịp sinh học, cân bằng tập luyện, dinh dưỡng và công việc hôm nay.',

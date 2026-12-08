@@ -13,8 +13,8 @@ function getVietnamToday(): string {
 
 const SAMPLE_TASKS = [
   {
-    title: 'Review Pull Request & dọn tech debt buổi sáng',
-    description: 'Kiểm tra các PR tồn đọng và refactor module auth.',
+    title: 'Xử lý đầu việc ưu tiên cao buổi sáng',
+    description: 'Hoàn thành phần việc đòi hỏi tập trung sâu trong giờ vàng.',
     category: 'WORK',
     priority: 'HIGH',
     dueTime: '09:00',
@@ -23,8 +23,8 @@ const SAMPLE_TASKS = [
     orderIndex: 0,
   },
   {
-    title: 'Học TypeScript nâng cao & Prisma ORM',
-    description: 'Đọc tài liệu về type inference và tối ưu query SQLite.',
+    title: 'Đọc tài liệu & cập nhật kiến thức chuyên môn',
+    description: 'Dành 45 phút nghiên cứu và ghi chú các điểm trọng tâm.',
     category: 'STUDY',
     priority: 'HIGH',
     dueTime: '14:00',
@@ -33,8 +33,8 @@ const SAMPLE_TASKS = [
     orderIndex: 1,
   },
   {
-    title: 'Tập gym buổi chiều: Ngực + Vai + Cardio 20p',
-    description: 'Khởi động kỹ khớp vai trước khi vào bài chính.',
+    title: 'Vận động nhẹ & thư giãn cuối chiều',
+    description: 'Đi bộ hoặc giãn cơ 30 phút để tái tạo năng lượng.',
     category: 'HEALTH',
     priority: 'MEDIUM',
     dueTime: '17:30',
@@ -44,7 +44,7 @@ const SAMPLE_TASKS = [
   },
   {
     title: 'Uống đủ 2 lít nước trong ngày',
-    description: 'Chia đều 8 cốc nước, đặt bình ngay cạnh bàn làm việc.',
+    description: 'Chia đều các lần uống nước giữa các phiên tập trung.',
     category: 'HEALTH',
     priority: 'LOW',
     dueTime: '12:00',
@@ -53,8 +53,8 @@ const SAMPLE_TASKS = [
     orderIndex: 3,
   },
   {
-    title: 'Dọn dẹp góc làm việc & chuẩn bị đồ cho ngày mai',
-    description: 'Lau bàn phím, sắp xếp dây sạc và ghi nhanh 3 việc ưu tiên.',
+    title: 'Tổng kết ngày & chuẩn bị 3 ưu tiên cho ngày mai',
+    description: 'Rà soát lịch trình và thu gọn không gian làm việc trước khi nghỉ.',
     category: 'PERSONAL',
     priority: 'MEDIUM',
     dueTime: '21:00',
@@ -64,7 +64,7 @@ const SAMPLE_TASKS = [
   },
   {
     title: 'Gọi điện hỏi thăm gia đình cuối tuần',
-    description: 'Chia sẻ kế hoạch tháng mới và đặt lịch về thăm nhà.',
+    description: 'Chia sẻ kế hoạch tuần mới và dành thời gian kết nối.',
     category: 'PERSONAL',
     priority: 'LOW',
     dueTime: '20:00',
@@ -75,39 +75,16 @@ const SAMPLE_TASKS = [
 ];
 
 const MOTIVATION_QUOTES = [
-  // IT_CODER (15)
-  { vibe: 'IT_CODER', context: 'TASK_REMINDER', content: 'Ping! Có task đang chờ trong backlog kìa, xử lý gọn trước khi nó thành bug nhé!' },
-  { vibe: 'IT_CODER', context: 'TASK_REMINDER', content: 'Deadline đang gõ cửa rồi dev ơi, bật chế độ focus và ship nó đi thôi!' },
-  { vibe: 'IT_CODER', context: 'TASK_REMINDER', content: 'Đừng để task này rơi vào trạng thái "pending mãi mãi", vào việc 15 phút là xong ngay!' },
-  { vibe: 'IT_CODER', context: 'MORNING_BOOST', content: 'Chào buổi sáng! Cà phê đã sẵn sàng, chúc bạn một ngày code mượt không một dòng red error.' },
-  { vibe: 'IT_CODER', context: 'MORNING_BOOST', content: 'New day, fresh branch! Khởi đầu ngày mới thật tập trung và deploy năng lượng tích cực nhé.' },
-  { vibe: 'IT_CODER', context: 'MORNING_BOOST', content: 'Hệ thống đã boot xong, bộ nhớ đã clear. Hôm nay cùng nhau build những thứ thật chất!' },
-  { vibe: 'IT_CODER', context: 'TASK_COMPLETED', content: 'Build succeeded! Một task nữa vừa được merge gọn gàng vào danh sách hoàn thành.' },
-  { vibe: 'IT_CODER', context: 'TASK_COMPLETED', content: '10 điểm clean code! Bạn xử lý task này nhanh như cách chạy `npm run build` không lỗi.' },
-  { vibe: 'IT_CODER', context: 'TASK_COMPLETED', content: 'Commit thành công! Giữ nhịp độ này thì mọi mục tiêu hôm nay chỉ là chuyện nhỏ.' },
-  { vibe: 'IT_CODER', context: 'ALL_DONE', content: 'Zero open issues! Toàn bộ backlog hôm nay đã xanh lét, bạn xứng đáng được nghỉ ngơi rồi.' },
-  { vibe: 'IT_CODER', context: 'ALL_DONE', content: '100% coverage cho ngày hôm nay! Tắt màn hình và thưởng cho mình một buổi tối thật chill nhé.' },
-  { vibe: 'IT_CODER', context: 'ALL_DONE', content: 'Tất cả task đã được ship đúng hẹn. GGWP, hẹn gặp lại bạn ở sprint ngày mai!' },
-  { vibe: 'IT_CODER', context: 'EVENING_WRAPUP', content: 'Cuối ngày rồi, cùng review lại log hôm nay xem chúng ta đã tiến bộ được những gì nhé.' },
-  { vibe: 'IT_CODER', context: 'EVENING_WRAPUP', content: 'Chuẩn bị shutdown thiết bị nào! Ghi lại vài dòng retrospective rồi đi ngủ sớm giữ sức.' },
-  { vibe: 'IT_CODER', context: 'EVENING_WRAPUP', content: 'Hôm nay bạn đã nỗ lực hết mình rồi. Để mọi thứ lại sau lưng và sạc lại pin cho ngày mai.' },
-
-  // GYMER_BRO (15)
-  { vibe: 'GYMER_BRO', context: 'TASK_REMINDER', content: 'Tới giờ vào set rồi bro! Đừng bỏ lỡ task này, kỷ luật tạo nên sức mạnh!' },
-  { vibe: 'GYMER_BRO', context: 'TASK_REMINDER', content: 'Chuông reo rồi kìa chiến hữu, đứng dậy xử lý nốt việc này như đẩy thêm một rep cuối!' },
-  { vibe: 'GYMER_BRO', context: 'TASK_REMINDER', content: 'Không có lý do, chỉ có hành động! Vào việc ngay để không bị tụt form hôm nay nhé.' },
-  { vibe: 'GYMER_BRO', context: 'MORNING_BOOST', content: 'Dậy thôi chiến hữu! Mặt trời lên rồi, hôm nay là ngày để phá kỷ lục cá nhân mới!' },
-  { vibe: 'GYMER_BRO', context: 'MORNING_BOOST', content: 'Nạp năng lượng, uống ngụm nước lớn và sẵn sàng nghiền nát mọi mục tiêu trong ngày nào!' },
-  { vibe: 'GYMER_BRO', context: 'MORNING_BOOST', content: 'Mỗi buổi sáng là một hiệp đấu mới. Giữ lưng thẳng, tinh thần thép và chiến hết mình!' },
-  { vibe: 'GYMER_BRO', context: 'TASK_COMPLETED', content: 'Quá cháy bro ơi! Thêm một rep hoàn hảo nữa được ghi nhận vào bảng thành tích!' },
-  { vibe: 'GYMER_BRO', context: 'TASK_COMPLETED', content: 'Light weight baby! Bạn vừa xử lý gọn task này không chút do dự, tiếp tục giữ lửa nhé!' },
-  { vibe: 'GYMER_BRO', context: 'TASK_COMPLETED', content: 'Đỉnh cao kỷ luật! Cứ từng bước chắc chắn như vậy thì mục tiêu nào cũng chinh phục được.' },
-  { vibe: 'GYMER_BRO', context: 'ALL_DONE', content: 'Full buổi tập hoàn hảo! Hôm nay bạn đã thắng tuyệt đối, về ăn ngon và phục hồi cơ bắp thôi!' },
-  { vibe: 'GYMER_BRO', context: 'ALL_DONE', content: 'Không sót một rep nào! Tự hào vỗ vai bản thân vì sự bền bỉ ngày hôm nay đi bro.' },
-  { vibe: 'GYMER_BRO', context: 'ALL_DONE', content: 'Cleared toàn bộ lịch trình! Phong độ là nhất thời, kỷ luật của bạn hôm nay mới là mãi mãi.' },
-  { vibe: 'GYMER_BRO', context: 'EVENING_WRAPUP', content: 'Đã đến giờ giãn cơ và tổng kết ngày! Hôm nay bạn thấy năng lượng của mình thế nào?' },
-  { vibe: 'GYMER_BRO', context: 'EVENING_WRAPUP', content: 'Giấc ngủ sâu là bí quyết phục hồi tốt nhất. Tổng kết nhanh rồi lên giường nghỉ ngơi nhé!' },
-  { vibe: 'GYMER_BRO', context: 'EVENING_WRAPUP', content: 'Một ngày cống hiến hết mình đã khép lại. Hít thở sâu, thả lỏng và chuẩn bị cho ngày mai mạnh mẽ hơn!' },
+  { vibe: 'IT_CODER', context: 'TASK_REMINDER', content: 'Đã đến khung giờ dự kiến cho đầu việc này, bắt đầu nhẹ nhàng 15 phút trước nhé.' },
+  { vibe: 'IT_CODER', context: 'MORNING_BOOST', content: 'Chào buổi sáng! Chúc bạn một ngày làm việc bình tĩnh, rõ ràng và đúng nhịp.' },
+  { vibe: 'IT_CODER', context: 'TASK_COMPLETED', content: 'Đã ghi nhận hoàn thành mục này, tiến độ hôm nay đang đi rất đúng nhịp.' },
+  { vibe: 'IT_CODER', context: 'ALL_DONE', content: 'Toàn bộ kế hoạch hôm nay đã khép lại trọn vẹn, bạn hãy dành thời gian nghỉ ngơi nhé.' },
+  { vibe: 'IT_CODER', context: 'EVENING_WRAPUP', content: 'Cuối ngày rồi, cùng nhìn lại những bước tiến hôm nay và chuẩn bị nghỉ ngơi sớm.' },
+  { vibe: 'GYMER_BRO', context: 'TASK_REMINDER', content: 'Đã đến giờ cho mục tiêu tiếp theo, giữ nhịp đều đặn từng bước một nhé.' },
+  { vibe: 'GYMER_BRO', context: 'MORNING_BOOST', content: 'Ngày mới đã sẵn sàng! Giữ cân bằng năng lượng và bắt đầu với ưu tiên số 1 nhé.' },
+  { vibe: 'GYMER_BRO', context: 'TASK_COMPLETED', content: 'Tuyệt vời! Bạn đã hoàn thành thêm một đầu việc quan trọng trong ngày.' },
+  { vibe: 'GYMER_BRO', context: 'ALL_DONE', content: 'Tất cả kế hoạch trong ngày đều đã hoàn tất gọn gàng. Thư giãn và hồi phục năng lượng nhé.' },
+  { vibe: 'GYMER_BRO', context: 'EVENING_WRAPUP', content: 'Một ngày chủ động đã khép lại, chúc bạn có giấc ngủ sâu và tái tạo sức khỏe.' },
 ];
 
 async function main() {

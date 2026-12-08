@@ -200,9 +200,9 @@ export function Dashboard() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.22, ease: VIEW_EASE }}
-                  className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[420px_minmax(0,1fr)]"
+                  className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] lg:gap-6"
                 >
-                  <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 space-y-4 lg:sticky lg:top-20 lg:block`}>
+                  <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
                     <CompanionChatCard
                       vibe={activeSettings.aiVibe}
                       companionName={activeSettings.companionName}
@@ -226,10 +226,6 @@ export function Dashboard() {
                       onUndoAgent={handleUndoAgent}
                       onClearMessages={handleClearMessages}
                     />
-                    <div className="hidden space-y-4 lg:block">
-                      <ClockProgressCard completedCount={completedToday} totalCount={todayTasks.length} />
-                      <ImportantCountdownCard importantTasks={activeImportantTasks} onOpenCalendar={() => handleHeaderTabChange('calendar')} />
-                    </div>
                   </div>
 
                   <div className={`${mobileDockTab === 'schedule' ? 'block' : 'hidden'} min-w-0 space-y-4 lg:block`}>
@@ -249,10 +245,8 @@ export function Dashboard() {
                       onDelete={handleDeleteTask}
                       onReorder={handleReorderTasks}
                     />
-                    <div className="space-y-4 lg:hidden">
-                      <ClockProgressCard completedCount={completedToday} totalCount={todayTasks.length} />
-                      <ImportantCountdownCard importantTasks={activeImportantTasks} onOpenCalendar={() => handleHeaderTabChange('calendar')} />
-                    </div>
+                    <ClockProgressCard completedCount={completedToday} totalCount={todayTasks.length} />
+                    <ImportantCountdownCard importantTasks={activeImportantTasks} onOpenCalendar={() => handleHeaderTabChange('calendar')} />
                   </div>
                 </motion.main>
               )}

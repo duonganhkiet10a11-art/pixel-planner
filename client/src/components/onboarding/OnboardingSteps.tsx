@@ -2,8 +2,8 @@ import { useState } from 'react';
 import {
   Briefcase,
   Check,
-  Dumbbell,
   GraduationCap,
+  HeartPulse,
   Laptop,
   MessageSquareHeart,
   Palette,
@@ -26,7 +26,7 @@ const ROLE_ICONS: Record<Profession, typeof Laptop> = {
   BUSINESS_BA: Briefcase,
   STUDENT: GraduationCap,
   CREATIVE: Palette,
-  FITNESS_LIFESTYLE: Dumbbell,
+  FITNESS_LIFESTYLE: HeartPulse,
   HEALTHCARE: Stethoscope,
   CUSTOM: Sparkles,
 };

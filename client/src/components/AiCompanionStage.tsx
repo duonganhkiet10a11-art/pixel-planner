@@ -1,280 +1,180 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import gsap from 'gsap';
-import type { AIVibe } from '../types/models';
-import { SpotlightBadge } from './ui/SpotlightBadge';
-import { CompanionVectorScene } from './companion/CompanionVectors';
+import { useEffect, useState } from 'react';
+import {
+  Briefcase,
+  Cloud,
+  Cpu,
+  GraduationCap,
+  HeartPulse,
+  Laptop,
+  Palette,
+  RotateCcw,
+  Route,
+  SlidersHorizontal,
+  Sparkles,
+  Stethoscope,
+} from 'lucide-react';
+import type { AIProvider, AiProviderStatusMap, Profession } from '../types/models';
 
-export type CompanionState =
-  | 'IDLE'
-  | 'USER_TYPING'
-  | 'AI_THINKING'
-  | 'CELEBRATING';
+const ROLE_ICONS: Record<Profession, typeof Sparkles> = {
+  IT_DEV: Laptop,
+  BUSINESS_BA: Briefcase,
+  STUDENT: GraduationCap,
+  CREATIVE: Palette,
+  FITNESS_LIFESTYLE: HeartPulse,
+  HEALTHCARE: Stethoscope,
+  CUSTOM: Sparkles,
+};
+
+const PROVIDERS: { id: AIProvider; shortLabel: string; Icon: typeof Cloud }[] = [
+  { id: 'freellmapi', shortLabel: 'FreeLLMAPI', Icon: Route },
+  { id: 'gemini', shortLabel: 'Gemini', Icon: Cloud },
+  { id: 'ollama', shortLabel: 'Ollama', Icon: Cpu },
+];
 
 export interface AiCompanionStageProps {
-  vibe: AIVibe;
-  companionName?: string;
+  companionName: string;
+  profession?: Profession;
   professionLabel?: string;
-  welcomeGreeting?: string;
+  aiProvider: AIProvider;
+  providerStatus: AiProviderStatusMap;
   isUserTyping?: boolean;
   isAiThinking?: boolean;
   celebrateTrigger?: number;
-  statusNote?: string;
+  hasMessages?: boolean;
+  onChangeProvider: (provider: AIProvider) => void;
+  onOpenStudio: () => void;
+  onClearMessages?: () => void;
 }
 
-const STATE_LABELS: Record<CompanionState, string> = {
-  IDLE: 'Sẵn sàng đồng hành',
-  USER_TYPING: 'Đang lắng nghe bạn gõ...',
-  AI_THINKING: 'Đang tổng hợp gợi ý...',
-  CELEBRATING: 'Tuyệt vời! Hoàn thành xuất sắc',
-};
-
-const CONFETTI_OFFSETS = [
-  { x: -64, y: -56, color: '#F29F80' },
-  { x: -34, y: -74, color: '#8CC4A2' },
-  { x: 0, y: -82, color: '#E88AA5' },
-  { x: 36, y: -72, color: '#78B5E2' },
-  { x: 66, y: -54, color: '#A592E2' },
-  { x: -48, y: -32, color: '#F6CA7E' },
-  { x: 50, y: -34, color: '#86D2C5' },
-];
-
 export function AiCompanionStage({
-  vibe,
   companionName,
+  profession = 'IT_DEV',
   professionLabel,
-  welcomeGreeting,
+  aiProvider,
+  providerStatus,
   isUserTyping = false,
   isAiThinking = false,
   celebrateTrigger = 0,
-  statusNote,
+  hasMessages = false,
+  onChangeProvider,
+  onOpenStudio,
+  onClearMessages,
 }: AiCompanionStageProps) {
-  const stageRef = useRef<HTMLDivElement>(null);
-  const [isCelebrating, setIsCelebrating] = useState(false);
+  const [celebrating, setCelebrating] = useState(false);
+  const RoleIcon = ROLE_ICONS[profession] ?? Sparkles;
+  const displayName = companionName.trim() || 'Claude';
+  const connected = providerStatus[aiProvider]?.connected ?? false;
 
-  // Trigger 3s celebration window whenever celebrateTrigger increments
   useEffect(() => {
     if (!celebrateTrigger) return;
-    setIsCelebrating(true);
-    const timer = window.setTimeout(() => {
-      setIsCelebrating(false);
-    }, 3000);
-    return () => window.clearTimeout(timer);
+    setCelebrating(true);
+    const t = window.setTimeout(() => setCelebrating(false), 2400);
+    return () => window.clearTimeout(t);
   }, [celebrateTrigger]);
 
-  const activeState: CompanionState = useMemo(() => {
-    if (isCelebrating) return 'CELEBRATING';
-    if (isAiThinking) return 'AI_THINKING';
-    if (isUserTyping) return 'USER_TYPING';
-    return 'IDLE';
-  }, [isCelebrating, isAiThinking, isUserTyping]);
-
-  // GSAP Timeline orchestrating the 4 companion states
-  useEffect(() => {
-    const root = stageRef.current;
-    if (!root) return;
-
-    const ctx = gsap.context(() => {
-      const body = root.querySelector('[data-character-body]');
-      const head = root.querySelector('[data-character-head]');
-      const leftHand = root.querySelector('[data-hand-left]');
-      const rightHand = root.querySelector('[data-hand-right]');
-      const screenGlow = root.querySelector('[data-screen-glow]');
-      const halo = root.querySelector('[data-halo]');
-      const typingSparks = root.querySelectorAll('[data-typing-spark]');
-      const thinkingDots = root.querySelectorAll('[data-thinking-dot]');
-      const confetti = root.querySelectorAll('[data-confetti]');
-
-      // Reset transient elements
-      gsap.set([typingSparks, confetti], { opacity: 0, x: 0, y: 0, scale: 0.6 });
-      gsap.set(thinkingDots, { opacity: 0.25, scale: 0.85, y: 0 });
-
-      if (activeState === 'IDLE') {
-        const tl = gsap.timeline({ repeat: -1, yoyo: true });
-        tl.to(body, { y: -3, duration: 2.2, ease: 'sine.inOut' }, 0)
-          .to(head, { rotation: 1.5, duration: 2.6, ease: 'sine.inOut' }, 0)
-          .to(screenGlow, { opacity: 0.45, duration: 2.0, ease: 'sine.inOut' }, 0);
-      } else if (activeState === 'USER_TYPING') {
-        const tl = gsap.timeline({ repeat: -1 });
-        tl.to(leftHand, { y: -6, x: 2, duration: 0.14, ease: 'power1.inOut' }, 0)
-          .to(leftHand, { y: 0, x: 0, duration: 0.14, ease: 'power1.inOut' }, 0.14)
-          .to(rightHand, { y: -6, x: -2, duration: 0.14, ease: 'power1.inOut' }, 0.1)
-          .to(rightHand, { y: 0, x: 0, duration: 0.14, ease: 'power1.inOut' }, 0.24);
-
-        gsap.to(body, {
-          y: -1.5,
-          duration: 0.35,
-          repeat: -1,
-          yoyo: true,
-          ease: 'sine.inOut',
-        });
-
-        typingSparks.forEach((spark, idx) => {
-          gsap.fromTo(
-            spark,
-            { opacity: 0, y: 12, x: (idx - 1) * 14, scale: 0.6 },
-            {
-              opacity: 0.9,
-              y: -34,
-              scale: 1.1,
-              duration: 1.1,
-              repeat: -1,
-              delay: idx * 0.28,
-              ease: 'power1.out',
-            }
-          );
-        });
-      } else if (activeState === 'AI_THINKING') {
-        const tl = gsap.timeline({ repeat: -1 });
-        tl.to(leftHand, { y: -7, duration: 0.09, ease: 'power1.inOut' }, 0)
-          .to(leftHand, { y: 0, duration: 0.09, ease: 'power1.inOut' }, 0.09)
-          .to(rightHand, { y: -7, duration: 0.09, ease: 'power1.inOut' }, 0.06)
-          .to(rightHand, { y: 0, duration: 0.09, ease: 'power1.inOut' }, 0.15);
-
-        gsap.to(screenGlow, {
-          opacity: 0.9,
-          scale: 1.06,
-          duration: 0.45,
-          repeat: -1,
-          yoyo: true,
-          ease: 'sine.inOut',
-        });
-
-        gsap.to(thinkingDots, {
-          y: -5,
-          opacity: 1,
-          scale: 1.15,
-          duration: 0.35,
-          stagger: { each: 0.12, repeat: -1, yoyo: true },
-          ease: 'power2.inOut',
-        });
-      } else if (activeState === 'CELEBRATING') {
-        gsap.fromTo(
-          halo,
-          { scale: 0.85, opacity: 0.4 },
-          {
-            scale: 1.25,
-            opacity: 0.9,
-            duration: 0.8,
-            repeat: 3,
-            yoyo: true,
-            ease: 'sine.inOut',
-          }
-        );
-
-        gsap.to(body, {
-          y: -8,
-          duration: 0.4,
-          repeat: 5,
-          yoyo: true,
-          ease: 'power2.out',
-        });
-
-        gsap.to([leftHand, rightHand], {
-          y: -18,
-          duration: 0.45,
-          repeat: 5,
-          yoyo: true,
-          ease: 'back.out(1.7)',
-        });
-
-        confetti.forEach((piece, idx) => {
-          const target = CONFETTI_OFFSETS[idx % CONFETTI_OFFSETS.length];
-          gsap.fromTo(
-            piece,
-            { opacity: 1, x: 0, y: 0, scale: 0.5, rotation: 0 },
-            {
-              opacity: 0,
-              x: target.x,
-              y: target.y,
-              scale: 1.15,
-              rotation: idx % 2 === 0 ? 140 : -140,
-              duration: 1.4,
-              repeat: 1,
-              delay: idx * 0.08,
-              ease: 'power2.out',
-            }
-          );
-        });
-      }
-    }, root);
-
-    return () => ctx.revert();
-  }, [activeState, vibe]);
+  const liveStatus = isAiThinking
+    ? 'Đang xử lý...'
+    : celebrating
+      ? 'Đã cập nhật'
+      : isUserTyping
+        ? 'Đang nhập...'
+        : connected
+          ? 'Sẵn sàng'
+          : 'Ngoại tuyến';
 
   return (
-    <div
-      ref={stageRef}
-      className="relative flex flex-col items-center justify-between overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/75 p-3.5"
-    >
-      <div className="flex w-full items-center justify-between gap-2">
-        <SpotlightBadge
-          tone={activeState === 'CELEBRATING' ? 'success' : 'accent'}
-          dot
-          className="shrink-0 whitespace-nowrap"
-        >
-          {companionName || 'Claude'}
-          {professionLabel ? ` · ${professionLabel}` : ''}
-        </SpotlightBadge>
-
-        <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">
-          {statusNote ?? STATE_LABELS[activeState]}
+    <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+      {/* Left: Claude-style minimalist identity strip */}
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+          <RoleIcon className="h-4 w-4" strokeWidth={1.6} />
+          <span
+            title={liveStatus}
+            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-elevated)] ${
+              isAiThinking
+                ? 'animate-ping bg-[var(--accent-primary)]'
+                : connected
+                  ? 'bg-emerald-500'
+                  : 'bg-amber-400'
+            }`}
+          />
         </span>
-      </div>
 
-      <div className="relative my-1.5 h-32 w-full max-w-[260px] sm:h-36">
-        <CompanionVectorScene vibe={vibe} />
-
-        {/* Subtle Pastel Typing Sparks */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-14 flex justify-center gap-4"
-        >
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              data-typing-spark
-              className="h-2 w-2 rounded-full bg-[var(--accent-primary)] opacity-0 shadow-[0_0_8px_var(--accent-primary)]"
-            />
-          ))}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="font-display truncate text-sm font-bold text-[var(--text-primary)]">
+            {displayName}
+          </span>
+          {professionLabel && (
+            <span className="hidden truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary)] sm:inline-block">
+              {professionLabel}
+            </span>
+          )}
+          <span className="hidden text-[11px] text-[var(--text-muted)] xl:inline">
+            · {liveStatus}
+          </span>
         </div>
 
-        {/* Thinking Waveform Dots */}
-        {activeState === 'AI_THINKING' && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-6 top-4 flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-1.5 shadow-sm"
+        <button
+          type="button"
+          disabled={isAiThinking}
+          onClick={onOpenStudio}
+          title="Tùy chỉnh Người bạn AI & Ngữ cảnh"
+          className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[30px]"
+        >
+          <SlidersHorizontal className="h-3 w-3" strokeWidth={1.6} />
+          <span className="hidden sm:inline">Tùy chỉnh</span>
+        </button>
+      </div>
+
+      {/* Right: Compact Model Selector + Clear Conversation */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <div
+          role="group"
+          aria-label="Chọn mô hình AI"
+          className="ceramic-surface flex items-center gap-0.5 rounded-full p-0.5"
+        >
+          {PROVIDERS.map(({ id, shortLabel, Icon }) => {
+            const active = aiProvider === id;
+            const ok = providerStatus[id]?.connected ?? false;
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={isAiThinking}
+                onClick={() => onChangeProvider(id)}
+                title={`${shortLabel} (${ok ? 'Đã kết nối' : 'Chưa sẵn sàng'})`}
+                className={`inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-all disabled:opacity-45 sm:min-h-[28px] ${
+                  active
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    ok ? 'bg-emerald-400' : 'bg-amber-400/80'
+                  }`}
+                />
+                <Icon className="h-3 w-3 shrink-0" strokeWidth={1.6} />
+                <span className="hidden sm:inline">{shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {hasMessages && onClearMessages && (
+          <button
+            type="button"
+            disabled={isAiThinking}
+            onClick={onClearMessages}
+            title="Làm mới hội thoại"
+            aria-label="Làm mới hội thoại"
+            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[30px] sm:min-w-0 sm:px-2.5"
           >
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                data-thinking-dot
-                className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]"
-              />
-            ))}
-          </div>
+            <RotateCcw className="h-3 w-3" strokeWidth={1.6} />
+            <span className="hidden md:inline">Làm mới</span>
+          </button>
         )}
-
-        {/* Celebration Pastel Confetti */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
-        >
-          {CONFETTI_OFFSETS.map((item, idx) => (
-            <span
-              key={idx}
-              data-confetti
-              style={{ backgroundColor: item.color }}
-              className="absolute h-2.5 w-2.5 rounded-full opacity-0"
-            />
-          ))}
-        </div>
       </div>
-
-      {welcomeGreeting && activeState === 'IDLE' && (
-        <p className="mt-0.5 text-center text-[11px] leading-snug text-[var(--text-secondary)]">
-          {welcomeGreeting}
-        </p>
-      )}
     </div>
   );
 }
