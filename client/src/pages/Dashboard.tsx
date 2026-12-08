@@ -11,6 +11,7 @@ import { applyThemeToDocument } from '../styles/themes';
 import type { Task, UserSetting } from '../types/models';
 import { getVietnamToday } from '../utils/dateTime';
 import { soundManager } from '../utils/soundManager';
+import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { CompanionChatCard } from '../components/CompanionChatCard';
 import { CreateTaskModal } from '../components/CreateTaskModal';
 import { EditTaskModal } from '../components/EditTaskModal';
@@ -24,20 +25,6 @@ import {
 } from '../components/dashboard/LuxuryHeader';
 import { Settings } from './Settings';
 import { TaskListCard } from '../components/dashboard/TaskListCard';
-
-const DEFAULT_SETTING: UserSetting = {
-  id: 1,
-  sfxEnabled: true,
-  sfxVolume: 0.35,
-  bgmEnabled: false,
-  bgmVolume: 0,
-  currentBgmTrack: 'none',
-  motivationEnabled: true,
-  aiVibe: 'IT_CODER',
-  theme: 'PASTEL_CREAM',
-  morningBriefTime: '07:30',
-  eveningReviewTime: '21:30',
-};
 
 export function Dashboard() {
   const {
@@ -58,11 +45,11 @@ export function Dashboard() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [createDateModal, setCreateDateModal] = useState<string | null>(null);
 
-  const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_SETTING);
+  const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING);
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
   const activeImportantTasks =
     cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudImportantTasks : importantTasks;
-  const activeSettings = (cloud.cloudEnabled ? cloud.cloudSettings : settings) ?? DEFAULT_SETTING;
+  const activeSettings = (cloud.cloudEnabled ? cloud.cloudSettings : settings) ?? DEFAULT_USER_SETTING;
   const today = useMemo(() => getVietnamToday(), []);
 
   // Silky Lenis Smooth Scroll
@@ -181,10 +168,17 @@ export function Dashboard() {
     await apiFetch('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({
+        message,
+        profession: activeSettings.profession,
+        customRoleTitle: activeSettings.customRoleTitle,
+        workStartHour: activeSettings.workStartHour,
+        workEndHour: activeSettings.workEndHour,
+        dailyFocusGoal: activeSettings.dailyFocusGoal,
+      }),
     });
     if (!isConnected) await syncNow();
-  }, [isConnected, syncNow]);
+  }, [activeSettings.customRoleTitle, activeSettings.dailyFocusGoal, activeSettings.profession, activeSettings.workEndHour, activeSettings.workStartHour, isConnected, syncNow]);
 
   const handleClearMessages = useCallback(async () => {
     await apiFetch('/api/ai/messages', { method: 'DELETE' });
@@ -221,6 +215,8 @@ export function Dashboard() {
             <div className="min-w-0 space-y-4 lg:sticky lg:top-20">
               <CompanionChatCard
                 vibe={activeSettings.aiVibe}
+                profession={activeSettings.profession}
+                customRoleTitle={activeSettings.customRoleTitle}
                 messages={messages}
                 celebrateTrigger={celebrateTrigger}
                 externalTyping={taskInputTyping}

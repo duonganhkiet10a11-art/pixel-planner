@@ -265,7 +265,8 @@ taskRouter.patch(
       const praiseText = await generateTaskPraise(
         updatedTask,
         remainingCount,
-        setting.aiVibe
+        setting.aiVibe,
+        setting
       );
 
       const praiseMessage = await prisma.chatMessage.create({

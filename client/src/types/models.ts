@@ -2,6 +2,13 @@ export type TaskCategory = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 export type RepeatType = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export type AIVibe = 'IT_CODER' | 'GYMER_BRO';
+export type Profession =
+  | 'IT_DEV'
+  | 'BUSINESS_BA'
+  | 'STUDENT'
+  | 'CREATIVE'
+  | 'FITNESS_LIFESTYLE'
+  | 'CUSTOM';
 export type PastelTheme =
   | 'PASTEL_CREAM'
   | 'PASTEL_MATCHA'
@@ -46,6 +53,11 @@ export interface UserSetting {
   currentBgmTrack: string;
   motivationEnabled: boolean;
   aiVibe: AIVibe;
+  profession: Profession;
+  customRoleTitle: string | null;
+  workStartHour: string;
+  workEndHour: string;
+  dailyFocusGoal: number;
   theme: PastelTheme;
   morningBriefTime: string;
   eveningReviewTime: string;

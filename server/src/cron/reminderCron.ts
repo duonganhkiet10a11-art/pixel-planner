@@ -49,7 +49,7 @@ async function processDueTaskReminders(): Promise<void> {
     const setting = await getActiveSettings();
 
     for (const task of dueTasks) {
-      const body = await generateReminderMessage(task, setting.aiVibe);
+      const body = await generateReminderMessage(task, setting.aiVibe, setting);
       await sendPushToAll({
         title: `⏰ Đến giờ: ${task.title}`,
         body,
@@ -100,7 +100,8 @@ async function processDailyBriefs(): Promise<void> {
     const body = await generateMorningBrief(
       todayCount,
       upcomingImportantCount,
-      setting.aiVibe
+      setting.aiVibe,
+      setting
     );
 
     const title =
@@ -145,7 +146,8 @@ async function processDailyBriefs(): Promise<void> {
     const body = await generateEveningWrapup(
       completedCount,
       totalCount,
-      setting.aiVibe
+      setting.aiVibe,
+      setting
     );
 
     const title =

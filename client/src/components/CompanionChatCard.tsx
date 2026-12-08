@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, Dumbbell, Laptop, Trash } from 'lucide-react';
-import type { AIVibe, ChatMessage } from '../types/models';
+import type { AIVibe, ChatMessage, Profession } from '../types/models';
+import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
 import { BentoCard } from './ui';
 
 interface CompanionChatCardProps {
   vibe: AIVibe;
+  profession?: Profession;
+  customRoleTitle?: string | null;
   messages: ChatMessage[];
   celebrateTrigger: number;
   externalTyping?: boolean;
@@ -16,21 +19,10 @@ interface CompanionChatCardProps {
   onClearMessages: () => Promise<void>;
 }
 
-const QUICK_CHIPS: Record<AIVibe, string[]> = {
-  IT_CODER: [
-    'Hôm nay ưu tiên ship task nào trước bro?',
-    'Review tiến độ sprint hôm nay giúp tôi',
-    'Cho xin 1 câu debug tinh thần chống lười!',
-  ],
-  GYMER_BRO: [
-    'Lên chiến lược vào set việc hôm nay bro!',
-    'Còn bao nhiêu rep nữa để clear ngày hôm nay?',
-    'Bơm giúp mình chút động lực bứt phá ngay!',
-  ],
-};
-
 export function CompanionChatCard({
   vibe,
+  profession,
+  customRoleTitle,
   messages,
   celebrateTrigger,
   externalTyping = false,
@@ -41,6 +33,7 @@ export function CompanionChatCard({
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
+  const professionMeta = getProfessionOption(profession, customRoleTitle);
 
   const latestPreview =
     messages.length > 0
@@ -140,15 +133,18 @@ export function CompanionChatCard({
           }
         />
 
-        <div className="flex items-center justify-between px-1">
-          <span className="editorial-label">
-            Trò chuyện đồng hành
-          </span>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="editorial-label truncate">Trò chuyện đồng hành</span>
+            <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
+              {professionMeta.shortLabel}
+            </span>
+          </div>
           {messages.length > 0 && (
             <button
               type="button"
               onClick={() => void onClearMessages()}
-              className="inline-flex min-h-[36px] items-center justify-end gap-1 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-0"
+              className="inline-flex min-h-[36px] shrink-0 items-center justify-end gap-1 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-0"
             >
               <Trash className="h-3 w-3" />
               Làm mới
@@ -159,13 +155,13 @@ export function CompanionChatCard({
         <ChatMessageStream messages={messages} />
 
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_CHIPS[vibe].map((chip) => (
+          {professionMeta.promptChips.map((chip) => (
             <button
               key={chip}
               type="button"
               disabled={isAiThinking}
               onClick={() => void sendText(chip)}
-              className="min-h-[36px] rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/80 px-3 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] disabled:opacity-50 sm:min-h-0"
+              className="min-h-[36px] rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/80 px-3 py-1 text-left text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] disabled:opacity-50 sm:min-h-0"
             >
               {chip}
             </button>

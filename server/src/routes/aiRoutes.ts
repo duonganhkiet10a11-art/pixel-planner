@@ -3,8 +3,27 @@ import { prisma, getVietnamToday } from '../lib/prisma';
 import { emitNewAiMessage, emitAiMessagesCleared } from '../lib/socket';
 import { chatRequestSchema } from '../schemas/apiSchemas';
 import { chatWithCompanion } from '../services/aiCompanionService';
+import { getProfessionMeta, PROFESSION_PROFILES } from '../services/aiPersonas';
 
 export const aiRouter = Router();
+
+// GET /api/ai/prompts
+aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const setting = await prisma.userSetting.upsert({
+      where: { id: 1 },
+      update: {},
+      create: { id: 1 },
+    });
+    const active = getProfessionMeta(setting);
+    res.json({
+      active,
+      profiles: PROFESSION_PROFILES,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // GET /api/ai/messages
 aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction) => {
@@ -56,11 +75,22 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
     });
 
     const chronologicalHistory = recentMessages.reverse();
+    const profileContext = {
+      profession: parsed.profession ?? setting.profession,
+      customRoleTitle:
+        parsed.customRoleTitle !== undefined
+          ? parsed.customRoleTitle
+          : setting.customRoleTitle,
+      workStartHour: parsed.workStartHour ?? setting.workStartHour,
+      workEndHour: parsed.workEndHour ?? setting.workEndHour,
+      dailyFocusGoal: parsed.dailyFocusGoal ?? setting.dailyFocusGoal,
+    };
     const replyContent = await chatWithCompanion(
       content,
       todayTasks,
       chronologicalHistory,
-      activeVibe
+      activeVibe,
+      profileContext
     );
 
     const assistantMessage = await prisma.chatMessage.create({

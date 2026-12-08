@@ -4,6 +4,14 @@ export const CategoryEnum = z.enum(['WORK', 'STUDY', 'HEALTH', 'PERSONAL']);
 export const PriorityEnum = z.enum(['LOW', 'MEDIUM', 'HIGH']);
 export const RepeatTypeEnum = z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']);
 export const AIVibeEnum = z.enum(['IT_CODER', 'GYMER_BRO']);
+export const ProfessionEnum = z.enum([
+  'IT_DEV',
+  'BUSINESS_BA',
+  'STUDENT',
+  'CREATIVE',
+  'FITNESS_LIFESTYLE',
+  'CUSTOM',
+]);
 export const ThemeEnum = z.enum([
   'PASTEL_CREAM',
   'PASTEL_MATCHA',
@@ -13,6 +21,7 @@ export const ThemeEnum = z.enum([
 ]);
 
 export type AIVibe = z.infer<typeof AIVibeEnum>;
+export type Profession = z.infer<typeof ProfessionEnum>;
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -56,6 +65,11 @@ export const chatRequestSchema = z
     message: z.string().trim().min(1).max(2000).optional(),
     content: z.string().trim().min(1).max(2000).optional(),
     vibe: AIVibeEnum.optional(),
+    profession: ProfessionEnum.optional(),
+    customRoleTitle: z.string().trim().max(80).nullable().optional(),
+    workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+    workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+    dailyFocusGoal: z.number().int().min(1).max(20).optional(),
   })
   .refine((data) => Boolean(data.message || data.content), {
     message: 'Message content is required',
@@ -69,6 +83,11 @@ export const updateSettingsSchema = z.object({
   currentBgmTrack: z.string().trim().min(1).max(100).optional(),
   motivationEnabled: z.boolean().optional(),
   aiVibe: AIVibeEnum.optional(),
+  profession: ProfessionEnum.optional(),
+  customRoleTitle: z.string().trim().max(80).nullable().optional(),
+  workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+  workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+  dailyFocusGoal: z.number().int().min(1).max(20).optional(),
   theme: ThemeEnum.optional(),
   morningBriefTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   eveningReviewTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),

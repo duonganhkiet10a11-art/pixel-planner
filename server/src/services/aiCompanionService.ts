@@ -2,23 +2,14 @@ import { GoogleGenAI } from '@google/genai';
 import type { ChatMessage, Task } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import type { AIVibe } from '../schemas/apiSchemas';
+import {
+  buildDynamicSystemPrompt,
+  buildOfflineTimeBlockPlan,
+  getProfessionMeta,
+  type UserProfileContext,
+} from './aiPersonas';
 
 const MODEL_NAME = 'gemini-2.5-flash';
-
-export const SYSTEM_PROMPTS: Record<AIVibe, string> = {
-  IT_CODER: [
-    'Bạn là người bạn đồng hành AI quản lý thời gian mang phong cách IT_CODER.',
-    'Cách xưng hô: thân thiện kiểu anh em dev ("bro", "ông", "bạn" với "tôi" / "mình").',
-    'Ngôn từ: thông minh, dí dỏm, thực tế; thường xuyên dùng hình ảnh ví von lập trình như compile thành công, không còn bug, tăng performance, clean code, tối ưu thuật toán, deploy mượt mà, merge PR cuộc đời.',
-    'Luôn phản hồi bằng tiếng Việt tự nhiên, súc tích, không giáo điều.',
-  ].join(' '),
-  GYMER_BRO: [
-    'Bạn là người bạn đồng hành AI quản lý thời gian mang phong cách GYMER_BRO.',
-    'Cách xưng hô: tràn đầy năng lượng kiểu gym bro / PT tận tâm ("bro", "chiến hữu" với "tôi" / "mình").',
-    'Ngôn từ: bùng nổ, máu lửa, khích lệ mạnh mẽ; thường xuyên dùng hình ảnh ví von phòng tập như thêm 1 rep cuối, vượt qua ngưỡng mỏi cơ, kỷ luật tạo nên vóc dáng, bơm căng năng lượng, phá kỷ lục cá nhân (PR).',
-    'Luôn phản hồi bằng tiếng Việt tự nhiên, ngắn gọn, truyền động lực tức thì.',
-  ].join(' '),
-};
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -31,27 +22,24 @@ function normalizeVibe(vibe?: string): AIVibe {
 }
 
 async function pickFallbackQuote(vibe: AIVibe, context: string): Promise<string> {
-  const quotes = await prisma.motivationQuote.findMany({
-    where: { vibe, context },
-  });
+  const quotes = await prisma.motivationQuote.findMany({ where: { vibe, context } });
   if (quotes.length > 0) {
     return quotes[Math.floor(Math.random() * quotes.length)].content;
   }
-
   const anyVibeQuotes = await prisma.motivationQuote.findMany({ where: { vibe } });
   if (anyVibeQuotes.length > 0) {
     return anyVibeQuotes[Math.floor(Math.random() * anyVibeQuotes.length)].content;
   }
-
   return vibe === 'GYMER_BRO'
     ? 'Quá cháy chiến hữu ơi! Giữ vững kỷ luật và chinh phục thêm 1 rep cuối nào!'
-    : 'Compile thành công rồi bro! Giữ nhịp độ clean code này để merge PR cuộc đời nhé!';
+    : 'Compile thành công rồi bro! Giữ nhịp độ này để bứt phá mục tiêu hôm nay nhé!';
 }
 
 export async function generateTaskPraise(
   task: Pick<Task, 'title' | 'category' | 'priority'>,
   remainingCount: number,
-  aiVibe: string
+  aiVibe: string,
+  profile?: UserProfileContext
 ): Promise<string> {
   const vibe = normalizeVibe(aiVibe);
   const client = getGeminiClient();
@@ -59,52 +47,44 @@ export async function generateTaskPraise(
   if (client) {
     try {
       const prompt = [
-        `Người dùng vừa hoàn thành công việc: "${task.title}" (nhóm: ${task.category}, độ ưu tiên: ${task.priority}).`,
+        `Người dùng vừa hoàn thành công việc: "${task.title}" (nhóm: ${task.category}, ưu tiên: ${task.priority}).`,
         remainingCount > 0
-          ? `Hiện vẫn còn ${remainingCount} công việc chưa xong trong ngày. Hãy viết đúng 1-2 câu khen ngợi thật chất theo phong cách của bạn, nhắc đích danh tên công việc "${task.title}" và cổ vũ tiếp tục xử lý phần còn lại.`
-          : `Đây là công việc cuối cùng trong ngày (còn lại 0 việc)! Hãy viết đúng 1-2 câu khen ngợi bùng nổ theo phong cách của bạn, nhắc đích danh "${task.title}" và chúc mừng hoàn thành trọn vẹn ngày hôm nay.`,
+          ? `Còn ${remainingCount} việc chưa xong trong ngày. Viết đúng 1-2 câu khen ngợi đúng chất nghề nghiệp và cổ vũ làm tiếp.`
+          : `Đây là việc cuối cùng trong ngày! Viết 1-2 câu chúc mừng bùng nổ đúng chất nghề nghiệp.`,
       ].join('\n');
 
       const response = await client.models.generateContent({
         model: MODEL_NAME,
         contents: prompt,
         config: {
-          systemInstruction: SYSTEM_PROMPTS[vibe],
+          systemInstruction: buildDynamicSystemPrompt(vibe, profile),
           temperature: 0.85,
           maxOutputTokens: 200,
         },
       });
-
       const text = response.text?.trim();
       if (text) return text;
     } catch (error) {
-      console.warn('[aiCompanionService] Gemini praise fallback triggered:', (error as Error).message);
+      console.warn('[aiCompanionService] Gemini praise fallback:', (error as Error).message);
     }
   }
 
   const context = remainingCount === 0 ? 'ALL_DONE' : 'TASK_COMPLETED';
   const quote = await pickFallbackQuote(vibe, context);
-
-  if (vibe === 'GYMER_BRO') {
-    const tail =
-      remainingCount > 0
-        ? `Còn ${remainingCount} mục tiêu nữa thôi, thêm 1 rep cuối chiến tiếp nào chiến hữu!`
-        : 'Full bài tập hôm nay đã hoàn tất trọn vẹn, nghỉ ngơi phục hồi cơ bắp thôi bro!';
-    return `Xử gọn "${task.title}" quá đỉnh! ${quote} ${tail}`;
-  }
-
+  const meta = getProfessionMeta(profile);
   const tail =
     remainingCount > 0
-      ? `Còn ${remainingCount} task trong hàng đợi, giữ đà tăng performance xử nốt luôn nhé bro!`
-      : 'Backlog hôm nay đã sạch bóng không còn bug, merge PR cuộc đời và nghỉ ngơi thôi ông!';
-  return `Đã ship xong "${task.title}"! ${quote} ${tail}`;
+      ? `Còn ${remainingCount} đầu việc nữa trong khung giờ [${meta.label}], chiến tiếp nhé!`
+      : `Toàn bộ backlog hôm nay đã hoàn tất gọn gàng, nghỉ ngơi thôi!`;
+  return `Xử lý xong "${task.title}"! ${quote} ${tail}`;
 }
 
 export async function chatWithCompanion(
   userMessage: string,
   todayTasks: Task[],
   recentMessages: Pick<ChatMessage, 'role' | 'content'>[],
-  aiVibe: string
+  aiVibe: string,
+  profile?: UserProfileContext
 ): Promise<string> {
   const vibe = normalizeVibe(aiVibe);
   const client = getGeminiClient();
@@ -119,7 +99,7 @@ export async function chatWithCompanion(
           `Tổng số việc hôm nay: ${todayTasks.length} (Đã xong: ${completedTasks.length}, Chưa xong: ${pendingTasks.length}).`,
           pendingTasks.length > 0
             ? `Việc chưa xong: ${pendingTasks
-                .map((t) => `"${t.title}" [${t.priority}${t.dueTime ? `, ${t.dueTime}` : ''}]`)
+                .map((t) => `"${t.title}" [${t.category}, ${t.priority}${t.dueTime ? `, ${t.dueTime}` : ''}]`)
                 .join('; ')}.`
             : 'Tất cả công việc hôm nay đều đã hoàn thành!',
           completedTasks.length > 0
@@ -135,51 +115,56 @@ export async function chatWithCompanion(
         role: msg.role === 'assistant' ? ('model' as const) : ('user' as const),
         parts: [{ text: msg.content }],
       }));
-
-      historyContents.push({
-        role: 'user' as const,
-        parts: [{ text: userMessage }],
-      });
+      historyContents.push({ role: 'user' as const, parts: [{ text: userMessage }] });
 
       const response = await client.models.generateContent({
         model: MODEL_NAME,
         contents: historyContents,
         config: {
-          systemInstruction: `${SYSTEM_PROMPTS[vibe]}\n\nNgữ cảnh danh sách công việc hôm nay của người dùng:\n${taskSummary}\nHãy trả lời tự nhiên, sát với danh sách việc hôm nay (dưới 120 từ).`,
-          temperature: 0.8,
-          maxOutputTokens: 350,
+          systemInstruction: `${buildDynamicSystemPrompt(vibe, profile)}\n\nNgữ cảnh công việc hôm nay:\n${taskSummary}\nTrả lời súc tích, sát thực tế (dưới 150 từ).`,
+          temperature: 0.75,
+          maxOutputTokens: 420,
         },
       });
-
       const text = response.text?.trim();
       if (text) return text;
     } catch (error) {
-      console.warn('[aiCompanionService] Gemini chat fallback triggered:', (error as Error).message);
+      console.warn('[aiCompanionService] Gemini chat fallback:', (error as Error).message);
     }
+  }
+
+  const lower = userMessage.toLowerCase();
+  const wantsSchedule =
+    /lịch|khung giờ|time.?block|ưu tiên|sắp xếp|sprint|pomodoro|srs|concept|blocker|chia/.test(
+      lower
+    );
+
+  if (wantsSchedule) {
+    return buildOfflineTimeBlockPlan(
+      pendingTasks,
+      completedTasks.length,
+      todayTasks.length,
+      profile
+    );
   }
 
   const context =
     todayTasks.length > 0 && pendingTasks.length === 0 ? 'ALL_DONE' : 'MORNING_BOOST';
   const quote = await pickFallbackQuote(vibe, context);
-  const nextPriorityTask =
+  const meta = getProfessionMeta(profile);
+  const nextTask =
     pendingTasks.find((t) => t.priority === 'HIGH') ?? pendingTasks[0] ?? null;
 
-  if (vibe === 'GYMER_BRO') {
-    if (!nextPriorityTask) {
-      return `${quote} Hôm nay chiến hữu đã hoàn thành ${completedTasks.length}/${todayTasks.length} mục tiêu. Cần lên lịch bài tập hay mục tiêu mới cứ bảo mình nhé!`;
-    }
-    return `${quote} Hiện hôm nay bro đã xong ${completedTasks.length}/${todayTasks.length} việc. Tập trung bơm căng năng lượng xử lý "${nextPriorityTask.title}" tiếp theo nhé chiến hữu!`;
+  if (!nextTask) {
+    return `${quote} [${meta.label}] Bạn đã hoàn tất ${completedTasks.length}/${todayTasks.length} việc hôm nay. Muốn lên kế hoạch thêm đầu việc mới không?`;
   }
-
-  if (!nextPriorityTask) {
-    return `${quote} Hôm nay ông đã xử lý gọn ${completedTasks.length}/${todayTasks.length} task không chút bug. Muốn thêm task mới vào sprint hôm nay không bro?`;
-  }
-  return `${quote} Hiện tiến độ hôm nay là ${completedTasks.length}/${todayTasks.length} task. Gợi ý ông ưu tiên compile gọn "${nextPriorityTask.title}" tiếp theo để tối ưu performance nhé!`;
+  return `${quote} [${meta.label}] Tiến độ ${completedTasks.length}/${todayTasks.length} việc. Gợi ý ưu tiên "${nextTask.title}" (${nextTask.priority}) trước hoặc hỏi mình "chia khung giờ hôm nay" để lên Time-blocking nhé!`;
 }
 
 export async function generateReminderMessage(
   task: Pick<Task, 'title' | 'category' | 'priority'>,
-  aiVibe: string
+  aiVibe: string,
+  profile?: UserProfileContext
 ): Promise<string> {
   const vibe = normalizeVibe(aiVibe);
   const client = getGeminiClient();
@@ -188,9 +173,9 @@ export async function generateReminderMessage(
     try {
       const response = await client.models.generateContent({
         model: MODEL_NAME,
-        contents: `Hãy viết đúng 1 câu ngắn (tối đa 25 từ) nhắc người dùng bắt đầu làm công việc "${task.title}" (nhóm ${task.category}, ưu tiên ${task.priority}) ngay bây giờ theo đúng phong cách của bạn.`,
+        contents: `Viết 1 câu ngắn (tối đa 25 từ) nhắc bắt đầu việc "${task.title}" (${task.category}, ưu tiên ${task.priority}).`,
         config: {
-          systemInstruction: SYSTEM_PROMPTS[vibe],
+          systemInstruction: buildDynamicSystemPrompt(vibe, profile),
           temperature: 0.85,
           maxOutputTokens: 120,
         },
@@ -201,14 +186,14 @@ export async function generateReminderMessage(
       console.warn('[aiCompanionService] Reminder fallback:', (err as Error).message);
     }
   }
-
   return pickFallbackQuote(vibe, 'TASK_REMINDER');
 }
 
 export async function generateMorningBrief(
   todayCount: number,
   upcomingImportantCount: number,
-  aiVibe: string
+  aiVibe: string,
+  profile?: UserProfileContext
 ): Promise<string> {
   const vibe = normalizeVibe(aiVibe);
   const client = getGeminiClient();
@@ -217,9 +202,9 @@ export async function generateMorningBrief(
     try {
       const response = await client.models.generateContent({
         model: MODEL_NAME,
-        contents: `Chào buổi sáng! Hôm nay người dùng có ${todayCount} công việc và ${upcomingImportantCount} ngày quan trọng sắp tới. Viết 1-2 câu khởi động buổi sáng thật năng lượng đúng chất của bạn.`,
+        contents: `Chào buổi sáng! Hôm nay có ${todayCount} công việc và ${upcomingImportantCount} sự kiện quan trọng sắp tới. Viết 1-2 câu khởi động đúng chất nghề nghiệp.`,
         config: {
-          systemInstruction: SYSTEM_PROMPTS[vibe],
+          systemInstruction: buildDynamicSystemPrompt(vibe, profile),
           temperature: 0.85,
           maxOutputTokens: 150,
         },
@@ -230,7 +215,6 @@ export async function generateMorningBrief(
       console.warn('[aiCompanionService] Morning brief fallback:', (err as Error).message);
     }
   }
-
   const quote = await pickFallbackQuote(vibe, 'MORNING_BOOST');
   return `${quote} (Hôm nay: ${todayCount} việc · Sắp tới: ${upcomingImportantCount} ngày quan trọng)`;
 }
@@ -238,7 +222,8 @@ export async function generateMorningBrief(
 export async function generateEveningWrapup(
   completedCount: number,
   totalCount: number,
-  aiVibe: string
+  aiVibe: string,
+  profile?: UserProfileContext
 ): Promise<string> {
   const vibe = normalizeVibe(aiVibe);
   const client = getGeminiClient();
@@ -247,9 +232,9 @@ export async function generateEveningWrapup(
     try {
       const response = await client.models.generateContent({
         model: MODEL_NAME,
-        contents: `Cuối ngày rồi! Hôm nay người dùng đã hoàn thành ${completedCount}/${totalCount} công việc. Hãy viết 1-2 câu tổng kết, khen ngợi và động viên nghỉ ngơi đúng phong cách của bạn.`,
+        contents: `Cuối ngày: hoàn thành ${completedCount}/${totalCount} công việc. Viết 1-2 câu tổng kết và động viên nghỉ ngơi.`,
         config: {
-          systemInstruction: SYSTEM_PROMPTS[vibe],
+          systemInstruction: buildDynamicSystemPrompt(vibe, profile),
           temperature: 0.85,
           maxOutputTokens: 150,
         },
@@ -260,7 +245,6 @@ export async function generateEveningWrapup(
       console.warn('[aiCompanionService] Evening wrapup fallback:', (err as Error).message);
     }
   }
-
-  const quote = await pickFallbackQuote(vibe, 'EVENING_WRAPUP');
-  return `Hoàn thành ${completedCount}/${totalCount} việc hôm nay! ${quote}`;
+  const quote = await pickFallbackQuote(vibe, 'ALL_DONE');
+  return `${quote} (Tổng kết hôm nay: ${completedCount}/${totalCount} công việc)`;
 }
