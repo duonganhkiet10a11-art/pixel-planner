@@ -10,8 +10,10 @@ export const ProfessionEnum = z.enum([
   'STUDENT',
   'CREATIVE',
   'FITNESS_LIFESTYLE',
+  'HEALTHCARE',
   'CUSTOM',
 ]);
+export const AiProviderEnum = z.enum(['gemini', 'freellmapi', 'ollama']);
 export const ThemeEnum = z.enum([
   'PASTEL_CREAM',
   'PASTEL_MATCHA',
@@ -22,6 +24,7 @@ export const ThemeEnum = z.enum([
 
 export type AIVibe = z.infer<typeof AIVibeEnum>;
 export type Profession = z.infer<typeof ProfessionEnum>;
+export type AiProvider = z.infer<typeof AiProviderEnum>;
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -67,6 +70,10 @@ export const chatRequestSchema = z
     vibe: AIVibeEnum.optional(),
     profession: ProfessionEnum.optional(),
     customRoleTitle: z.string().trim().max(80).nullable().optional(),
+    aiProvider: AiProviderEnum.optional(),
+    localAiUrl: z.string().trim().url().max(300).optional(),
+    localAiModel: z.string().trim().min(1).max(120).optional(),
+    requestId: z.string().trim().max(80).optional(),
     workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     dailyFocusGoal: z.number().int().min(1).max(20).optional(),
@@ -97,6 +104,9 @@ export const updateSettingsSchema = z.object({
   aiVibe: AIVibeEnum.optional(),
   profession: ProfessionEnum.optional(),
   customRoleTitle: z.string().trim().max(80).nullable().optional(),
+  aiProvider: AiProviderEnum.optional(),
+  localAiUrl: z.string().trim().url().max(300).optional(),
+  localAiModel: z.string().trim().min(1).max(120).optional(),
   workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   dailyFocusGoal: z.number().int().min(1).max(20).optional(),
@@ -129,6 +139,19 @@ export const pushUnsubscribeSchema = z.object({
 
 export const updateApiKeySchema = z.object({
   apiKey: z.string().trim().max(300),
+});
+
+export const autoScheduleSchema = z.object({
+  dueDate: z.string().regex(dateRegex, 'Expected YYYY-MM-DD').optional(),
+  profession: ProfessionEnum.optional(),
+  customRoleTitle: z.string().trim().max(80).nullable().optional(),
+  workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+  workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+  dailyFocusGoal: z.number().int().min(1).max(20).optional(),
+});
+
+export const abortRequestSchema = z.object({
+  requestId: z.string().trim().min(1).max(80),
 });
 
 export const backupImportSchema = z.object({

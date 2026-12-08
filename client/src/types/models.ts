@@ -2,12 +2,14 @@ export type TaskCategory = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 export type RepeatType = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export type AIVibe = 'IT_CODER' | 'GYMER_BRO';
+export type AIProvider = 'gemini' | 'freellmapi' | 'ollama';
 export type Profession =
   | 'IT_DEV'
   | 'BUSINESS_BA'
   | 'STUDENT'
   | 'CREATIVE'
   | 'FITNESS_LIFESTYLE'
+  | 'HEALTHCARE'
   | 'CUSTOM';
 export type PastelTheme =
   | 'PASTEL_CREAM'
@@ -55,6 +57,9 @@ export interface UserSetting {
   aiVibe: AIVibe;
   profession: Profession;
   customRoleTitle: string | null;
+  aiProvider: AIProvider;
+  localAiUrl: string;
+  localAiModel: string;
   workStartHour: string;
   workEndHour: string;
   dailyFocusGoal: number;

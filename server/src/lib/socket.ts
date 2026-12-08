@@ -72,3 +72,23 @@ export function emitAiMessagesCleared(): void {
   if (!io) return;
   io.emit('ai:messages_cleared', { timestamp: new Date().toISOString() });
 }
+
+export interface TasksMutatedPayload {
+  action: string;
+  executedActions: Array<{ tool: string; summary: string; affectedTaskIds: string[] }>;
+  agentTrace: Array<{ step: number; phase: string; detail: string; durationMs?: number }>;
+  undoAvailable: boolean;
+  timestamp: string;
+}
+
+export function emitTasksMutated(
+  payload: Omit<TasksMutatedPayload, 'timestamp'>
+): void {
+  if (!io) return;
+  const full: TasksMutatedPayload = {
+    ...payload,
+    timestamp: new Date().toISOString(),
+  };
+  io.emit('tasks:mutated', full);
+  emitTasksSync('updated');
+}

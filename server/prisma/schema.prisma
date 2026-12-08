@@ -62,6 +62,9 @@ model UserSetting {
   aiVibe                String  @default("IT_CODER")
   profession            String  @default("IT_DEV")
   customRoleTitle       String?
+  aiProvider            String  @default("freellmapi")
+  localAiUrl            String  @default("http://localhost:3002/v1")
+  localAiModel          String  @default("auto")
   workStartHour         String  @default("09:00")
   workEndHour           String  @default("18:00")
   dailyFocusGoal        Int     @default(4)
@@ -71,4 +74,12 @@ model UserSetting {
   eveningReviewTime     String  @default("21:30")
   lastMorningBriefDate  String?
   lastEveningReviewDate String?
+}
+
+model AgentSnapshot {
+  id          String   @id @default(uuid())
+  actionLabel String
+  tasksJson   String
+  restored    Boolean  @default(false)
+  createdAt   DateTime @default(now())
 }

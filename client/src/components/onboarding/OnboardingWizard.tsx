@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft, ArrowRight, Briefcase, Check, Clock,
-  Dumbbell, GraduationCap, Laptop, Palette, Sparkles, Target, X,
+  Dumbbell, GraduationCap, Laptop, Palette, Sparkles, Stethoscope, Target, X,
 } from 'lucide-react';
 import type { Profession, UserSetting } from '../../types/models';
 import { PROFESSION_OPTIONS } from '../../utils/professionPrompts';
@@ -22,6 +22,7 @@ const ICONS: Record<Profession, typeof Laptop> = {
   STUDENT: GraduationCap,
   CREATIVE: Palette,
   FITNESS_LIFESTYLE: Dumbbell,
+  HEALTHCARE: Stethoscope,
   CUSTOM: Sparkles,
 };
 
