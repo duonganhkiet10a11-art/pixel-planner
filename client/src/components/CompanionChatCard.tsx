@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronDown, ChevronUp, Dumbbell, Laptop, Trash } from 'lucide-react';
 import type { AIVibe, ChatMessage, Profession } from '../types/models';
@@ -11,6 +11,7 @@ interface CompanionChatCardProps {
   vibe: AIVibe;
   profession?: Profession;
   customRoleTitle?: string | null;
+  expandSignal?: number;
   messages: ChatMessage[];
   celebrateTrigger: number;
   externalTyping?: boolean;
@@ -23,6 +24,7 @@ export function CompanionChatCard({
   vibe,
   profession,
   customRoleTitle,
+  expandSignal = 0,
   messages,
   celebrateTrigger,
   externalTyping = false,
@@ -34,6 +36,10 @@ export function CompanionChatCard({
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const professionMeta = getProfessionOption(profession, customRoleTitle);
+
+  useEffect(() => {
+    if (expandSignal > 0) setMobileExpanded(true);
+  }, [expandSignal]);
 
   const latestPreview =
     messages.length > 0
@@ -125,6 +131,8 @@ export function CompanionChatCard({
 
         <AiCompanionStage
           vibe={vibe}
+          professionLabel={professionMeta.shortLabel}
+          welcomeGreeting={professionMeta.greeting}
           isUserTyping={isChatTyping || externalTyping}
           isAiThinking={isAiThinking}
           celebrateTrigger={celebrateTrigger}

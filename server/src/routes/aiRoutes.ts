@@ -85,9 +85,31 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
       workEndHour: parsed.workEndHour ?? setting.workEndHour,
       dailyFocusGoal: parsed.dailyFocusGoal ?? setting.dailyFocusGoal,
     };
+    const tasksForAi =
+      parsed.tasksSnapshot && parsed.tasksSnapshot.length > 0
+        ? parsed.tasksSnapshot.map((t, idx) => ({
+            id: `snap-${idx}`,
+            title: t.title,
+            description: null,
+            category: t.category,
+            priority: t.priority,
+            dueDate: today,
+            dueTime: t.dueTime ?? null,
+            reminderAt: null,
+            isNotified: false,
+            isCompleted: t.isCompleted,
+            completedAt: null,
+            isImportantDay: false,
+            repeatType: 'NONE',
+            orderIndex: idx,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }))
+        : todayTasks;
+
     const replyContent = await chatWithCompanion(
       content,
-      todayTasks,
+      tasksForAi,
       chronologicalHistory,
       activeVibe,
       profileContext

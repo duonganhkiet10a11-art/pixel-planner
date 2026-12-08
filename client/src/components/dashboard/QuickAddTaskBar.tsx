@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Plus, Star } from 'lucide-react';
-import type { RepeatType, TaskCategory, TaskPriority } from '../../types/models';
+import type { Profession, RepeatType, TaskCategory, TaskPriority } from '../../types/models';
+import { getProfessionOption, type QuickTaskTemplate } from '../../utils/professionPrompts';
 import { shouldPlayKeyTap, soundManager } from '../../utils/soundManager';
 import { ShimmerButton } from '../ui';
 
 interface QuickAddTaskBarProps {
   defaultDate: string;
+  profession?: Profession;
+  customRoleTitle?: string | null;
   onTypingChange: (typing: boolean) => void;
   onCreate: (payload: {
     title: string;
@@ -22,9 +25,12 @@ interface QuickAddTaskBarProps {
 
 export function QuickAddTaskBar({
   defaultDate,
+  profession,
+  customRoleTitle,
   onTypingChange,
   onCreate,
 }: QuickAddTaskBarProps) {
+  const professionMeta = getProfessionOption(profession, customRoleTitle);
   const [title, setTitle] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [dueTime, setDueTime] = useState('');
@@ -99,6 +105,14 @@ export function QuickAddTaskBar({
     }
   };
 
+  const applyTemplate = (tpl: QuickTaskTemplate) => {
+    setTitle(tpl.title);
+    setCategory(tpl.category);
+    setPriority(tpl.priority);
+    setDueTime(tpl.dueTime ?? '');
+    setExpanded(true);
+  };
+
   return (
     <form
       onSubmit={(e) => void handleSubmit(e)}
@@ -134,6 +148,23 @@ export function QuickAddTaskBar({
           <Plus className="h-4 w-4" />
           <span className="hidden sm:inline">Thêm</span>
         </ShimmerButton>
+      </div>
+
+      {/* Profession Quick Task Templates */}
+      <div className="scrollbar-none mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+          Mẫu:
+        </span>
+        {professionMeta.quickTemplates.map((tpl) => (
+          <button
+            key={tpl.title}
+            type="button"
+            onClick={() => applyTemplate(tpl)}
+            className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+          >
+            + {tpl.title}
+          </button>
+        ))}
       </div>
 
       <AnimatePresence initial={false}>

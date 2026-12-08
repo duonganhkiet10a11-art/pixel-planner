@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { CalendarDays, Compass, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Briefcase, CalendarDays, Compass, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -17,6 +17,9 @@ interface LuxuryHeaderProps {
   onToggleSfx: () => void;
   isConnected: boolean;
   onlineCount: number;
+  professionLabel?: string;
+  workWindow?: string;
+  onOpenOnboarding?: () => void;
 }
 
 const NAV_ITEMS: {
@@ -44,6 +47,9 @@ export function LuxuryHeader({
   onToggleSfx,
   isConnected,
   onlineCount,
+  professionLabel,
+  workWindow,
+  onOpenOnboarding,
 }: LuxuryHeaderProps) {
   const renderNavPills = (compactMobile = false) => (
     <nav
@@ -145,6 +151,17 @@ export function LuxuryHeader({
             <span className="font-display whitespace-nowrap text-[13px] font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
               Pixel Planner
             </span>
+            {professionLabel && onOpenOnboarding && (
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                title="Đổi vai trò nghề nghiệp & khung giờ"
+                className="ceramic-surface hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
+              >
+                <Briefcase className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} />
+                <span className="max-w-[110px] truncate">{professionLabel}</span>
+              </button>
+            )}
           </div>
 
           {/* Center: Desktop Nav Pills */}
@@ -203,6 +220,22 @@ export function LuxuryHeader({
           {renderNavPills(true)}
           {renderSwatches(true)}
         </div>
+        {professionLabel && onOpenOnboarding && (
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)]/45 py-1 xl:hidden">
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Workspace: <span className="font-semibold text-[var(--text-secondary)]">{professionLabel}</span>
+              {workWindow ? ` · ${workWindow}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={onOpenOnboarding}
+              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)] transition-opacity hover:opacity-85"
+            >
+              <Briefcase className="h-3 w-3" strokeWidth={1.6} />
+              <span>Đổi ngành</span>
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

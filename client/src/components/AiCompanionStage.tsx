@@ -12,6 +12,8 @@ export type CompanionState =
 
 export interface AiCompanionStageProps {
   vibe: AIVibe;
+  professionLabel?: string;
+  welcomeGreeting?: string;
   isUserTyping?: boolean;
   isAiThinking?: boolean;
   celebrateTrigger?: number;
@@ -37,6 +39,8 @@ const CONFETTI_OFFSETS = [
 
 export function AiCompanionStage({
   vibe,
+  professionLabel,
+  welcomeGreeting,
   isUserTyping = false,
   isAiThinking = false,
   celebrateTrigger = 0,
@@ -205,7 +209,8 @@ export function AiCompanionStage({
           tone={activeState === 'CELEBRATING' ? 'success' : 'accent'}
           dot
         >
-          {vibe === 'GYMER_BRO' ? 'Gymer Bro PT' : 'IT Coder Dev'}
+          {vibe === 'GYMER_BRO' ? 'Gymer PT' : 'IT Dev'}
+          {professionLabel ? ` · ${professionLabel}` : ''}
         </SpotlightBadge>
 
         <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">
@@ -261,6 +266,12 @@ export function AiCompanionStage({
           ))}
         </div>
       </div>
+
+      {welcomeGreeting && activeState === 'IDLE' && (
+        <p className="mt-0.5 text-center text-[11px] leading-snug text-[var(--text-secondary)]">
+          {welcomeGreeting}
+        </p>
+      )}
     </div>
   );
 }

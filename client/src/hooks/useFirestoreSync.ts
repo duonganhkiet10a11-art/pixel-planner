@@ -97,10 +97,14 @@ export function useFirestoreSync(
       settingsDocRef,
       (snap) => {
         if (!snap.metadata.fromCache && !snap.exists()) {
-          void setDoc(settingsDocRef, fallbackSettingsRef.current, {
+          const initialCloud = {
+            ...fallbackSettingsRef.current,
+            onboardingCompleted: false,
+          };
+          void setDoc(settingsDocRef, initialCloud, {
             merge: true,
           });
-          setCloudSettings(fallbackSettingsRef.current);
+          setCloudSettings(initialCloud);
           return;
         }
         if (snap.exists()) {
@@ -278,6 +282,7 @@ export function useFirestoreSync(
   return {
     cloudEnabled: enabled,
     tasksLoaded,
+    settingsLoaded: cloudSettings !== null,
     cloudTasks,
     cloudImportantTasks,
     cloudSettings,

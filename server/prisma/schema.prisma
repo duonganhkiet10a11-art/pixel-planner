@@ -65,6 +65,7 @@ model UserSetting {
   workStartHour         String  @default("09:00")
   workEndHour           String  @default("18:00")
   dailyFocusGoal        Int     @default(4)
+  onboardingCompleted   Boolean @default(false)
   theme                 String  @default("PASTEL_CREAM")
   morningBriefTime      String  @default("07:30")
   eveningReviewTime     String  @default("21:30")

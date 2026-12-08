@@ -70,6 +70,18 @@ export const chatRequestSchema = z
     workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     dailyFocusGoal: z.number().int().min(1).max(20).optional(),
+    tasksSnapshot: z
+      .array(
+        z.object({
+          title: z.string().max(255),
+          category: CategoryEnum.default('WORK'),
+          priority: PriorityEnum.default('MEDIUM'),
+          isCompleted: z.boolean().default(false),
+          dueTime: z.string().nullable().optional(),
+        })
+      )
+      .max(40)
+      .optional(),
   })
   .refine((data) => Boolean(data.message || data.content), {
     message: 'Message content is required',
@@ -88,6 +100,7 @@ export const updateSettingsSchema = z.object({
   workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   dailyFocusGoal: z.number().int().min(1).max(20).optional(),
+  onboardingCompleted: z.boolean().optional(),
   theme: ThemeEnum.optional(),
   morningBriefTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   eveningReviewTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),

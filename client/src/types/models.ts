@@ -58,6 +58,7 @@ export interface UserSetting {
   workStartHour: string;
   workEndHour: string;
   dailyFocusGoal: number;
+  onboardingCompleted: boolean;
   theme: PastelTheme;
   morningBriefTime: string;
   eveningReviewTime: string;

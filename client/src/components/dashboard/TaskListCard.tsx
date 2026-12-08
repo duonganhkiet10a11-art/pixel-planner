@@ -14,8 +14,8 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { motion } from 'framer-motion';
-import { Sparkles, Star } from 'lucide-react';
-import type { RepeatType, Task, TaskCategory, TaskPriority } from '../../types/models';
+import { Sparkles, Star, Wand2 } from 'lucide-react';
+import type { Profession, RepeatType, Task, TaskCategory, TaskPriority } from '../../types/models';
 import { BentoCard, SpotlightBadge } from '../ui';
 import { QuickAddTaskBar } from './QuickAddTaskBar';
 import { SortableTaskRow } from './SortableTaskRow';
@@ -26,6 +26,10 @@ export type TaskViewDensity = 'compact' | 'comfort';
 interface TaskListCardProps {
   tasks: Task[];
   defaultDate: string;
+  profession?: Profession;
+  customRoleTitle?: string | null;
+  schedulingAi?: boolean;
+  onAiSchedule?: () => Promise<void>;
   onTypingChange: (typing: boolean) => void;
   onCreate: (payload: {
     title: string;
@@ -54,6 +58,10 @@ const FILTER_TABS: { id: TaskFilterTab; label: string; hasStar?: boolean }[] = [
 export const TaskListCard = memo(function TaskListCard({
   tasks,
   defaultDate,
+  profession,
+  customRoleTitle,
+  schedulingAi = false,
+  onAiSchedule,
   onTypingChange,
   onCreate,
   onToggle,
@@ -153,9 +161,21 @@ export const TaskListCard = memo(function TaskListCard({
             })}
           </div>
 
+          {onAiSchedule && (
+            <button
+              type="button"
+              disabled={schedulingAi}
+              onClick={() => void onAiSchedule()}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:opacity-50"
+            >
+              <Wand2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <span>{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>
+            </button>
+          )}
+
           {futureTasksCount > 0 && (
             <span className="text-[11px] font-medium text-[var(--text-muted)]">
-              +{futureTasksCount} lịch sắp tới ở tab Lịch
+              +{futureTasksCount} ở tab Lịch
             </span>
           )}
         </div>
@@ -164,6 +184,8 @@ export const TaskListCard = memo(function TaskListCard({
       {/* Expandable Quick-Add Task Bar */}
       <QuickAddTaskBar
         defaultDate={defaultDate}
+        profession={profession}
+        customRoleTitle={customRoleTitle}
         onTypingChange={onTypingChange}
         onCreate={onCreate}
       />
