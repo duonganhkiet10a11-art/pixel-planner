@@ -118,8 +118,8 @@ async function main() {
     update: {},
     create: {
       id: 1,
-      sfxEnabled: true,
-      sfxVolume: 0.35,
+      sfxEnabled: false,
+      sfxVolume: 0.25,
       bgmEnabled: false,
       bgmVolume: 0.3,
       currentBgmTrack: 'bgm-coder-1',

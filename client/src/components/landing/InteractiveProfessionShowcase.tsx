@@ -1,117 +1,90 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import {
-  Briefcase,
-  Check,
-  Clock,
-  Dumbbell,
-  GraduationCap,
-  Laptop,
-  Palette,
-  Sparkles,
-} from 'lucide-react';
-import type { Profession } from '../../types/models';
-import { PROFESSION_OPTIONS } from '../../utils/professionPrompts';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Bot, Check, CheckCircle2, Clock, RotateCcw, Sparkles, Wand2 } from 'lucide-react';
 import { BentoCard, SpotlightBadge } from '../ui';
 
-const DEMO_PROFESSIONS: {
-  id: Exclude<Profession, 'CUSTOM'>;
-  Icon: typeof Laptop;
-  sampleBlocks: [string, string, string];
-}[] = [
+const DEMO_COMPANIONS = ['Claude', 'An', 'Mây'] as const;
+
+interface DemoScenario {
+  id: string;
+  command: string;
+  roleLabel: string;
+  tasks: Array<{ title: string; time: string; tag: string; priority: 'HIGH' | 'MEDIUM' | 'LOW' }>;
+}
+
+const DEMO_SCENARIOS: DemoScenario[] = [
   {
-    id: 'IT_DEV',
-    Icon: Laptop,
-    sampleBlocks: [
-      '09:15–09:45 · Standup & Review PR #142',
-      '10:00–12:00 · Deep Work: Auth & Firestore Sync',
-      '16:00–17:00 · Kiểm thử CI/CD & Deploy production',
+    id: 'clinic',
+    command: 'Sáng khám bệnh, chiều họp, tối nghỉ ngơi',
+    roleLabel: 'Bác sĩ / Y tế',
+    tasks: [
+      { title: 'Khám lâm sàng & Giao ban sáng', time: '08:00', tag: 'Lâm sàng', priority: 'HIGH' },
+      { title: 'Hội chẩn & Họp chuyên môn khoa', time: '14:00', tag: 'Hội chẩn', priority: 'MEDIUM' },
+      { title: 'Thư giãn & Phục hồi sau ca trực', time: '19:30', tag: 'Nghỉ ngơi', priority: 'LOW' },
     ],
   },
   {
-    id: 'BUSINESS_BA',
-    Icon: Briefcase,
-    sampleBlocks: [
-      '09:30–11:00 · Soạn thảo SRS module Onboarding',
-      '14:00–15:00 · Họp Sync Stakeholder & Chốt KPI',
-      '16:30–17:30 · Nghiệm thu UAT & Action Items',
+    id: 'work',
+    command: 'Sáng tập trung việc khó, chiều trao đổi team, tối đọc sách',
+    roleLabel: 'Công sở / Chuyên môn',
+    tasks: [
+      { title: 'Xử lý đầu việc trọng tâm giờ vàng', time: '09:00', tag: 'Giờ vàng', priority: 'HIGH' },
+      { title: 'Họp đồng bộ tiến độ với nhóm', time: '14:30', tag: 'Phối hợp', priority: 'MEDIUM' },
+      { title: 'Đọc sách & Tổng kết ngày nhẹ nhàng', time: '20:00', tag: 'Cá nhân', priority: 'LOW' },
     ],
   },
   {
-    id: 'STUDENT',
-    Icon: GraduationCap,
-    sampleBlocks: [
-      '09:00–10:50 · 2 phiên Pomodoro ôn tập thuật toán',
-      '14:30–16:00 · Hoàn thành bài Lab đúng deadline',
-      '20:00–21:00 · Tổng hợp Note & ôn Flashcard Exam',
-    ],
-  },
-  {
-    id: 'CREATIVE',
-    Icon: Palette,
-    sampleBlocks: [
-      '09:30–10:30 · Thu thập Moodboard & Đọc Brief',
-      '10:30–12:30 · Flow State: Phác thảo Concept chính',
-      '16:00–17:30 · Polish micro-interaction & Xuất file',
-    ],
-  },
-  {
-    id: 'FITNESS_LIFESTYLE',
-    Icon: Dumbbell,
-    sampleBlocks: [
-      '08:00–08:30 · Chuẩn bị bữa ăn đủ Protein & Macro',
-      '17:30–18:30 · Tập Ngực + Vai & Cardio 20 phút',
-      '21:00–21:20 · Giãn cơ phục hồi & Giữ streak',
+    id: 'study',
+    command: 'Sáng ôn thi, chiều làm đồ án, tối chạy bộ',
+    roleLabel: 'Sinh viên / Học tập',
+    tasks: [
+      { title: '2 phiên Pomodoro ôn đề trọng tâm', time: '08:30', tag: 'Ôn thi', priority: 'HIGH' },
+      { title: 'Hoàn thiện báo cáo đồ án nhóm', time: '14:00', tag: 'Deadline', priority: 'HIGH' },
+      { title: 'Chạy bộ nhẹ 25 phút giữ sức', time: '18:00', tag: 'Sức khỏe', priority: 'LOW' },
     ],
   },
 ];
 
 export function InteractiveProfessionShowcase() {
-  const [selected, setSelected] = useState<Exclude<Profession, 'CUSTOM'>>('IT_DEV');
-  const [doneDemoTitles, setDoneDemoTitles] = useState<Record<string, boolean>>({});
+  const [aiName, setAiName] = useState<string>('Claude');
+  const [scenarioIdx, setScenarioIdx] = useState(0);
+  const [scheduled, setScheduled] = useState(true);
+  const [doneMap, setDoneMap] = useState<Record<string, boolean>>({});
 
-  const activeDemo =
-    DEMO_PROFESSIONS.find((item) => item.id === selected) ?? DEMO_PROFESSIONS[0];
-  const meta = PROFESSION_OPTIONS[selected];
+  const scenario = DEMO_SCENARIOS[scenarioIdx];
 
-  const toggleDemoTask = (title: string) => {
-    setDoneDemoTitles((prev) => ({ ...prev, [title]: !prev[title] }));
+  const handleRunCommand = (idx: number) => {
+    setScenarioIdx(idx);
+    setScheduled(true);
+    setDoneMap({});
   };
 
   return (
     <section id="interactive-showcase" className="scroll-mt-20 space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="editorial-label">Trải nghiệm tương tác trực tiếp</span>
+          <span className="editorial-label">Khu Demo Sống Dễ Hiểu</span>
           <h2 className="font-display mt-1 text-2xl font-bold text-[var(--text-primary)] sm:text-3xl">
-            Một Workspace — Biến hóa theo ngành của bạn
+            Chọn tên AI &amp; bấm thử một câu lệnh tự nhiên
           </h2>
         </div>
 
-        <div className="ceramic-surface flex flex-wrap items-center gap-1 rounded-3xl p-1.5 sm:flex-nowrap sm:rounded-full sm:p-1">
-          {DEMO_PROFESSIONS.map(({ id, Icon }) => {
-            const active = selected === id;
-            const opt = PROFESSION_OPTIONS[id];
+        <div className="ceramic-surface flex items-center gap-1.5 rounded-full p-1">
+          <span className="pl-2.5 text-[11px] font-semibold text-[var(--text-muted)]">Tên AI:</span>
+          {DEMO_COMPANIONS.map((name) => {
+            const active = aiName === name;
             return (
               <button
-                key={id}
+                key={name}
                 type="button"
-                onClick={() => setSelected(id)}
-                className={`relative flex min-h-[40px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:min-h-[38px] sm:flex-initial ${
+                onClick={() => setAiName(name)}
+                className={`min-h-[38px] rounded-full px-3.5 text-xs font-semibold transition-all sm:min-h-[34px] ${
                   active
-                    ? 'text-[var(--accent-contrast)]'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {active && (
-                  <motion.span
-                    layoutId="landing-demo-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--accent-primary)] shadow-xs"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5" strokeWidth={1.6} />
-                <span className="relative z-10">{opt.shortLabel}</span>
+                {name}
               </button>
             );
           })}
@@ -119,99 +92,147 @@ export function InteractiveProfessionShowcase() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <BentoCard hoverable={false} className="space-y-4 lg:col-span-6">
+        {/* Left: Natural Command Picker & Action Receipt */}
+        <BentoCard hoverable={false} className="space-y-4 lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <SpotlightBadge tone="accent" dot>
-              AI Persona · {meta.shortLabel}
+              <Bot className="mr-1 inline h-3.5 w-3.5" />
+              {aiName} · {scenario.roleLabel}
             </SpotlightBadge>
-            <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
-              {meta.keywords}
-            </span>
+            <span className="text-[11px] font-medium text-[var(--text-muted)]">Bấm thử lệnh</span>
           </div>
-
-          <p className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/80 p-3.5 text-sm leading-relaxed text-[var(--text-primary)]">
-            &ldquo;{meta.greeting}&rdquo;
-          </p>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-              <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.6} />
-              <span>AI Gợi ý Time-blocking theo giờ làm việc</span>
-            </div>
-            <div className="space-y-1.5">
-              {activeDemo.sampleBlocks.map((block) => (
-                <div
-                  key={block}
-                  className="flex items-center gap-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-2 text-xs text-[var(--text-secondary)]"
+            {DEMO_SCENARIOS.map((item, idx) => {
+              const active = idx === scenarioIdx && scheduled;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleRunCommand(idx)}
+                  className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-xs font-medium transition-all ${
+                    active
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                      : 'ceramic-surface text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                  }`}
                 >
-                  <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.6} />
-                  <span className="font-mono-num min-w-0 truncate">{block}</span>
-                </div>
-              ))}
-            </div>
+                  <span className="min-w-0 flex-1">&ldquo;{item.command}&rdquo;</span>
+                  <Wand2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
+                </button>
+              );
+            })}
           </div>
+
+          <AnimatePresence mode="wait">
+            {scheduled ? (
+              <motion.div
+                key={`receipt-${scenario.id}-${aiName}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)]/90 p-3.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Action Receipt · {aiName} đã xếp lịch</span>
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Tự chia {scenario.tasks.length} đầu việc vào giờ vàng, né giờ nghỉ trưa &amp; không chồng chéo.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setScheduled(false)}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Hoàn tác</span>
+                  </button>
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="undone-note"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="rounded-2xl border border-dashed border-[var(--border-strong)] p-3.5 text-xs text-[var(--text-muted)]"
+              >
+                Đã hoàn tác về trạng thái trước đó! Chọn một câu lệnh phía trên để {aiName} xếp lịch lại.
+              </motion.div>
+            )}
+          </AnimatePresence>
         </BentoCard>
 
-        <BentoCard hoverable={false} className="space-y-4 lg:col-span-6">
+        {/* Right: Simulated Live Golden-Hour Timeline */}
+        <BentoCard hoverable={false} className="space-y-4 lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
-                Mẫu Công Việc Chuyên Biệt ({meta.shortLabel})
+                Lịch trình tự động ({aiName} đề xuất)
               </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                Bấm vào từng dòng để thử cảm giác hoàn thành việc
+                Thẻ việc tự động nhảy vào khung giờ vàng — bấm thử để đánh dấu hoàn thành
               </p>
             </div>
-            <SpotlightBadge tone="neutral">Demo sống</SpotlightBadge>
+            <SpotlightBadge tone={scheduled ? 'success' : 'neutral'} dot>
+              {scheduled ? 'Đã xếp giờ vàng' : 'Chưa xếp giờ'}
+            </SpotlightBadge>
           </div>
 
-          <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/80">
-            {meta.quickTemplates.map((tpl) => {
-              const checked = Boolean(doneDemoTitles[tpl.title]);
+          <div className="space-y-2">
+            {scenario.tasks.map((task, idx) => {
+              const checked = Boolean(doneMap[task.title]);
               return (
-                <button
-                  key={tpl.title}
+                <motion.button
+                  key={`${scenario.id}-${task.title}`}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.28, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
                   type="button"
-                  onClick={() => toggleDemoTask(tpl.title)}
-                  className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-elevated)]"
+                  onClick={() => setDoneMap((p) => ({ ...p, [task.title]: !p[task.title] }))}
+                  className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-all ${
+                    scheduled
+                      ? 'border-[var(--accent-primary)]/45 bg-[var(--surface-elevated)] shadow-xs'
+                      : 'ceramic-surface opacity-75'
+                  }`}
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <span
                       className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                         checked
                           ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
-                          : 'border-[var(--border-strong)] bg-white/70'
+                          : 'border-[var(--border-strong)] bg-white/75'
                       }`}
                     >
                       {checked && <Check className="h-3 w-3" strokeWidth={2.2} />}
                     </span>
-                    <span
-                      className={`truncate text-sm font-medium ${
-                        checked
-                          ? 'text-[var(--text-muted)] line-through'
-                          : 'text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {tpl.title}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className={`truncate text-sm font-medium ${checked ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text-primary)]'}`}>
+                        {task.title}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                        <Sparkles className="h-3 w-3 text-[var(--accent-primary)]" />
+                        <span>{task.tag}</span>
+                      </div>
+                    </div>
                   </div>
-                  <span className="font-mono-num shrink-0 rounded-full border border-[var(--border-hairline)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">
-                    {tpl.dueTime ?? '09:00'}
+                  <span
+                    className={`font-mono-num inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      scheduled
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                        : 'border border-[var(--border-hairline)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    <Clock className="h-3 w-3" />
+                    {scheduled ? task.time : '--:--'}
                   </span>
-                </button>
+                </motion.button>
               );
             })}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {meta.promptChips.map((chip) => (
-              <span
-                key={chip}
-                className="rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)]"
-              >
-                {chip}
-              </span>
-            ))}
           </div>
         </BentoCard>
       </div>

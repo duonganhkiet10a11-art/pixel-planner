@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Plus, Star } from 'lucide-react';
 import type { Profession, RepeatType, TaskCategory, TaskPriority } from '../../types/models';
 import { getProfessionOption, type QuickTaskTemplate } from '../../utils/professionPrompts';
-import { shouldPlayKeyTap, soundManager } from '../../utils/soundManager';
 import { ShimmerButton } from '../ui';
 
 interface QuickAddTaskBarProps {
@@ -54,12 +53,6 @@ export function QuickAddTaskBar({
     if (wasTypingRef.current !== active) {
       wasTypingRef.current = active;
       onTypingChange(active);
-    }
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (shouldPlayKeyTap(e)) {
-      soundManager.playKeyTapInstant();
     }
   };
 
@@ -123,7 +116,6 @@ export function QuickAddTaskBar({
           type="text"
           value={title}
           onFocus={() => setExpanded(true)}
-          onKeyDown={handleKeyDown}
           onChange={(e) => handleTitleChange(e.target.value)}
           placeholder="Thêm việc mới..."
           className="min-h-[44px] min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:min-h-0"

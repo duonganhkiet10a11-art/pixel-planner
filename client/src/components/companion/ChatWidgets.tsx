@@ -1,7 +1,6 @@
-import { memo, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { memo, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Send, Sparkles } from 'lucide-react';
 import type { ChatMessage } from '../../types/models';
-import { shouldPlayKeyTap, soundManager } from '../../utils/soundManager';
 import { ShimmerButton } from '../ui';
 
 export const ChatMessageStream = memo(function ChatMessageStream({
@@ -97,10 +96,6 @@ export function ChatInputForm({
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (shouldPlayKeyTap(e)) soundManager.playKeyTapInstant();
-  };
-
   const handleDraftChange = (val: string) => {
     setDraft(val);
     const hasText = val.trim().length > 0;
@@ -127,7 +122,6 @@ export function ChatInputForm({
         type="text"
         disabled={disabled}
         value={draft}
-        onKeyDown={handleKeyDown}
         onChange={(e) => handleDraftChange(e.target.value)}
         placeholder={
           disabled

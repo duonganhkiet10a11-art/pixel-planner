@@ -8,9 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  browserLocalPersistence,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
+  setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -22,6 +24,7 @@ import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
+  isAuthInitializing: boolean;
   isConfigured: boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
@@ -64,16 +67,17 @@ export function mapFirebaseAuthError(err: unknown): string {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
+  const [isAuthInitializing, setIsAuthInitializing] = useState<boolean>(isFirebaseConfigured);
 
   useEffect(() => {
     if (!auth) {
-      setLoading(false);
+      setIsAuthInitializing(false);
       return;
     }
+    void setPersistence(auth, browserLocalPersistence).catch(() => {});
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
-      setLoading(false);
+      setIsAuthInitializing(false);
     });
     return unsubscribe;
   }, []);
@@ -90,12 +94,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!googleProvider) {
       throw new Error('GoogleAuthProvider chưa sẵn sàng.');
     }
+    await setPersistence(instance, browserLocalPersistence);
     await signInWithPopup(instance, googleProvider);
   }, [requireAuth]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
       const instance = requireAuth();
+      await setPersistence(instance, browserLocalPersistence);
       await signInWithEmailAndPassword(instance, email.trim(), password);
     },
     [requireAuth]
@@ -104,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUpWithEmail = useCallback(
     async (fullName: string, email: string, password: string) => {
       const instance = requireAuth();
+      await setPersistence(instance, browserLocalPersistence);
       const credential = await createUserWithEmailAndPassword(
         instance,
         email.trim(),
@@ -134,7 +141,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      loading,
+      loading: isAuthInitializing,
+      isAuthInitializing,
       isConfigured: isFirebaseConfigured,
       signInWithGoogle,
       signInWithEmail,
@@ -144,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       user,
-      loading,
+      isAuthInitializing,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,

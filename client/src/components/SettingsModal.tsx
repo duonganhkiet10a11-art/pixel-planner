@@ -124,7 +124,7 @@ export function SettingsModal({
               onClick={() => {
                 const next = !settings.sfxEnabled;
                 soundManager.configure({ enabled: next });
-                if (next) soundManager.playKeyTap();
+                if (next) soundManager.playTaskDone({ force: true });
                 void onUpdate({ sfxEnabled: next });
               }}
               className={`h-7 w-12 rounded-full p-1 transition-colors ${

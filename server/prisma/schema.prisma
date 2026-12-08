@@ -53,8 +53,8 @@ model PushSubscription {
 
 model UserSetting {
   id                    Int     @id @default(1)
-  sfxEnabled            Boolean @default(true)
-  sfxVolume             Float   @default(0.35)
+  sfxEnabled            Boolean @default(false)
+  sfxVolume             Float   @default(0.25)
   bgmEnabled            Boolean @default(false)
   bgmVolume             Float   @default(0.3)
   currentBgmTrack       String  @default("bgm-coder-1")

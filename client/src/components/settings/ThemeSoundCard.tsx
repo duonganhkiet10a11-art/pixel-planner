@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, Keyboard, Palette, Volume2, VolumeX } from 'lucide-react';
+import { Check, CheckCircle2, Palette, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme, UserSetting } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -102,10 +102,10 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
             )}
             <div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">
-                Hiệu ứng âm thanh nhẹ (SFX)
+                Âm báo hoàn thành công việc (SFX)
               </div>
               <div className="text-[11px] text-[var(--text-muted)]">
-                Tiếng gõ phím cơ &amp; hoàn thành việc
+                Chuông dịu nhẹ khi hoàn tất công việc (tắt mặc định)
               </div>
             </div>
           </div>
@@ -115,7 +115,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
             onClick={() => {
               const next = !settings.sfxEnabled;
               soundManager.configure({ enabled: next });
-              if (next) soundManager.playKeyTapInstant({ force: true });
+              if (next) soundManager.playTaskDone({ force: true });
               void onUpdate({ sfxEnabled: next });
             }}
             className={`h-9 w-14 rounded-full p-1.5 transition-colors ${
@@ -157,18 +157,6 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
         <div className="flex flex-wrap gap-3 pt-1">
           <button
             type="button"
-            onClick={() => soundManager.playKeyTapInstant({ force: true })}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] sm:min-h-0"
-          >
-            <Keyboard
-              className="h-3.5 w-3.5 text-[var(--accent-primary)]"
-              strokeWidth={1.6}
-            />
-            Nghe thử tiếng gõ phím
-          </button>
-
-          <button
-            type="button"
             onClick={() => soundManager.playTaskDone({ force: true })}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] sm:min-h-0"
           >
@@ -176,7 +164,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
               className="h-3.5 w-3.5 text-[var(--accent-primary)]"
               strokeWidth={1.6}
             />
-            Nghe thử tiếng hoàn thành
+            Nghe thử chuông hoàn thành
           </button>
         </div>
       </div>

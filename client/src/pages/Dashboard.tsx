@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Lenis from 'lenis';
+import { Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFirestoreSync } from '../hooks/useFirestoreSync';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
@@ -41,7 +42,7 @@ export function Dashboard() {
     highlightTasks,
   } = useRealtimeSync();
 
-  const { user } = useAuth();
+  const { user, isAuthInitializing } = useAuth();
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
   const [mobileDockTab, setMobileDockTab] = useState<MobileDockTab>('ai');
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
@@ -54,7 +55,7 @@ export function Dashboard() {
   const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false);
   const [landingAuthOpen, setLandingAuthOpen] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
-  const showLanding = viewMode === 'landing' || (viewMode === 'auto' && !user);
+  const showLanding = !isAuthInitializing && (viewMode === 'landing' || (viewMode === 'auto' && !user));
   const canReturnToWorkspace = Boolean(user) || hasEnteredWorkspace;
 
   const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING);
@@ -77,57 +78,23 @@ export function Dashboard() {
   useEffect(() => {
     const lenis = new Lenis({ duration: 1.05, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
     let rafId = 0;
-    const raf = (time: number) => {
-      lenis.raf(time);
-      rafId = window.requestAnimationFrame(raf);
-    };
+    const raf = (time: number) => { lenis.raf(time); rafId = window.requestAnimationFrame(raf); };
     rafId = window.requestAnimationFrame(raf);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      lenis.destroy();
-    };
+    return () => { window.cancelAnimationFrame(rafId); lenis.destroy(); };
   }, []);
 
-  useEffect(() => {
-    applyThemeToDocument(activeSettings.theme);
-  }, [activeSettings.theme]);
-
-  useEffect(() => {
-    soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume });
-  }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
+  useEffect(() => { applyThemeToDocument(activeSettings.theme); }, [activeSettings.theme]);
+  useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    schedulingAi,
-    isAgentExecuting,
-    agentStage,
-    latestReceipt,
-    providerStatus,
-    handleUpdateSettings,
-    handleCreateTask,
-    handleEditSave,
-    handleToggleTask,
-    handleToggleImportant,
-    handleDeleteTask,
-    handleReorderTasks,
-    handleSendMessage,
-    handleAiScheduleToday,
-    handleAbortAgent,
-    handleUndoAgent,
-    handleClearMessages,
+    schedulingAi, isAgentExecuting, agentStage, latestReceipt, providerStatus,
+    handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
+    handleDeleteTask, handleReorderTasks, handleSendMessage, handleAiScheduleToday, handleAbortAgent,
+    handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
-    cloud,
-    activeSettings,
-    activeTasks,
-    today,
-    isConnected,
-    setTasks,
-    syncNow,
-    highlightTasks,
+    cloud, activeSettings, activeTasks, today, isConnected, setTasks, syncNow, highlightTasks,
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
-    onExpandChat: () => {
-      setExpandChatSignal((n) => n + 1);
-      setMobileDockTab('ai');
-    },
+    onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
   });
 
   const todayTasks = useMemo(() => activeTasks.filter((t) => t.dueDate === today), [activeTasks, today]);
@@ -149,7 +116,26 @@ export function Dashboard() {
 
   return (
     <AnimatePresence mode="wait">
-      {showLanding ? (
+      {isAuthInitializing && viewMode === 'auto' ? (
+        <motion.div
+          key="auth-splash"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.22, ease: VIEW_EASE }}
+          className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4"
+        >
+          <div className="luxury-glass flex items-center gap-3 rounded-3xl px-5 py-3.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
+              <Sparkles className="h-4 w-4 animate-pulse" strokeWidth={1.6} />
+            </span>
+            <div>
+              <div className="font-display text-sm font-bold text-[var(--text-primary)]">Pixel Planner</div>
+              <div className="text-xs text-[var(--text-muted)]">Đang khôi phục phiên làm việc...</div>
+            </div>
+          </div>
+        </motion.div>
+      ) : showLanding ? (
         <motion.div
           key="landing-view"
           initial={{ opacity: 0, y: 8 }}
