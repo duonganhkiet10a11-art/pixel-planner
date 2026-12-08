@@ -1,9 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { apiFetch } from '../lib/api';
 import { applyThemeToDocument } from '../styles/themes';
 import type { Task, UserSetting } from '../types/models';
 import { soundManager } from '../utils/soundManager';
+import { useAgentExecution, type AgentStage } from './useAgentExecution';
 import type { CreateCloudTaskInput } from './useFirestoreSync';
+
+export type { AgentStage };
 
 interface CloudController {
   cloudEnabled: boolean;
@@ -23,6 +26,7 @@ interface WorkspaceActionsParams {
   isConnected: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   syncNow: () => Promise<void>;
+  highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
   onExpandChat: () => void;
 }
@@ -35,10 +39,21 @@ export function useWorkspaceActions({
   isConnected,
   setTasks,
   syncNow,
+  highlightTasks,
   onCelebrate,
   onExpandChat,
 }: WorkspaceActionsParams) {
-  const [schedulingAi, setSchedulingAi] = useState(false);
+  const agent = useAgentExecution({
+    activeSettings,
+    activeTasks,
+    today,
+    isConnected,
+    setTasks,
+    syncNow,
+    highlightTasks,
+    onCelebrate,
+    onExpandChat,
+  });
 
   const triggerSuccessSound = useCallback(
     (remainingCount?: number) => {
@@ -120,46 +135,9 @@ export function useWorkspaceActions({
     });
   }, [cloud, setTasks]);
 
-  const sendAiChat = useCallback(async (message: string, includeTasks = false) => {
-    await apiFetch('/api/ai/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message,
-        profession: activeSettings.profession,
-        customRoleTitle: activeSettings.customRoleTitle,
-        workStartHour: activeSettings.workStartHour,
-        workEndHour: activeSettings.workEndHour,
-        dailyFocusGoal: activeSettings.dailyFocusGoal,
-        ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
-      }),
-    });
-    if (!isConnected) await syncNow();
-  }, [activeSettings, activeTasks, isConnected, syncNow, today]);
-
-  const handleSendMessage = useCallback((msg: string) => sendAiChat(msg, false), [sendAiChat]);
-
-  const handleAiScheduleToday = useCallback(async () => {
-    if (schedulingAi) return;
-    setSchedulingAi(true);
-    onExpandChat();
-    try {
-      await sendAiChat(
-        `Hãy phân tích danh sách công việc chưa xong hôm nay, đề xuất thứ tự ưu tiên và chia khung giờ Time-blocking phù hợp trong khoảng ${activeSettings.workStartHour}–${activeSettings.workEndHour}.`,
-        true
-      );
-    } finally {
-      setSchedulingAi(false);
-    }
-  }, [activeSettings.workEndHour, activeSettings.workStartHour, onExpandChat, schedulingAi, sendAiChat]);
-
-  const handleClearMessages = useCallback(async () => {
-    await apiFetch('/api/ai/messages', { method: 'DELETE' });
-    if (!isConnected) await syncNow();
-  }, [isConnected, syncNow]);
-
   return {
-    schedulingAi,
+    schedulingAi: agent.isAgentExecuting,
+    ...agent,
     handleUpdateSettings,
     handleCreateTask,
     handleEditSave,
@@ -167,8 +145,5 @@ export function useWorkspaceActions({
     handleToggleImportant,
     handleDeleteTask,
     handleReorderTasks,
-    handleSendMessage,
-    handleAiScheduleToday,
-    handleClearMessages,
   };
 }

@@ -29,6 +29,7 @@ interface TaskListCardProps {
   profession?: Profession;
   customRoleTitle?: string | null;
   schedulingAi?: boolean;
+  highlightedTaskIds?: string[];
   onAiSchedule?: () => Promise<void>;
   onTypingChange: (typing: boolean) => void;
   onCreate: (payload: {
@@ -61,6 +62,7 @@ export const TaskListCard = memo(function TaskListCard({
   profession,
   customRoleTitle,
   schedulingAi = false,
+  highlightedTaskIds = [],
   onAiSchedule,
   onTypingChange,
   onCreate,
@@ -122,16 +124,16 @@ export const TaskListCard = memo(function TaskListCard({
   return (
     <BentoCard hoverable={false} padding="none" className="flex flex-col gap-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-            Danh Sách Công Việc
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="font-display truncate text-base font-bold text-[var(--text-primary)] sm:text-lg">
+            Live Auto-Schedule Timeline
           </h2>
-          <SpotlightBadge tone="accent" className="font-mono-num">
+          <SpotlightBadge tone="accent" className="font-mono-num shrink-0">
             {completedCount}/{scopedTasks.length}
           </SpotlightBadge>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <div
             role="group"
             aria-label="Chế độ hiển thị danh sách"
@@ -166,10 +168,10 @@ export const TaskListCard = memo(function TaskListCard({
               type="button"
               disabled={schedulingAi}
               onClick={() => void onAiSchedule()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:opacity-50"
+              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[36px]"
             >
-              <Wand2 className="h-3.5 w-3.5" strokeWidth={1.6} />
-              <span>{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>
+              <Wand2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+              <span className="truncate">{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>
             </button>
           )}
 
@@ -244,18 +246,24 @@ export const TaskListCard = memo(function TaskListCard({
           >
             <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/75">
               {filteredTasks.map((task) => (
-                <SortableTaskRow
+                <motion.div
                   key={task.id}
-                  task={task}
-                  density={density}
-                  todayDate={defaultDate}
-                  isBusy={busyId === task.id}
-                  dragDisabled={filter !== 'ALL'}
-                  onToggle={(t) => void handleToggle(t)}
-                  onToggleImportant={(t) => void onToggleImportant(t)}
-                  onEdit={onEdit}
-                  onDelete={(id) => void onDelete(id)}
-                />
+                  layout="position"
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <SortableTaskRow
+                    task={task}
+                    density={density}
+                    todayDate={defaultDate}
+                    isBusy={busyId === task.id}
+                    isRecentlyMutated={highlightedTaskIds.includes(task.id)}
+                    dragDisabled={filter !== 'ALL'}
+                    onToggle={(t) => void handleToggle(t)}
+                    onToggleImportant={(t) => void onToggleImportant(t)}
+                    onEdit={onEdit}
+                    onDelete={(id) => void onDelete(id)}
+                  />
+                </motion.div>
               ))}
             </div>
           </SortableContext>

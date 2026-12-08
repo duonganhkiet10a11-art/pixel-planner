@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Send, Sparkles } from 'lucide-react';
-import type { AIVibe, ChatMessage } from '../../types/models';
+import type { ChatMessage } from '../../types/models';
 import { shouldPlayKeyTap, soundManager } from '../../utils/soundManager';
 import { ShimmerButton } from '../ui';
 
@@ -21,7 +21,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
     <div
       ref={scrollRef}
       data-lenis-prevent
-      className="max-h-[200px] min-h-[110px] space-y-2 overflow-y-auto pr-1"
+      className="max-h-[210px] min-h-[110px] space-y-2 overflow-y-auto pr-1"
     >
       {messages.map((msg) => {
         const isUser = msg.role === 'user';
@@ -32,7 +32,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
           >
             <div
-              className={`max-w-[88%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+              className={`max-w-[88%] whitespace-pre-line rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                 isUser
                   ? 'rounded-br-md bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-sm'
                   : isPraise
@@ -56,25 +56,37 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 });
 
 export function ChatInputForm({
-  vibe,
+  professionLabel,
   disabled,
   onTypingChange,
   onSubmitText,
 }: {
-  vibe: AIVibe;
+  professionLabel: string;
   disabled: boolean;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const wasTypingRef = useRef(false);
 
   useEffect(() => {
-    return () => {
-      if (typingTimeoutRef.current) {
-        window.clearTimeout(typingTimeoutRef.current);
+    const onGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.key === '/' && !inField) {
+        e.preventDefault();
+        inputRef.current?.focus();
       }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKeyDown);
+      if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
     };
   }, []);
 
@@ -86,22 +98,16 @@ export function ChatInputForm({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (shouldPlayKeyTap(e)) {
-      soundManager.playKeyTapInstant();
-    }
+    if (shouldPlayKeyTap(e)) soundManager.playKeyTapInstant();
   };
 
   const handleDraftChange = (val: string) => {
     setDraft(val);
     const hasText = val.trim().length > 0;
     setTypingState(hasText);
-    if (typingTimeoutRef.current) {
-      window.clearTimeout(typingTimeoutRef.current);
-    }
+    if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
     if (hasText) {
-      typingTimeoutRef.current = window.setTimeout(() => {
-        setTypingState(false);
-      }, 900);
+      typingTimeoutRef.current = window.setTimeout(() => setTypingState(false), 900);
     }
   };
 
@@ -115,24 +121,26 @@ export function ChatInputForm({
   };
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="flex gap-2">
+    <form onSubmit={(e) => void handleSubmit(e)} className="flex min-w-0 items-center gap-2">
       <input
+        ref={inputRef}
         type="text"
+        disabled={disabled}
         value={draft}
         onKeyDown={handleKeyDown}
         onChange={(e) => handleDraftChange(e.target.value)}
         placeholder={
-          vibe === 'GYMER_BRO'
-            ? 'Nhắn cho PT của bạn...'
-            : 'Nhắn cho Dev bro của bạn...'
+          disabled
+            ? 'Agent đang thực thi lệnh, vui lòng chờ...'
+            : `Ra lệnh cho Trợ lý ${professionLabel}... (Ctrl+K)`
         }
-        className="min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
+        className="min-h-[44px] min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[40px]"
       />
       <ShimmerButton
         type="submit"
         disabled={!draft.trim() || disabled}
-        className="shrink-0 px-3.5"
-        aria-label="Gửi tin nhắn"
+        className="min-h-[44px] min-w-[44px] shrink-0 px-3.5 sm:min-h-[40px]"
+        aria-label="Gửi lệnh cho AI Agent"
       >
         <Send className="h-4 w-4" />
       </ShimmerButton>

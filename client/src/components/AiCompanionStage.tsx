@@ -210,8 +210,7 @@ export function AiCompanionStage({
           dot
           className="shrink-0 whitespace-nowrap"
         >
-          {vibe === 'GYMER_BRO' ? 'Gymer PT' : 'IT Dev'}
-          {professionLabel ? ` · ${professionLabel}` : ''}
+          {professionLabel || 'Trợ lý AI'}
         </SpotlightBadge>
 
         <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">

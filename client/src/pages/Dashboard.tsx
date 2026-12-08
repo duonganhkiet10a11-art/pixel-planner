@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import Lenis from 'lenis';
 import { useAuth } from '../contexts/AuthContext';
 import { useFirestoreSync } from '../hooks/useFirestoreSync';
@@ -19,12 +20,12 @@ import { IosInstallAndPushBanner } from '../components/IosInstallAndPushBanner';
 import { CalendarView } from './CalendarView';
 import { ClockProgressCard } from '../components/dashboard/ClockProgressCard';
 import { ImportantCountdownCard } from '../components/dashboard/ImportantCountdownCard';
-import {
-  LuxuryHeader,
-  type DashboardTab,
-} from '../components/dashboard/LuxuryHeader';
+import { LuxuryHeader, type DashboardTab } from '../components/dashboard/LuxuryHeader';
+import { MobileBottomDock, type MobileDockTab } from '../components/dashboard/MobileBottomDock';
 import { Settings } from './Settings';
 import { TaskListCard } from '../components/dashboard/TaskListCard';
+
+const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Dashboard() {
   const {
@@ -34,12 +35,15 @@ export function Dashboard() {
     importantTasks,
     settings,
     messages,
+    highlightedTaskIds,
     setTasks,
     syncNow,
+    highlightTasks,
   } = useRealtimeSync();
 
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
+  const [mobileDockTab, setMobileDockTab] = useState<MobileDockTab>('ai');
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [taskInputTyping, setTaskInputTyping] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -55,14 +59,12 @@ export function Dashboard() {
 
   const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING);
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
-  const activeImportantTasks =
-    cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudImportantTasks : importantTasks;
+  const activeImportantTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudImportantTasks : importantTasks;
   const activeSettings = (cloud.cloudEnabled ? cloud.cloudSettings : settings) ?? DEFAULT_USER_SETTING;
   const settingsReady = cloud.cloudEnabled ? cloud.settingsLoaded : settings !== null;
   const professionMeta = getProfessionOption(activeSettings.profession, activeSettings.customRoleTitle);
   const today = useMemo(() => getVietnamToday(), []);
 
-  // Auto-open Onboarding Wizard once inside Workspace for accounts without completed profile
   useEffect(() => {
     if (showLanding || !settingsReady) return;
     const scopeKey = user?.uid ?? 'guest';
@@ -72,13 +74,8 @@ export function Dashboard() {
     }
   }, [activeSettings.onboardingCompleted, settingsReady, showLanding, user?.uid]);
 
-  // Silky Lenis Smooth Scroll
   useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.05,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-    });
+    const lenis = new Lenis({ duration: 1.05, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smoothWheel: true });
     let rafId = 0;
     const raf = (time: number) => {
       lenis.raf(time);
@@ -91,21 +88,20 @@ export function Dashboard() {
     };
   }, []);
 
-  // Apply pastel CSS variables & iPhone theme-color meta tag
   useEffect(() => {
     applyThemeToDocument(activeSettings.theme);
   }, [activeSettings.theme]);
 
-  // Sync gentle SFX preferences directly with backend setting
   useEffect(() => {
-    soundManager.configure({
-      enabled: activeSettings.sfxEnabled,
-      volume: activeSettings.sfxVolume,
-    });
+    soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume });
   }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
     schedulingAi,
+    isAgentExecuting,
+    agentStage,
+    latestReceipt,
+    providerStatus,
     handleUpdateSettings,
     handleCreateTask,
     handleEditSave,
@@ -115,6 +111,8 @@ export function Dashboard() {
     handleReorderTasks,
     handleSendMessage,
     handleAiScheduleToday,
+    handleAbortAgent,
+    handleUndoAgent,
     handleClearMessages,
   } = useWorkspaceActions({
     cloud,
@@ -124,166 +122,177 @@ export function Dashboard() {
     isConnected,
     setTasks,
     syncNow,
+    highlightTasks,
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
-    onExpandChat: () => setExpandChatSignal((n) => n + 1),
+    onExpandChat: () => {
+      setExpandChatSignal((n) => n + 1);
+      setMobileDockTab('ai');
+    },
   });
 
-  const todayTasks = useMemo(
-    () => activeTasks.filter((t) => t.dueDate === today),
-    [activeTasks, today]
-  );
+  const todayTasks = useMemo(() => activeTasks.filter((t) => t.dueDate === today), [activeTasks, today]);
   const completedToday = todayTasks.filter((t) => t.isCompleted).length;
+  const pendingToday = todayTasks.length - completedToday;
 
-  if (showLanding) {
-    return (
-      <>
-        <LandingShowcase
-          canReturnToWorkspace={canReturnToWorkspace}
-          activeTheme={activeSettings.theme}
-          onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
-          onOpenAuth={() => setLandingAuthOpen(true)}
-          onEnterWorkspace={() => {
-            setHasEnteredWorkspace(true);
-            setViewMode('workspace');
-          }}
-        />
-        <AuthModal
-          open={landingAuthOpen}
-          onClose={() => setLandingAuthOpen(false)}
-          onContinueAsGuest={() => {
-            setHasEnteredWorkspace(true);
-            setViewMode('workspace');
-          }}
-        />
-      </>
-    );
-  }
+  const handleHeaderTabChange = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    if (tab === 'settings') setMobileDockTab('settings');
+    else if (tab === 'calendar') setMobileDockTab('schedule');
+    else setMobileDockTab((prev) => (prev === 'settings' ? 'schedule' : prev));
+  };
+
+  const handleDockSelect = (dock: MobileDockTab) => {
+    setMobileDockTab(dock);
+    if (dock === 'settings') setActiveTab('settings');
+    else setActiveTab('today');
+  };
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      <LuxuryHeader
-        activeTab={activeTab}
-        onChangeTab={setActiveTab}
-        activeTheme={activeSettings.theme}
-        onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
-        sfxEnabled={activeSettings.sfxEnabled}
-        onToggleSfx={() =>
-          void handleUpdateSettings({ sfxEnabled: !activeSettings.sfxEnabled })
-        }
-        isConnected={isConnected}
-        onlineCount={onlineCount}
-        professionLabel={professionMeta.shortLabel}
-        workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
-        onOpenOnboarding={() => setOnboardingOpen(true)}
-        onOpenLanding={() => {
-          setHasEnteredWorkspace(true);
-          setViewMode('landing');
-        }}
-      />
+    <AnimatePresence mode="wait">
+      {showLanding ? (
+        <motion.div
+          key="landing-view"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.28, ease: VIEW_EASE }}
+        >
+          <LandingShowcase
+            canReturnToWorkspace={canReturnToWorkspace}
+            activeTheme={activeSettings.theme}
+            onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
+            onOpenAuth={() => setLandingAuthOpen(true)}
+            onEnterWorkspace={() => {
+              setHasEnteredWorkspace(true);
+              setViewMode('workspace');
+            }}
+          />
+          <AuthModal
+            open={landingAuthOpen}
+            onClose={() => setLandingAuthOpen(false)}
+            onContinueAsGuest={() => {
+              setHasEnteredWorkspace(true);
+              setViewMode('workspace');
+            }}
+          />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="workspace-view"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.28, ease: VIEW_EASE }}
+          className="flex min-h-dvh flex-col overflow-x-clip"
+        >
+          <LuxuryHeader
+            activeTab={activeTab}
+            onChangeTab={handleHeaderTabChange}
+            activeTheme={activeSettings.theme}
+            onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
+            sfxEnabled={activeSettings.sfxEnabled}
+            onToggleSfx={() => void handleUpdateSettings({ sfxEnabled: !activeSettings.sfxEnabled })}
+            isConnected={isConnected}
+            onlineCount={onlineCount}
+            professionLabel={professionMeta.shortLabel}
+            workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
+            onOpenOnboarding={() => setOnboardingOpen(true)}
+            onOpenLanding={() => {
+              setHasEnteredWorkspace(true);
+              setViewMode('landing');
+            }}
+          />
 
-      <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8">
-        <IosInstallAndPushBanner />
+          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-8">
+            <IosInstallAndPushBanner />
 
-        {activeTab === 'today' && (
-          <main className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
-            {/* Left Column: AI Companion, Clock & Progress, Countdown */}
-            <div className="min-w-0 space-y-4 lg:sticky lg:top-20">
-              <CompanionChatCard
-                vibe={activeSettings.aiVibe}
-                profession={activeSettings.profession}
-                customRoleTitle={activeSettings.customRoleTitle}
-                expandSignal={expandChatSignal}
-                messages={messages}
-                celebrateTrigger={celebrateTrigger}
-                externalTyping={taskInputTyping}
-                onChangeVibe={(aiVibe) => handleUpdateSettings({ aiVibe })}
-                onSendMessage={handleSendMessage}
-                onClearMessages={handleClearMessages}
-              />
+            <AnimatePresence mode="wait">
+              {activeTab === 'today' && (
+                <motion.main
+                  key="today-tab"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: VIEW_EASE }}
+                  className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[400px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[420px_minmax(0,1fr)]"
+                >
+                  <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 space-y-4 lg:sticky lg:top-20 lg:block`}>
+                    <CompanionChatCard
+                      vibe={activeSettings.aiVibe}
+                      profession={activeSettings.profession}
+                      customRoleTitle={activeSettings.customRoleTitle}
+                      aiProvider={activeSettings.aiProvider}
+                      providerStatus={providerStatus}
+                      expandSignal={expandChatSignal}
+                      messages={messages}
+                      celebrateTrigger={celebrateTrigger}
+                      externalTyping={taskInputTyping}
+                      isAgentExecuting={isAgentExecuting}
+                      agentStage={agentStage}
+                      latestReceipt={latestReceipt}
+                      onChangeVibe={(aiVibe) => handleUpdateSettings({ aiVibe })}
+                      onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
+                      onSendMessage={handleSendMessage}
+                      onAbortAgent={handleAbortAgent}
+                      onUndoAgent={handleUndoAgent}
+                      onClearMessages={handleClearMessages}
+                    />
+                    <div className="hidden space-y-4 lg:block">
+                      <ClockProgressCard completedCount={completedToday} totalCount={todayTasks.length} />
+                      <ImportantCountdownCard importantTasks={activeImportantTasks} onOpenCalendar={() => handleHeaderTabChange('calendar')} />
+                    </div>
+                  </div>
 
-              <ClockProgressCard
-                completedCount={completedToday}
-                totalCount={todayTasks.length}
-              />
+                  <div className={`${mobileDockTab === 'schedule' ? 'block' : 'hidden'} min-w-0 space-y-4 lg:block`}>
+                    <TaskListCard
+                      tasks={activeTasks}
+                      defaultDate={today}
+                      profession={activeSettings.profession}
+                      customRoleTitle={activeSettings.customRoleTitle}
+                      schedulingAi={schedulingAi}
+                      highlightedTaskIds={highlightedTaskIds}
+                      onAiSchedule={handleAiScheduleToday}
+                      onTypingChange={setTaskInputTyping}
+                      onCreate={handleCreateTask}
+                      onToggle={handleToggleTask}
+                      onToggleImportant={handleToggleImportant}
+                      onEdit={setEditingTask}
+                      onDelete={handleDeleteTask}
+                      onReorder={handleReorderTasks}
+                    />
+                    <div className="space-y-4 lg:hidden">
+                      <ClockProgressCard completedCount={completedToday} totalCount={todayTasks.length} />
+                      <ImportantCountdownCard importantTasks={activeImportantTasks} onOpenCalendar={() => handleHeaderTabChange('calendar')} />
+                    </div>
+                  </div>
+                </motion.main>
+              )}
 
-              <ImportantCountdownCard
-                importantTasks={activeImportantTasks}
-                onOpenCalendar={() => setActiveTab('calendar')}
-              />
-            </div>
+              {activeTab === 'calendar' && (
+                <motion.main key="calendar-tab" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: VIEW_EASE }}>
+                  <CalendarView tasks={activeTasks} importantTasks={activeImportantTasks} onOpenCreateForDate={(d) => setCreateDateModal(d)} onToggleTask={handleToggleTask} onEditTask={setEditingTask} onDeleteTask={handleDeleteTask} />
+                </motion.main>
+              )}
 
-            {/* Right Column: Expandable Quick-Add, Sliding Filters, DnD Task List */}
-            <div className="min-w-0">
-              <TaskListCard
-                tasks={activeTasks}
-                defaultDate={today}
-                profession={activeSettings.profession}
-                customRoleTitle={activeSettings.customRoleTitle}
-                schedulingAi={schedulingAi}
-                onAiSchedule={handleAiScheduleToday}
-                onTypingChange={setTaskInputTyping}
-                onCreate={handleCreateTask}
-                onToggle={handleToggleTask}
-                onToggleImportant={handleToggleImportant}
-                onEdit={setEditingTask}
-                onDelete={handleDeleteTask}
-                onReorder={handleReorderTasks}
-              />
-            </div>
-          </main>
-        )}
+              {activeTab === 'settings' && (
+                <motion.main key="settings-tab" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: VIEW_EASE }}>
+                  <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} />
+                </motion.main>
+              )}
+            </AnimatePresence>
+          </div>
 
-        {activeTab === 'calendar' && (
-          <main>
-            <CalendarView
-              tasks={activeTasks}
-              importantTasks={activeImportantTasks}
-              onOpenCreateForDate={(d) => setCreateDateModal(d)}
-              onToggleTask={handleToggleTask}
-              onEditTask={setEditingTask}
-              onDeleteTask={handleDeleteTask}
-            />
-          </main>
-        )}
-
-        {activeTab === 'settings' && (
-          <main>
-            <Settings
-              settings={activeSettings}
-              onUpdate={handleUpdateSettings}
-              onSyncAll={syncNow}
-            />
-          </main>
-        )}
-      </div>
-
-      <EditTaskModal
-        task={editingTask}
-        onClose={() => setEditingTask(null)}
-        onSave={handleEditSave}
-      />
-
-      <CreateTaskModal
-        open={Boolean(createDateModal)}
-        defaultDate={createDateModal ?? today}
-        onClose={() => setCreateDateModal(null)}
-        onCreate={handleCreateTask}
-      />
-
-      <OnboardingWizard
-        open={onboardingOpen}
-        initialSettings={activeSettings}
-        onComplete={async (patch) => {
-          await handleUpdateSettings(patch);
-          setOnboardingOpen(false);
-        }}
-        onDismiss={async () => {
-          setOnboardingOpen(false);
-          if (!activeSettings.onboardingCompleted) {
-            await handleUpdateSettings({ onboardingCompleted: true });
-          }
-        }}
-      />
-    </div>
+          <MobileBottomDock activeTab={mobileDockTab} isAgentExecuting={isAgentExecuting} pendingCount={pendingToday} onSelect={handleDockSelect} />
+          <EditTaskModal task={editingTask} onClose={() => setEditingTask(null)} onSave={handleEditSave} />
+          <CreateTaskModal open={Boolean(createDateModal)} defaultDate={createDateModal ?? today} onClose={() => setCreateDateModal(null)} onCreate={handleCreateTask} />
+          <OnboardingWizard
+            open={onboardingOpen}
+            initialSettings={activeSettings}
+            onComplete={async (patch) => { await handleUpdateSettings(patch); setOnboardingOpen(false); }}
+            onDismiss={async () => { setOnboardingOpen(false); if (!activeSettings.onboardingCompleted) await handleUpdateSettings({ onboardingCompleted: true }); }}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

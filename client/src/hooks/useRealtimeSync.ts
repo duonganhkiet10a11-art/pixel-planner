@@ -4,6 +4,7 @@ import { getSocket } from '../lib/socket';
 import type {
   ChatMessage,
   Task,
+  TasksMutatedPayload,
   TasksSyncPayload,
   UserSetting,
 } from '../types/models';
@@ -12,6 +13,7 @@ export interface UseRealtimeSyncOptions {
   dateFilter?: string;
   autoFetch?: boolean;
   onTasksSync?: (payload: TasksSyncPayload) => void | Promise<void>;
+  onTasksMutated?: (payload: TasksMutatedPayload) => void | Promise<void>;
   onSettingsSync?: (settings: UserSetting) => void;
   onNewAiMessage?: (message: ChatMessage) => void;
   onAiMessagesCleared?: () => void;
@@ -26,8 +28,10 @@ export interface RealtimeSyncState {
   importantTasks: Task[];
   settings: UserSetting | null;
   messages: ChatMessage[];
+  highlightedTaskIds: string[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
   syncNow: () => Promise<void>;
+  highlightTasks: (ids: string[]) => void;
 }
 
 const STALE_SLEEP_MS = 10_000;
@@ -49,9 +53,18 @@ export function useRealtimeSync(
   const [importantTasks, setImportantTasks] = useState<Task[]>([]);
   const [settings, setSettings] = useState<UserSetting | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [highlightedTaskIds, setHighlightedTaskIds] = useState<string[]>([]);
   const isSyncingRef = useRef(false);
   const hiddenAtRef = useRef<number | null>(null);
   const taskDebounceRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const highlightTasks = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setHighlightedTaskIds(ids);
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => setHighlightedTaskIds([]), 2800);
+  }, []);
 
   const fetchTasks = useCallback(async () => {
     const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
@@ -133,6 +146,14 @@ export function useRealtimeSync(
       setLastSyncedAt(payload.timestamp);
     };
 
+    const handleTasksMutated = (payload: TasksMutatedPayload) => {
+      if (autoFetch) scheduleFetchTasks();
+      const ids = payload.executedActions.flatMap((a) => a.affectedTaskIds ?? []);
+      highlightTasks(ids);
+      void optionsRef.current.onTasksMutated?.(payload);
+      setLastSyncedAt(payload.timestamp);
+    };
+
     const handleSettingsSync = (nextSettings: UserSetting) => {
       setSettings(nextSettings);
       optionsRef.current.onSettingsSync?.(nextSettings);
@@ -190,6 +211,7 @@ export function useRealtimeSync(
     socket.io.on('reconnect', handleReconnect);
     socket.on('sync:online_count', handleOnlineCount);
     socket.on('sync:tasks', handleTasksSync);
+    socket.on('tasks:mutated', handleTasksMutated);
     socket.on('sync:settings', handleSettingsSync);
     socket.on('ai:new_message', handleNewAiMessage);
     socket.on('ai:messages_cleared', handleMessagesCleared);
@@ -199,14 +221,14 @@ export function useRealtimeSync(
     window.addEventListener('online', handleWakeEvent);
 
     return () => {
-      if (taskDebounceRef.current) {
-        window.clearTimeout(taskDebounceRef.current);
-      }
+      if (taskDebounceRef.current) window.clearTimeout(taskDebounceRef.current);
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
       socket.io.off('reconnect', handleReconnect);
       socket.off('sync:online_count', handleOnlineCount);
       socket.off('sync:tasks', handleTasksSync);
+      socket.off('tasks:mutated', handleTasksMutated);
       socket.off('sync:settings', handleSettingsSync);
       socket.off('ai:new_message', handleNewAiMessage);
       socket.off('ai:messages_cleared', handleMessagesCleared);
@@ -225,7 +247,9 @@ export function useRealtimeSync(
     importantTasks,
     settings,
     messages,
+    highlightedTaskIds,
     setTasks,
     syncNow,
+    highlightTasks,
   };
 }

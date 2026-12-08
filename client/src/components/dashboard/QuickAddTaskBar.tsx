@@ -118,7 +118,7 @@ export function QuickAddTaskBar({
       onSubmit={(e) => void handleSubmit(e)}
       className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 p-3 shadow-xs transition-colors focus-within:border-[var(--accent-primary)]"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <input
           type="text"
           value={title}
@@ -132,7 +132,7 @@ export function QuickAddTaskBar({
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-label="Mở rộng tùy chọn công việc"
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
         >
           <ChevronDown
             className={`h-4 w-4 transition-transform duration-200 ${
@@ -143,10 +143,10 @@ export function QuickAddTaskBar({
         <ShimmerButton
           type="submit"
           disabled={!title.trim() || submitting}
-          className="px-3.5 py-2 text-xs"
+          className="min-h-[44px] shrink-0 px-3 py-2 text-xs sm:min-h-0 sm:px-3.5"
         >
           <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline">Thêm</span>
+          <span>Thêm</span>
         </ShimmerButton>
       </div>
 

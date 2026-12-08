@@ -66,14 +66,14 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
   }[] = [
     {
       id: 'IT_CODER',
-      label: 'IT Coder',
-      desc: 'Anh em dev thông minh, dí dỏm, ví von clean code & merge PR',
+      label: 'Điềm tĩnh · Súc tích',
+      desc: 'Rõ ràng, đi thẳng vào trọng tâm theo đúng chuyên môn ngành',
       Icon: Laptop,
     },
     {
       id: 'GYMER_BRO',
-      label: 'Gymer',
-      desc: 'PT năng lượng cao, khích lệ bùng nổ từng rep kỷ luật',
+      label: 'Nhiệt huyết · Truyền lửa',
+      desc: 'Năng lượng cao, thúc đẩy kỷ luật hoàn thành từng mốc việc',
       Icon: Dumbbell,
     },
   ];

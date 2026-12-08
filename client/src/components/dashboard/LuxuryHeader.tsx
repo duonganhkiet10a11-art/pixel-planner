@@ -141,16 +141,16 @@ export function LuxuryHeader({
   );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-colors duration-300">
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-colors duration-300">
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-6 lg:px-8">
         {/* Slim Primary Bar: h-14 (56px) on mobile, h-16 (64px) on sm+ */}
         <div className="flex h-14 min-w-0 items-center justify-between gap-1.5 sm:h-16 sm:gap-3">
           {/* Left: Brand Mark */}
-          <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-2.5">
+          <div className="flex min-w-0 shrink items-center gap-1.5 sm:gap-2.5">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/60 bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs sm:h-8 sm:w-8">
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
             </div>
-            <span className="font-display whitespace-nowrap text-[13px] font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
+            <span className="font-display truncate text-[13px] font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
               Pixel Planner
             </span>
             {professionLabel && onOpenOnboarding && (
@@ -196,19 +196,19 @@ export function LuxuryHeader({
               }}
               aria-label="Bật tắt âm thanh SFX"
               title={sfxEnabled ? 'Tắt âm thanh SFX' : 'Bật âm thanh SFX'}
-              className="ceramic-surface flex h-9 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:w-9"
+              className="ceramic-surface hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:flex"
             >
               {sfxEnabled ? (
                 <Volume2
-                  className="h-3.5 w-3.5 text-[var(--accent-primary)] sm:h-4 sm:w-4"
+                  className="h-4 w-4 text-[var(--accent-primary)]"
                   strokeWidth={1.6}
                 />
               ) : (
-                <VolumeX className="h-3.5 w-3.5 text-[var(--text-muted)] sm:h-4 sm:w-4" strokeWidth={1.6} />
+                <VolumeX className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.6} />
               )}
             </button>
 
-            <div className="ceramic-surface flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium text-[var(--text-secondary)] sm:gap-1.5 sm:px-3 sm:text-xs">
+            <div className="ceramic-surface flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
                   isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'

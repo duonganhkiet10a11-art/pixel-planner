@@ -1,16 +1,7 @@
 import { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  Calendar,
-  Clock,
-  GripVertical,
-  MoreHorizontal,
-  Pencil,
-  Repeat,
-  Star,
-  Trash2,
-} from 'lucide-react';
+import { Calendar, Clock, GripVertical, MoreHorizontal, Pencil, Repeat, Star, Trash2 } from 'lucide-react';
 import type { Task } from '../../types/models';
 import { AnimatedCheckbox } from '../ui';
 
@@ -19,6 +10,7 @@ interface SortableTaskRowProps {
   density?: 'compact' | 'comfort';
   todayDate?: string;
   isBusy: boolean;
+  isRecentlyMutated?: boolean;
   dragDisabled?: boolean;
   onToggle: (task: Task) => void;
   onToggleImportant: (task: Task) => void;
@@ -59,6 +51,7 @@ export function SortableTaskRow({
   density = 'compact',
   todayDate,
   isBusy,
+  isRecentlyMutated = false,
   dragDisabled = false,
   onToggle,
   onToggleImportant,
@@ -105,7 +98,13 @@ export function SortableTaskRow({
       )}
 
       {task.dueTime && (
-        <span className="font-mono-num inline-flex items-center gap-1">
+        <span
+          className={`font-mono-num inline-flex items-center gap-1 ${
+            isRecentlyMutated
+              ? 'rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent-primary)] ring-1 ring-[var(--accent-primary)]/40'
+              : ''
+          }`}
+        >
           <Clock className="h-3 w-3" strokeWidth={1.6} />
           {task.dueTime}
         </span>
@@ -129,7 +128,7 @@ export function SortableTaskRow({
       style={style}
       className={`group flex items-start gap-2 transition-colors duration-200 ${
         isCompact ? 'px-3 py-2.5' : 'px-3.5 py-3.5 sm:px-4'
-      } ${
+      } ${isRecentlyMutated ? 'agent-mutated-row' : ''} ${
         isDragging
           ? 'relative z-20 bg-[var(--surface-elevated)] shadow-md ring-1 ring-[var(--accent-primary)]/40'
           : task.isCompleted

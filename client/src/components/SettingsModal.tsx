@@ -20,13 +20,13 @@ export function SettingsModal({
   const vibes: { id: AIVibe; title: string; desc: string }[] = [
     {
       id: 'IT_CODER',
-      title: 'IT Coder',
-      desc: 'Anh em dev thông minh, ví von clean code & merge PR',
+      title: 'Điềm tĩnh · Súc tích',
+      desc: 'Trợ lý chuyên môn rõ ràng, thực tế, tôn trọng ngữ cảnh ngành',
     },
     {
       id: 'GYMER_BRO',
-      title: 'Gymer Bro',
-      desc: 'PT năng lượng cao, khích lệ từng rep kỷ luật',
+      title: 'Nhiệt huyết · Truyền lửa',
+      desc: 'Trợ lý năng lượng cao, khích lệ kỷ luật từng chặng',
     },
   ];
 

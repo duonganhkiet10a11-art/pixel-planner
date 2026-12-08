@@ -74,3 +74,41 @@ export interface TasksSyncPayload {
   taskId?: string;
   timestamp: string;
 }
+
+export interface ExecutedAction {
+  tool: string;
+  summary: string;
+  affectedTaskIds: string[];
+  details?: Record<string, unknown>;
+}
+
+export interface AgentTraceStep {
+  step: number;
+  phase: 'route' | 'llm' | 'tool' | 'fallback' | 'undo';
+  detail: string;
+  durationMs?: number;
+}
+
+export interface TasksMutatedPayload {
+  action: string;
+  executedActions: ExecutedAction[];
+  agentTrace: AgentTraceStep[];
+  undoAvailable: boolean;
+  timestamp: string;
+}
+
+export interface AgentReceipt {
+  id: string;
+  executedActions: ExecutedAction[];
+  agentTrace: AgentTraceStep[];
+  undoAvailable: boolean;
+  providerUsed?: string;
+  modelUsed?: string;
+  timestamp: string;
+}
+
+export interface AiProviderStatusMap {
+  gemini: { connected: boolean };
+  freellmapi: { connected: boolean; url?: string };
+  ollama: { connected: boolean };
+}
