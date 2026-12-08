@@ -1,0 +1,95 @@
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { ZodError } from 'zod';
+import { initSocketServer } from './lib/socket';
+import { isAllowedOrigin } from './lib/security';
+import { initVapid } from './lib/vapid';
+import { startReminderCron } from './cron/reminderCron';
+import { startBackupCron } from './cron/backupCron';
+import { taskRouter } from './routes/taskRoutes';
+import { aiRouter } from './routes/aiRoutes';
+import { settingRouter } from './routes/settingRoutes';
+import { pushRouter } from './routes/pushRoutes';
+import { backupRouter } from './routes/backupRoutes';
+
+dotenv.config();
+initVapid();
+startReminderCron();
+startBackupCron();
+
+const app = express();
+const httpServer = http.createServer(app);
+initSocketServer(httpServer);
+
+const PORT = Number(process.env.PORT) || 3001;
+const HOST = process.env.HOST || '0.0.0.0';
+
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin not allowed by CORS: ${origin}`));
+      }
+    },
+    credentials: true,
+  })
+);
+app.use(morgan('dev'));
+app.use(express.json());
+
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({ status: 'ok', timestamp: new Date() });
+});
+
+app.use('/api/tasks', taskRouter);
+app.use('/api/ai', aiRouter);
+app.use('/api/settings', settingRouter);
+app.use('/api/push', pushRouter);
+app.use('/api/backup', backupRouter);
+
+if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
+  const candidates = [
+    path.resolve(__dirname, '../../client/dist'),
+    path.resolve(process.cwd(), '../client/dist'),
+    path.resolve(process.cwd(), 'client/dist'),
+  ];
+  const clientDistPath = candidates.find((p) => fs.existsSync(p));
+  if (clientDistPath) {
+    app.use(express.static(clientDistPath));
+    app.get('*', (req: Request, res: Response, next: NextFunction) => {
+      if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(clientDistPath, 'index.html'));
+    });
+    console.log(`[server] Serving static frontend from ${clientDistPath}`);
+  }
+}
+
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      error: 'Validation error',
+      details: err.issues,
+    });
+    return;
+  }
+  console.error('[server error]', err);
+  res.status(500).json({
+    error: err instanceof Error ? err.message : 'Internal server error',
+  });
+});
+
+httpServer.listen(PORT, HOST, () => {
+  console.log(`[server] HTTP + Socket.io running on http://${HOST}:${PORT}`);
+});

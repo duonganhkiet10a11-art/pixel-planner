@@ -1,0 +1,294 @@
+import { useState } from 'react';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  Calendar,
+  Clock,
+  GripVertical,
+  MoreHorizontal,
+  Pencil,
+  Repeat,
+  Star,
+  Trash2,
+} from 'lucide-react';
+import type { Task } from '../../types/models';
+import { AnimatedCheckbox } from '../ui';
+
+interface SortableTaskRowProps {
+  task: Task;
+  density?: 'compact' | 'comfort';
+  todayDate?: string;
+  isBusy: boolean;
+  dragDisabled?: boolean;
+  onToggle: (task: Task) => void;
+  onToggleImportant: (task: Task) => void;
+  onEdit: (task: Task) => void;
+  onDelete: (id: string) => void;
+}
+
+const CATEGORY_STYLES: Record<
+  Task['category'],
+  { label: string; badgeClass: string }
+> = {
+  WORK: {
+    label: 'Công việc',
+    badgeClass: 'bg-sky-500/8 text-sky-700 border-sky-500/20',
+  },
+  STUDY: {
+    label: 'Học tập',
+    badgeClass: 'bg-violet-500/8 text-violet-700 border-violet-500/20',
+  },
+  HEALTH: {
+    label: 'Sức khỏe',
+    badgeClass: 'bg-emerald-500/8 text-emerald-700 border-emerald-500/20',
+  },
+  PERSONAL: {
+    label: 'Cá nhân',
+    badgeClass: 'bg-rose-500/8 text-rose-700 border-rose-500/20',
+  },
+};
+
+const PRIORITY_DOT: Record<Task['priority'], string> = {
+  HIGH: 'bg-rose-400',
+  MEDIUM: 'bg-amber-400',
+  LOW: 'bg-emerald-400',
+};
+
+export function SortableTaskRow({
+  task,
+  density = 'compact',
+  todayDate,
+  isBusy,
+  dragDisabled = false,
+  onToggle,
+  onToggleImportant,
+  onEdit,
+  onDelete,
+}: SortableTaskRowProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: task.id, disabled: dragDisabled });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  const cat = CATEGORY_STYLES[task.category];
+  const isCompact = density === 'compact';
+  const showDate = !isCompact || (todayDate ? task.dueDate !== todayDate : true) || expanded;
+
+  const metaItems = (
+    <div
+      className={`flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] ${
+        isCompact ? 'flex-wrap md:flex-nowrap md:shrink-0' : 'mt-1.5 flex-wrap gap-2'
+      }`}
+    >
+      <span
+        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${cat.badgeClass}`}
+      >
+        {cat.label}
+      </span>
+
+      {showDate && (
+        <span className="font-mono-num inline-flex items-center gap-1">
+          <Calendar className="h-3 w-3" strokeWidth={1.6} />
+          {task.dueDate}
+        </span>
+      )}
+
+      {task.dueTime && (
+        <span className="font-mono-num inline-flex items-center gap-1">
+          <Clock className="h-3 w-3" strokeWidth={1.6} />
+          {task.dueTime}
+        </span>
+      )}
+
+      {task.repeatType !== 'NONE' && (
+        <span
+          title={`Lặp: ${task.repeatType}`}
+          className="inline-flex items-center gap-1"
+        >
+          <Repeat className="h-3 w-3" strokeWidth={1.6} />
+          {(!isCompact || expanded) && <span>{task.repeatType}</span>}
+        </span>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`group flex items-start gap-2 transition-colors duration-200 ${
+        isCompact ? 'px-3 py-2.5' : 'px-3.5 py-3.5 sm:px-4'
+      } ${
+        isDragging
+          ? 'relative z-20 bg-[var(--surface-elevated)] shadow-md ring-1 ring-[var(--accent-primary)]/40'
+          : task.isCompleted
+            ? 'bg-[var(--surface-elevated)]/40 opacity-60'
+            : 'hover:bg-[var(--surface-elevated)]'
+      }`}
+    >
+      {!dragDisabled && (
+        <button
+          type="button"
+          {...attributes}
+          {...listeners}
+          aria-label="Kéo để sắp xếp"
+          className="flex h-10 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[var(--text-muted)] opacity-45 transition-opacity hover:opacity-100 active:cursor-grabbing sm:mt-0.5 sm:h-6 sm:w-5"
+        >
+          <GripVertical className="h-3.5 w-3.5" strokeWidth={1.6} />
+        </button>
+      )}
+
+      <div className="shrink-0 sm:pt-0.5">
+        <AnimatedCheckbox
+          checked={task.isCompleted}
+          disabled={isBusy}
+          label={`Hoàn thành ${task.title}`}
+          onChange={() => onToggle(task)}
+        />
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <div
+            onClick={task.description ? () => setExpanded((v) => !v) : undefined}
+            className={`min-w-0 flex-1 ${
+              isCompact
+                ? 'flex flex-col gap-1 md:flex-row md:items-center md:justify-between md:gap-3'
+                : ''
+            } ${task.description ? 'cursor-pointer' : ''}`}
+          >
+            <div className="min-w-0 flex items-center gap-1.5 pt-2 sm:pt-0">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${PRIORITY_DOT[task.priority]}`}
+                title={`Ưu tiên: ${task.priority}`}
+              />
+              <span
+                className={`relative inline-block max-w-full ${
+                  isCompact && !expanded ? 'truncate' : 'break-words'
+                }`}
+              >
+                <span
+                  className={`text-sm font-medium leading-snug transition-colors duration-300 ${
+                    task.isCompleted
+                      ? 'text-[var(--text-muted)]'
+                      : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  {task.title}
+                </span>
+                {/* Left-to-right animated strikethrough synchronized with checkbox */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute left-0 top-1/2 h-[1.5px] w-full -translate-y-1/2 origin-left rounded-full bg-[var(--text-muted)] transition-transform duration-300 ease-out ${
+                    task.isCompleted ? 'scale-x-100' : 'scale-x-0'
+                  }`}
+                />
+              </span>
+              {task.isImportantDay && (
+                <Star
+                  className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500"
+                  strokeWidth={1.6}
+                />
+              )}
+            </div>
+
+            {isCompact && metaItems}
+          </div>
+
+          {/* Mobile: compact MoreHorizontal dropdown; Desktop: hover-reveal 3-button toolbar */}
+          <div className="relative flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={`Tùy chọn cho ${task.title}`}
+              aria-expanded={mobileMenuOpen}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] md:hidden"
+            >
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
+            </button>
+
+            <div
+              className={`${
+                mobileMenuOpen
+                  ? 'absolute right-0 top-10 z-20 flex rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-strong)] p-1 shadow-lg backdrop-blur-xl'
+                  : 'hidden'
+              } items-center gap-0.5 transition-all duration-200 md:static md:z-auto md:flex md:translate-x-1 md:border-0 md:bg-transparent md:p-0 md:opacity-0 md:shadow-none md:backdrop-blur-none md:group-hover:translate-x-0 md:group-hover:opacity-100 md:focus-within:translate-x-0 md:focus-within:opacity-100`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onToggleImportant(task);
+                }}
+                aria-label={
+                  task.isImportantDay
+                    ? `Bỏ ghim ngày quan trọng ${task.title}`
+                    : `Ghim ngày quan trọng ${task.title}`
+                }
+                title={task.isImportantDay ? 'Bỏ ghim quan trọng' : 'Ghim ngày quan trọng'}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-amber-400/15 hover:text-amber-600 sm:h-7 sm:w-7"
+              >
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    task.isImportantDay ? 'fill-amber-400 text-amber-500' : ''
+                  }`}
+                  strokeWidth={1.6}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onEdit(task);
+                }}
+                aria-label={`Sửa ${task.title}`}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] sm:h-7 sm:w-7"
+              >
+                <Pencil className="h-3.5 w-3.5" strokeWidth={1.6} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onDelete(task.id);
+                }}
+                aria-label={`Xóa ${task.title}`}
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 sm:h-7 sm:w-7"
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {task.description && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className={`mt-1 block w-full text-left text-xs transition-colors ${
+              expanded
+                ? 'whitespace-pre-wrap break-words leading-relaxed text-[var(--text-secondary)]'
+                : 'truncate text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+            }`}
+          >
+            {task.description}
+          </button>
+        )}
+
+        {!isCompact && metaItems}
+      </div>
+    </div>
+  );
+}

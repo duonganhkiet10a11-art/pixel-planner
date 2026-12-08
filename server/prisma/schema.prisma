@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Task {
+  id             String    @id @default(uuid())
+  title          String
+  description    String?
+  category       String    @default("PERSONAL")
+  priority       String    @default("MEDIUM")
+  dueDate        String
+  dueTime        String?
+  reminderAt     DateTime?
+  isNotified     Boolean   @default(false)
+  isCompleted    Boolean   @default(false)
+  completedAt    DateTime?
+  isImportantDay Boolean   @default(false)
+  repeatType     String    @default("NONE")
+  orderIndex     Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model ChatMessage {
+  id          String   @id @default(uuid())
+  role        String
+  content     String
+  vibe        String   @default("IT_CODER")
+  triggerType String   @default("CHAT")
+  createdAt   DateTime @default(now())
+}
+
+model MotivationQuote {
+  id      String @id @default(uuid())
+  content String
+  vibe    String
+  context String
+}
+
+model PushSubscription {
+  id         String   @id @default(uuid())
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  deviceType String
+  createdAt  DateTime @default(now())
+}
+
+model UserSetting {
+  id                    Int     @id @default(1)
+  sfxEnabled            Boolean @default(true)
+  sfxVolume             Float   @default(0.35)
+  bgmEnabled            Boolean @default(false)
+  bgmVolume             Float   @default(0.3)
+  currentBgmTrack       String  @default("bgm-coder-1")
+  motivationEnabled     Boolean @default(true)
+  aiVibe                String  @default("IT_CODER")
+  theme                 String  @default("PASTEL_CREAM")
+  morningBriefTime      String  @default("07:30")
+  eveningReviewTime     String  @default("21:30")
+  lastMorningBriefDate  String?
+  lastEveningReviewDate String?
+}

@@ -1,0 +1,230 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getSocket } from '../lib/socket';
+import type {
+  ChatMessage,
+  Task,
+  TasksSyncPayload,
+  UserSetting,
+} from '../types/models';
+
+export interface UseRealtimeSyncOptions {
+  dateFilter?: string;
+  autoFetch?: boolean;
+  onTasksSync?: (payload: TasksSyncPayload) => void | Promise<void>;
+  onSettingsSync?: (settings: UserSetting) => void;
+  onNewAiMessage?: (message: ChatMessage) => void;
+  onAiMessagesCleared?: () => void;
+  onResyncAll?: () => void | Promise<void>;
+}
+
+export interface RealtimeSyncState {
+  isConnected: boolean;
+  onlineCount: number;
+  lastSyncedAt: string | null;
+  tasks: Task[];
+  importantTasks: Task[];
+  settings: UserSetting | null;
+  messages: ChatMessage[];
+  setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  syncNow: () => Promise<void>;
+}
+
+const STALE_SLEEP_MS = 10_000;
+const TASK_FETCH_DEBOUNCE_MS = 150;
+
+export function useRealtimeSync(
+  options: UseRealtimeSyncOptions = {}
+): RealtimeSyncState {
+  const { dateFilter, autoFetch = true } = options;
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+
+  const [isConnected, setIsConnected] = useState<boolean>(() =>
+    getSocket().connected
+  );
+  const [onlineCount, setOnlineCount] = useState<number>(1);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [importantTasks, setImportantTasks] = useState<Task[]>([]);
+  const [settings, setSettings] = useState<UserSetting | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const isSyncingRef = useRef(false);
+  const hiddenAtRef = useRef<number | null>(null);
+  const taskDebounceRef = useRef<number | null>(null);
+
+  const fetchTasks = useCallback(async () => {
+    const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
+    const [tasksRes, importantRes] = await Promise.all([
+      fetch(`/api/tasks${query}`),
+      fetch('/api/tasks/upcoming-important'),
+    ]);
+    if (tasksRes.ok) {
+      setTasks((await tasksRes.json()) as Task[]);
+    }
+    if (importantRes.ok) {
+      setImportantTasks((await importantRes.json()) as Task[]);
+    }
+  }, [dateFilter]);
+
+  const scheduleFetchTasks = useCallback(() => {
+    if (taskDebounceRef.current) {
+      window.clearTimeout(taskDebounceRef.current);
+    }
+    taskDebounceRef.current = window.setTimeout(() => {
+      taskDebounceRef.current = null;
+      void fetchTasks();
+    }, TASK_FETCH_DEBOUNCE_MS);
+  }, [fetchTasks]);
+
+  const syncNow = useCallback(async () => {
+    if (isSyncingRef.current) return;
+    isSyncingRef.current = true;
+    try {
+      if (autoFetch) {
+        const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
+        const [tasksRes, importantRes, settingsRes, messagesRes] =
+          await Promise.all([
+            fetch(`/api/tasks${query}`),
+            fetch('/api/tasks/upcoming-important'),
+            fetch('/api/settings'),
+            fetch('/api/ai/messages'),
+          ]);
+
+        if (tasksRes.ok) setTasks((await tasksRes.json()) as Task[]);
+        if (importantRes.ok)
+          setImportantTasks((await importantRes.json()) as Task[]);
+        if (settingsRes.ok) setSettings((await settingsRes.json()) as UserSetting);
+        if (messagesRes.ok) setMessages((await messagesRes.json()) as ChatMessage[]);
+      }
+
+      await optionsRef.current.onResyncAll?.();
+      setLastSyncedAt(new Date().toISOString());
+    } catch (err) {
+      console.warn('[useRealtimeSync] Failed to resync data:', err);
+    } finally {
+      isSyncingRef.current = false;
+    }
+  }, [autoFetch, dateFilter]);
+
+  useEffect(() => {
+    void syncNow();
+  }, [syncNow]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket.connected) {
+      socket.connect();
+    }
+
+    const handleConnect = () => setIsConnected(true);
+    const handleDisconnect = () => setIsConnected(false);
+
+    const handleReconnect = () => {
+      setIsConnected(true);
+      void syncNow();
+    };
+
+    const handleTasksSync = (payload: TasksSyncPayload) => {
+      if (autoFetch) {
+        scheduleFetchTasks();
+      }
+      void optionsRef.current.onTasksSync?.(payload);
+      setLastSyncedAt(payload.timestamp);
+    };
+
+    const handleSettingsSync = (nextSettings: UserSetting) => {
+      setSettings(nextSettings);
+      optionsRef.current.onSettingsSync?.(nextSettings);
+      setLastSyncedAt(new Date().toISOString());
+    };
+
+    const handleNewAiMessage = (message: ChatMessage) => {
+      setMessages((prev) =>
+        prev.some((m) => m.id === message.id) ? prev : [...prev, message]
+      );
+      optionsRef.current.onNewAiMessage?.(message);
+      setLastSyncedAt(new Date().toISOString());
+    };
+
+    const handleMessagesCleared = () => {
+      setMessages([]);
+      optionsRef.current.onAiMessagesCleared?.();
+      setLastSyncedAt(new Date().toISOString());
+    };
+
+    const handleOnlineCount = (payload: { count: number }) => {
+      if (typeof payload?.count === 'number') {
+        setOnlineCount(Math.max(1, payload.count));
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+        return;
+      }
+
+      const hiddenForMs =
+        hiddenAtRef.current !== null ? Date.now() - hiddenAtRef.current : 0;
+      hiddenAtRef.current = null;
+
+      // Force-reset potential half-open TCP socket after >10s background sleep on iOS
+      if (hiddenForMs > STALE_SLEEP_MS) {
+        socket.disconnect().connect();
+      } else if (!socket.connected) {
+        socket.connect();
+      }
+      void syncNow();
+    };
+
+    const handleWakeEvent = () => {
+      if (document.visibilityState === 'visible') {
+        if (!socket.connected) socket.connect();
+        void syncNow();
+      }
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.io.on('reconnect', handleReconnect);
+    socket.on('sync:online_count', handleOnlineCount);
+    socket.on('sync:tasks', handleTasksSync);
+    socket.on('sync:settings', handleSettingsSync);
+    socket.on('ai:new_message', handleNewAiMessage);
+    socket.on('ai:messages_cleared', handleMessagesCleared);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handleWakeEvent);
+    window.addEventListener('online', handleWakeEvent);
+
+    return () => {
+      if (taskDebounceRef.current) {
+        window.clearTimeout(taskDebounceRef.current);
+      }
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.io.off('reconnect', handleReconnect);
+      socket.off('sync:online_count', handleOnlineCount);
+      socket.off('sync:tasks', handleTasksSync);
+      socket.off('sync:settings', handleSettingsSync);
+      socket.off('ai:new_message', handleNewAiMessage);
+      socket.off('ai:messages_cleared', handleMessagesCleared);
+
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handleWakeEvent);
+      window.removeEventListener('online', handleWakeEvent);
+    };
+  }, [autoFetch, scheduleFetchTasks, syncNow]);
+
+  return {
+    isConnected,
+    onlineCount,
+    lastSyncedAt,
+    tasks,
+    importantTasks,
+    settings,
+    messages,
+    setTasks,
+    syncNow,
+  };
+}

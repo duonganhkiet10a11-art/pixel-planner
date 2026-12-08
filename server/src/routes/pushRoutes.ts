@@ -1,0 +1,106 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { prisma } from '../lib/prisma';
+import { getVapidPublicKey, sendPushToAll } from '../lib/vapid';
+import { pushSubscribeSchema, pushUnsubscribeSchema } from '../schemas/apiSchemas';
+
+export const pushRouter = Router();
+
+// GET /api/push/vapid-public-key
+pushRouter.get('/vapid-public-key', (_req: Request, res: Response) => {
+  const publicKey = getVapidPublicKey();
+  res.json({ publicKey });
+});
+
+// GET /api/push/subscriptions
+pushRouter.get('/subscriptions', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const list = await prisma.pushSubscription.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json(
+      list.map((item) => ({
+        id: item.id,
+        deviceType: item.deviceType,
+        endpointPreview: `${item.endpoint.slice(0, 38)}...`,
+        createdAt: item.createdAt,
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/push/subscriptions/:id
+pushRouter.delete('/subscriptions/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await prisma.pushSubscription.deleteMany({
+      where: { id: String(req.params.id) },
+    });
+    res.json({ deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/push/subscribe
+pushRouter.post('/subscribe', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = pushSubscribeSchema.parse(req.body);
+    const p256dh = 'keys' in parsed ? parsed.keys.p256dh : parsed.p256dh;
+    const auth = 'keys' in parsed ? parsed.keys.auth : parsed.auth;
+    const deviceType = parsed.deviceType ?? 'web';
+
+    const saved = await prisma.pushSubscription.upsert({
+      where: { endpoint: parsed.endpoint },
+      update: { p256dh, auth, deviceType },
+      create: { endpoint: parsed.endpoint, p256dh, auth, deviceType },
+    });
+
+    res.status(201).json({ subscribed: true, id: saved.id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/push/unsubscribe
+pushRouter.delete('/unsubscribe', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = pushUnsubscribeSchema.parse(req.body);
+    await prisma.pushSubscription.deleteMany({
+      where: { endpoint: parsed.endpoint },
+    });
+    res.json({ unsubscribed: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/push/test
+pushRouter.post('/test', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const setting = await prisma.userSetting.upsert({
+      where: { id: 1 },
+      update: {},
+      create: { id: 1 },
+    });
+
+    const isGymer = setting.aiVibe === 'GYMER_BRO';
+    const title = isGymer
+      ? '💪 PT Pixel Planner đã sẵn sàng!'
+      : '💻 Dev Bro Pixel Planner kết nối thành công!';
+    const body = isGymer
+      ? 'Thông báo đẩy hoạt động mượt mà rồi chiến hữu! Vào set kỷ luật ngay hôm nay thôi.'
+      : 'Webhook thông báo đã compile xanh lét không bug! Sẵn sàng nhắc đúng giờ cho ông.';
+
+    const result = await sendPushToAll({
+      title,
+      body,
+      url: '/',
+      tag: 'pixel-planner-test',
+    });
+
+    res.json({ ...result, title, body });
+  } catch (err) {
+    next(err);
+  }
+});

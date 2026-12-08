@@ -1,0 +1,58 @@
+export type TaskCategory = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
+export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
+export type RepeatType = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+export type AIVibe = 'IT_CODER' | 'GYMER_BRO';
+export type PastelTheme =
+  | 'PASTEL_CREAM'
+  | 'PASTEL_MATCHA'
+  | 'PASTEL_SAKURA'
+  | 'PASTEL_SKY'
+  | 'PASTEL_LAVENDER';
+
+export interface Task {
+  id: string;
+  title: string;
+  description: string | null;
+  category: TaskCategory;
+  priority: TaskPriority;
+  dueDate: string;
+  dueTime: string | null;
+  reminderAt: string | null;
+  isNotified: boolean;
+  isCompleted: boolean;
+  completedAt: string | null;
+  isImportantDay: boolean;
+  repeatType: RepeatType;
+  orderIndex: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  vibe: AIVibe;
+  triggerType: 'CHAT' | 'TASK_PRAISE' | 'DAILY_BRIEF';
+  createdAt: string;
+}
+
+export interface UserSetting {
+  id: number;
+  sfxEnabled: boolean;
+  sfxVolume: number;
+  bgmEnabled: boolean;
+  bgmVolume: number;
+  currentBgmTrack: string;
+  motivationEnabled: boolean;
+  aiVibe: AIVibe;
+  theme: PastelTheme;
+  morningBriefTime: string;
+  eveningReviewTime: string;
+}
+
+export interface TasksSyncPayload {
+  action: 'created' | 'updated' | 'toggled' | 'reordered' | 'deleted';
+  taskId?: string;
+  timestamp: string;
+}

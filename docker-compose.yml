@@ -1,0 +1,17 @@
+services:
+  pixel-planner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pixel-planner
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      HOST: 0.0.0.0
+    volumes:
+      - ./server/prisma:/app/server/prisma
+      - ./server/backups:/app/server/backups
+      - ./server/.env:/app/server/.env

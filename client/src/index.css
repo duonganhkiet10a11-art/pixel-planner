@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="PASTEL_CREAM"] {
+  --bg-canvas: #fdf8f3;
+  --bg-mesh-1: rgba(247, 206, 182, 0.44);
+  --bg-mesh-2: rgba(242, 224, 204, 0.52);
+  --surface-glass: rgba(255, 252, 248, 0.86);
+  --surface-glass-strong: rgba(255, 252, 248, 0.94);
+  --surface-elevated: rgba(255, 255, 255, 0.86);
+  --border-hairline: rgba(168, 128, 102, 0.16);
+  --border-strong: rgba(168, 128, 102, 0.28);
+  --text-primary: #241d19;
+  --text-secondary: #544942;
+  --text-muted: #75675f;
+  --accent-primary: #d46b47;
+  --accent-secondary: #f2ae92;
+  --accent-soft: rgba(212, 107, 71, 0.12);
+  --accent-contrast: #ffffff;
+  --shadow-ambient:
+    0 20px 48px -18px rgba(176, 104, 72, 0.14),
+    0 4px 16px -4px rgba(176, 104, 72, 0.07);
+}
+
+[data-theme="PASTEL_MATCHA"] {
+  --bg-canvas: #f3f7f1;
+  --bg-mesh-1: rgba(188, 219, 184, 0.44);
+  --bg-mesh-2: rgba(235, 224, 203, 0.5);
+  --surface-glass: rgba(250, 253, 249, 0.86);
+  --surface-glass-strong: rgba(250, 253, 249, 0.94);
+  --surface-elevated: rgba(255, 255, 255, 0.86);
+  --border-hairline: rgba(94, 132, 100, 0.16);
+  --border-strong: rgba(94, 132, 100, 0.28);
+  --text-primary: #1a251d;
+  --text-secondary: #435347;
+  --text-muted: #637568;
+  --accent-primary: #4f875e;
+  --accent-secondary: #9dc6a7;
+  --accent-soft: rgba(79, 135, 94, 0.12);
+  --accent-contrast: #ffffff;
+  --shadow-ambient:
+    0 20px 48px -18px rgba(62, 110, 74, 0.14),
+    0 4px 16px -4px rgba(62, 110, 74, 0.07);
+}
+
+[data-theme="PASTEL_SAKURA"] {
+  --bg-canvas: #fdf4f7;
+  --bg-mesh-1: rgba(250, 205, 218, 0.45);
+  --bg-mesh-2: rgba(253, 223, 212, 0.48);
+  --surface-glass: rgba(255, 250, 252, 0.86);
+  --surface-glass-strong: rgba(255, 250, 252, 0.94);
+  --surface-elevated: rgba(255, 255, 255, 0.86);
+  --border-hairline: rgba(186, 108, 129, 0.16);
+  --border-strong: rgba(186, 108, 129, 0.28);
+  --text-primary: #261a1f;
+  --text-secondary: #59444c;
+  --text-muted: #7a616a;
+  --accent-primary: #ce5b78;
+  --accent-secondary: #f2a9bb;
+  --accent-soft: rgba(206, 91, 120, 0.12);
+  --accent-contrast: #ffffff;
+  --shadow-ambient:
+    0 20px 48px -18px rgba(176, 76, 106, 0.14),
+    0 4px 16px -4px rgba(176, 76, 106, 0.07);
+}
+
+[data-theme="PASTEL_SKY"] {
+  --bg-canvas: #f2f8fc;
+  --bg-mesh-1: rgba(184, 223, 247, 0.46);
+  --bg-mesh-2: rgba(196, 237, 229, 0.48);
+  --surface-glass: rgba(249, 253, 255, 0.86);
+  --surface-glass-strong: rgba(249, 253, 255, 0.94);
+  --surface-elevated: rgba(255, 255, 255, 0.86);
+  --border-hairline: rgba(84, 140, 184, 0.16);
+  --border-strong: rgba(84, 140, 184, 0.28);
+  --text-primary: #16232e;
+  --text-secondary: #3f5160;
+  --text-muted: #5e7384;
+  --accent-primary: #3e85be;
+  --accent-secondary: #8fc4e6;
+  --accent-soft: rgba(62, 133, 190, 0.12);
+  --accent-contrast: #ffffff;
+  --shadow-ambient:
+    0 20px 48px -18px rgba(56, 118, 168, 0.14),
+    0 4px 16px -4px rgba(56, 118, 168, 0.07);
+}
+
+[data-theme="PASTEL_LAVENDER"] {
+  --bg-canvas: #f6f4fc;
+  --bg-mesh-1: rgba(215, 202, 249, 0.46);
+  --bg-mesh-2: rgba(235, 214, 245, 0.48);
+  --surface-glass: rgba(252, 250, 255, 0.86);
+  --surface-glass-strong: rgba(252, 250, 255, 0.94);
+  --surface-elevated: rgba(255, 255, 255, 0.86);
+  --border-hairline: rgba(126, 104, 194, 0.16);
+  --border-strong: rgba(126, 104, 194, 0.28);
+  --text-primary: #1e192d;
+  --text-secondary: #4a4362;
+  --text-muted: #6b6285;
+  --accent-primary: #735bc4;
+  --accent-secondary: #b6a6eb;
+  --accent-soft: rgba(115, 91, 196, 0.12);
+  --accent-contrast: #ffffff;
+  --shadow-ambient:
+    0 20px 48px -18px rgba(102, 80, 178, 0.14),
+    0 4px 16px -4px rgba(102, 80, 178, 0.07);
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+    overflow-x: clip;
+    transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 300ms ease;
+  }
+
+  body {
+    position: relative;
+    min-height: 100dvh;
+    width: 100%;
+    max-width: 100vw;
+    background-color: var(--bg-canvas);
+    background-image:
+      radial-gradient(at 10% 6%, var(--bg-mesh-1) 0px, transparent 54%),
+      radial-gradient(at 90% 14%, var(--bg-mesh-2) 0px, transparent 50%);
+    background-attachment: fixed;
+    color: var(--text-primary);
+    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  /* Tactile Fine Paper SVG noise texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+
+  /* Prevent iOS Safari auto-zoom on form controls */
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.editorial-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Tactile Frosted Ceramic with dual luminous rim + tinted ambient shadow */
+.luxury-glass {
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.7),
+    var(--shadow-ambient);
+  transition: background-color 360ms ease, border-color 360ms ease,
+    box-shadow 360ms ease;
+}
+
+.ceramic-surface {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72);
+}
+
+@keyframes shimmer-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.shimmer-sweep {
+  animation: shimmer-sweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

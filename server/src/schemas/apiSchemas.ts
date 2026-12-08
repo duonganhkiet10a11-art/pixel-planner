@@ -1,0 +1,128 @@
+import { z } from 'zod';
+
+export const CategoryEnum = z.enum(['WORK', 'STUDY', 'HEALTH', 'PERSONAL']);
+export const PriorityEnum = z.enum(['LOW', 'MEDIUM', 'HIGH']);
+export const RepeatTypeEnum = z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']);
+export const AIVibeEnum = z.enum(['IT_CODER', 'GYMER_BRO']);
+export const ThemeEnum = z.enum([
+  'PASTEL_CREAM',
+  'PASTEL_MATCHA',
+  'PASTEL_SAKURA',
+  'PASTEL_SKY',
+  'PASTEL_LAVENDER',
+]);
+
+export type AIVibe = z.infer<typeof AIVibeEnum>;
+
+const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const createTaskSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(255),
+  description: z.string().trim().max(2000).nullable().optional(),
+  category: CategoryEnum.default('PERSONAL'),
+  priority: PriorityEnum.default('MEDIUM'),
+  dueDate: z.string().regex(dateRegex, 'Expected YYYY-MM-DD'),
+  dueTime: z.string().regex(timeRegex, 'Expected HH:mm').nullable().optional(),
+  reminderAt: z.string().datetime({ offset: true }).or(z.string().datetime()).nullable().optional(),
+  isImportantDay: z.boolean().default(false),
+  repeatType: RepeatTypeEnum.default('NONE'),
+  orderIndex: z.number().int().min(0).optional(),
+});
+
+export const updateTaskSchema = createTaskSchema.partial().extend({
+  isCompleted: z.boolean().optional(),
+  isNotified: z.boolean().optional(),
+});
+
+export const reorderTasksSchema = z.union([
+  z.object({
+    orderedIds: z.array(z.string().min(1)).min(1),
+  }),
+  z.object({
+    tasks: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          orderIndex: z.number().int().min(0),
+        })
+      )
+      .min(1),
+  }),
+]);
+
+export const chatRequestSchema = z
+  .object({
+    message: z.string().trim().min(1).max(2000).optional(),
+    content: z.string().trim().min(1).max(2000).optional(),
+    vibe: AIVibeEnum.optional(),
+  })
+  .refine((data) => Boolean(data.message || data.content), {
+    message: 'Message content is required',
+  });
+
+export const updateSettingsSchema = z.object({
+  sfxEnabled: z.boolean().optional(),
+  sfxVolume: z.number().min(0).max(1).optional(),
+  bgmEnabled: z.boolean().optional(),
+  bgmVolume: z.number().min(0).max(1).optional(),
+  currentBgmTrack: z.string().trim().min(1).max(100).optional(),
+  motivationEnabled: z.boolean().optional(),
+  aiVibe: AIVibeEnum.optional(),
+  theme: ThemeEnum.optional(),
+  morningBriefTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+  eveningReviewTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+});
+
+export const pushSubscribeSchema = z.union([
+  z.object({
+    endpoint: z.string().url(),
+    keys: z.object({
+      p256dh: z.string().min(1),
+      auth: z.string().min(1),
+    }),
+    deviceType: z.string().trim().max(50).optional(),
+  }),
+  z.object({
+    endpoint: z.string().url(),
+    p256dh: z.string().min(1),
+    auth: z.string().min(1),
+    deviceType: z.string().trim().max(50).optional(),
+  }),
+]);
+
+export const pushUnsubscribeSchema = z.object({
+  endpoint: z.string().url(),
+});
+
+export const updateApiKeySchema = z.object({
+  apiKey: z.string().trim().max(300),
+});
+
+export const backupImportSchema = z.object({
+  settings: updateSettingsSchema.optional(),
+  tasks: z
+    .array(
+      createTaskSchema.extend({
+        id: z.string().optional(),
+        isCompleted: z.boolean().optional(),
+        isNotified: z.boolean().optional(),
+        completedAt: z.string().nullable().optional(),
+        createdAt: z.string().optional(),
+        updatedAt: z.string().optional(),
+      })
+    )
+    .optional(),
+  chatMessages: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        role: z.enum(['user', 'assistant']),
+        content: z.string(),
+        vibe: AIVibeEnum.default('IT_CODER'),
+        triggerType: z.string().default('CHAT'),
+        createdAt: z.string().optional(),
+      })
+    )
+    .optional(),
+});
