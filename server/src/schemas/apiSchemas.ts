@@ -92,6 +92,16 @@ export const chatRequestSchema = z
     regenerate: z.boolean().optional(),
     replaceMessageId: z.string().trim().max(80).optional(),
     replaceFromMessageId: z.string().trim().max(80).optional(),
+    attachmentContext: z.string().trim().max(8000).optional(),
+    attachmentMeta: z
+      .object({
+        fileName: z.string().trim().min(1).max(200),
+        fileType: z.enum(['word', 'excel', 'csv']),
+        fileSize: z.number().int().min(0).max(10_000_000).optional(),
+        sheetCount: z.number().int().min(0).max(50).optional(),
+        previewSummary: z.string().trim().max(300),
+      })
+      .optional(),
     workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     dailyFocusGoal: z.number().int().min(1).max(20).optional(),
@@ -108,8 +118,8 @@ export const chatRequestSchema = z
       .max(40)
       .optional(),
   })
-  .refine((data) => Boolean(data.message || data.content), {
-    message: 'Message content is required',
+  .refine((data) => Boolean(data.message || data.content || data.attachmentContext), {
+    message: 'Message content or file attachment is required',
   });
 
 export const updateSettingsSchema = z.object({

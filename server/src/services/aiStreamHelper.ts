@@ -15,6 +15,7 @@ export function sanitizeAssistantReply(raw?: string | null): string {
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/<think>[\s\S]*$/gi, '')
     .replace(/^(?:Here(?:'s| is) a )?Thinking Process:[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
+    .replace(/^(?:Let's\s+(?:draft|write|respond|answer)\s*:?\s*\n+)/i, '')
     .trim();
   if (/^(?:Here(?:'s| is) a )?Thinking Process:/i.test(cleaned)) {
     const paragraphs = cleaned
@@ -32,10 +33,23 @@ export function isComplexPlanningQuery(msg: string): boolean {
 export function buildSmartFollowUps(
   todayTasks: Task[],
   profile: UserProfileContext,
-  executedActions: ExecutedAction[]
+  executedActions: ExecutedAction[],
+  hasAttachment = false
 ): [string, string] {
   const pending = todayTasks.filter((t) => !t.isCompleted);
   const peakHint = profile.energyPeak === 'EVENING' || profile.energyPeak === 'NIGHT_OWL' ? 'buổi tối' : 'giờ vàng sáng';
+  if (hasAttachment) {
+    if (executedActions.some((a) => a.tool === 'create_tasks' || a.tool === 'reschedule_tasks')) {
+      return [
+        'Kiểm tra xem lịch sau khi thêm từ file có bị quá tải không',
+        'Lọc ra 3 việc ưu tiên cao nhất từ tài liệu vừa nạp',
+      ];
+    }
+    return [
+      'Tự động xếp toàn bộ việc trong file này vào lịch',
+      'Lọc ra 3 việc ưu tiên cao nhất từ tài liệu',
+    ];
+  }
   if (executedActions.some((a) => a.tool === 'create_tasks' || a.tool === 'reschedule_tasks')) {
     return [
       'Kiểm tra xem có giờ nào bị quá tải không',

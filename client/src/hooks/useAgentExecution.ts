@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
-import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, Task, UserSetting } from '../types/models';
+import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting } from '../types/models';
 
 export type AgentStage = 0 | 1 | 2 | 3;
 
@@ -16,6 +16,16 @@ interface UseAgentExecutionParams {
   onCelebrate: () => void;
   onExpandChat: () => void;
   onSessionActivity?: (sessionId?: string | null) => void;
+}
+
+function pickAiProfile(s: UserSetting) {
+  return {
+    profession: s.profession, customRoleTitle: s.customRoleTitle, companionName: s.companionName,
+    companionPersona: s.companionPersona, userAddressing: s.userAddressing, energyPeak: s.energyPeak,
+    breakPreference: s.breakPreference, planningStyle: s.planningStyle, topPriorities: s.topPriorities,
+    dailyBriefingNote: s.dailyBriefingNote, aiProvider: s.aiProvider, localAiUrl: s.localAiUrl,
+    localAiModel: s.localAiModel, workStartHour: s.workStartHour, workEndHour: s.workEndHour, dailyFocusGoal: s.dailyFocusGoal,
+  };
 }
 
 export function useAgentExecution({
@@ -42,6 +52,13 @@ export function useAgentExecution({
   });
   const abortCtrlRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef<string | null>(null);
+  const lastAttachmentRef = useRef<{ sessionId: string | null; extractedContext: string; fileName: string } | null>(null);
+
+  useEffect(() => {
+    if (lastAttachmentRef.current && lastAttachmentRef.current.sessionId !== (activeSessionId ?? null)) {
+      lastAttachmentRef.current = null;
+    }
+  }, [activeSessionId]);
 
   const refreshProviderStatus = useCallback(async () => {
     try {
@@ -97,8 +114,17 @@ export function useAgentExecution({
     async (
       message: string,
       includeTasks = false,
-      opts?: { regenerate?: boolean; replaceMessageId?: string; replaceFromMessageId?: string }
+      opts?: { regenerate?: boolean; replaceMessageId?: string; replaceFromMessageId?: string; attachment?: ParsedAttachment | null }
     ) => {
+      const freshAttachment = opts?.attachment ?? null;
+      const shouldReuseFile = !freshAttachment && /\b(file|tài liệu|bảng tính|excel|word)\b/i.test(message) && lastAttachmentRef.current;
+      const attachmentContext = freshAttachment?.extractedContext ?? (shouldReuseFile ? shouldReuseFile.extractedContext : undefined);
+      const attachmentMeta = freshAttachment
+        ? { fileName: freshAttachment.fileName, fileType: freshAttachment.fileType, fileSize: freshAttachment.fileSize, sheetCount: freshAttachment.sheetCount, previewSummary: freshAttachment.previewSummary }
+        : undefined;
+      if (freshAttachment) {
+        lastAttachmentRef.current = { sessionId: activeSessionId ?? null, extractedContext: freshAttachment.extractedContext, fileName: freshAttachment.fileName };
+      }
       await runLockedAgent(async (requestId, signal) => {
         const res = await apiFetch('/api/ai/chat/stream', {
           method: 'POST',
@@ -111,22 +137,9 @@ export function useAgentExecution({
             regenerate: opts?.regenerate,
             replaceMessageId: opts?.replaceMessageId,
             replaceFromMessageId: opts?.replaceFromMessageId,
-            profession: activeSettings.profession,
-            customRoleTitle: activeSettings.customRoleTitle,
-            companionName: activeSettings.companionName,
-            companionPersona: activeSettings.companionPersona,
-            userAddressing: activeSettings.userAddressing,
-            energyPeak: activeSettings.energyPeak,
-            breakPreference: activeSettings.breakPreference,
-            planningStyle: activeSettings.planningStyle,
-            topPriorities: activeSettings.topPriorities,
-            dailyBriefingNote: activeSettings.dailyBriefingNote,
-            aiProvider: activeSettings.aiProvider,
-            localAiUrl: activeSettings.localAiUrl,
-            localAiModel: activeSettings.localAiModel,
-            workStartHour: activeSettings.workStartHour,
-            workEndHour: activeSettings.workEndHour,
-            dailyFocusGoal: activeSettings.dailyFocusGoal,
+            attachmentContext,
+            attachmentMeta,
+            ...pickAiProfile(activeSettings),
             ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
           }),
         });
@@ -273,7 +286,7 @@ export function useAgentExecution({
     setLatestReceipt,
     providerStatus,
     refreshProviderStatus,
-    handleSendMessage: (msg: string) => handleSendMessage(msg, false),
+    handleSendMessage: (msg: string, attachment?: ParsedAttachment | null) => handleSendMessage(msg, false, { attachment }),
     handleRegenerateMessage,
     handleEditAndResend,
     handleAiScheduleToday,

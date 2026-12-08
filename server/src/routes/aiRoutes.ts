@@ -65,7 +65,9 @@ async function executeChatTurn(
   hooks?: { onDelta?: (chunk: string) => void; onStage?: (stage: 1 | 2 | 3, label: string) => void }
 ) {
   const parsed = chatRequestSchema.parse(rawBody);
-  const content = (parsed.message ?? parsed.content)!;
+  const content = (parsed.message ?? parsed.content)?.trim()
+    || (parsed.attachmentMeta ? `Phân tích tài liệu đính kèm: ${parsed.attachmentMeta.fileName}` : 'Phân tích tài liệu đính kèm');
+  const attachmentMetaJson = parsed.attachmentMeta ? JSON.stringify(parsed.attachmentMeta) : null;
   const reqId = parsed.requestId;
   if (reqId) activeControllers.set(reqId, controller);
 
@@ -98,7 +100,7 @@ async function executeChatTurn(
   const userMessage = parsed.regenerate
     ? null
     : await prisma.chatMessage.create({
-        data: { sessionId: session.id, role: 'user', content, vibe: activeVibe, triggerType: 'CHAT' },
+        data: { sessionId: session.id, role: 'user', content, attachmentMetaJson, vibe: activeVibe, triggerType: 'CHAT' },
       });
   const sessionTitle = !parsed.regenerate && userMsgCount === 0
     ? await autoTitleSessionFromMessage(session.id, content, Boolean(parsed.replaceFromMessageId))
@@ -113,6 +115,8 @@ async function executeChatTurn(
     aiProvider: parsed.aiProvider ?? normalizeProvider(setting.aiProvider),
     localAiUrl: parsed.localAiUrl ?? setting.localAiUrl,
     localAiModel: parsed.localAiModel ?? setting.localAiModel,
+    attachmentContext: parsed.attachmentContext,
+    attachmentName: parsed.attachmentMeta?.fileName,
     signal: controller.signal,
     onDelta: hooks?.onDelta,
     onStage: hooks?.onStage,

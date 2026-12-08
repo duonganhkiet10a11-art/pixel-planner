@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import type { ChatMessage } from '../../types/models';
+import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
 export { ChatInputForm } from './ChatInputForm';
 
@@ -83,6 +84,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 
         if (isUser) {
           const isEditing = editingId === msg.id;
+          const attachmentMeta = parseAttachmentMeta(msg.attachmentMetaJson);
           return (
             <div key={msg.id} className="group flex flex-col items-end gap-1">
               {isEditing ? (
@@ -119,7 +121,12 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               ) : (
                 <>
                   <div className="max-w-[88%] break-words whitespace-pre-line rounded-2xl rounded-br-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm leading-[1.6] text-[var(--accent-contrast)] shadow-2xs">
-                    {msg.content}
+                    {attachmentMeta && (
+                      <div className="mb-1">
+                        <AttachmentChip attachment={attachmentMeta} variant="bubble" />
+                      </div>
+                    )}
+                    <span>{msg.content}</span>
                   </div>
                   {onEditResend && (
                     <button

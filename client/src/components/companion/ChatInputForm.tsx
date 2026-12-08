@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Lock, Send, Square } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { Lock, Paperclip, Send, Square } from 'lucide-react';
+import type { ParsedAttachment } from '../../types/models';
 import { ShimmerButton } from '../ui';
+import { AttachmentChip } from './AttachmentChip';
 
 export function ChatInputForm({
   companionName,
   disabled,
+  pendingAttachment = null,
+  isParsingFile = false,
+  parsingFileName,
+  attachmentError = null,
+  onPickFile,
+  onRemoveAttachment,
   onAbort,
   onNewSession,
   onTypingChange,
@@ -12,6 +20,12 @@ export function ChatInputForm({
 }: {
   companionName: string;
   disabled: boolean;
+  pendingAttachment?: ParsedAttachment | null;
+  isParsingFile?: boolean;
+  parsingFileName?: string | null;
+  attachmentError?: string | null;
+  onPickFile?: (file: File) => void;
+  onRemoveAttachment?: () => void;
   onAbort?: () => void;
   onNewSession?: () => void;
   onTypingChange: (typing: boolean) => void;
@@ -19,6 +33,7 @@ export function ChatInputForm({
 }) {
   const [draft, setDraft] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const wasTypingRef = useRef(false);
 
@@ -69,13 +84,24 @@ export function ChatInputForm({
     if (hasText) typingTimeoutRef.current = window.setTimeout(() => setTypingState(false), 900);
   };
 
+  const canSubmit = !disabled && !isParsingFile && (draft.trim().length > 0 || Boolean(pendingAttachment));
+
   const submitNow = async () => {
     const trimmed = draft.trim();
-    if (!trimmed || disabled) return;
+    if (!canSubmit) return;
+    const textToSend = trimmed || `Phân tích tài liệu "${pendingAttachment?.fileName ?? 'đính kèm'}" và trích xuất đầu việc quan trọng.`;
     setDraft('');
     setTypingState(false);
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
-    await onSubmitText(trimmed);
+    await onSubmitText(textToSend);
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file && onPickFile) {
+      onPickFile(file);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => { e.preventDefault(); await submitNow(); };
@@ -90,6 +116,28 @@ export function ChatInputForm({
         disabled ? 'border-[var(--accent-primary)]/40 bg-[var(--surface-elevated)]/85' : 'border-[var(--border-hairline)] focus-within:border-[var(--accent-primary)]'
       }`}
     >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".docx,.xlsx,.xls,.csv"
+        disabled={disabled || isParsingFile}
+        onChange={handleFileChange}
+        className="hidden"
+        aria-label="Chọn tệp Word hoặc Excel đính kèm"
+      />
+
+      {(isParsingFile || pendingAttachment || attachmentError) && (
+        <div className="px-1 pt-0.5">
+          <AttachmentChip
+            attachment={pendingAttachment}
+            isParsing={isParsingFile}
+            parsingLabel={parsingFileName ?? undefined}
+            error={attachmentError}
+            onRemove={onRemoveAttachment}
+          />
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         rows={1}
@@ -97,18 +145,36 @@ export function ChatInputForm({
         value={draft}
         onKeyDown={handleKeyDown}
         onChange={(e) => handleDraftChange(e.target.value)}
-        placeholder={disabled ? `${companionName} đang phản hồi...` : `Nhắn cho ${companionName}... (Ctrl+K)`}
+        placeholder={
+          disabled
+            ? `${companionName} đang phản hồi...`
+            : pendingAttachment
+              ? `Hỏi về ${pendingAttachment.fileName} hoặc nhấn gửi...`
+              : `Nhắn cho ${companionName} hoặc kéo thả .docx/.xlsx... (Ctrl+K)`
+        }
         className="max-h-[132px] min-h-[40px] w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-[1.6] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
       />
       <div className="flex items-center justify-between gap-2 px-1 pt-1">
         <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+          {onPickFile && (
+            <button
+              type="button"
+              disabled={disabled || isParsingFile}
+              onClick={() => fileInputRef.current?.click()}
+              title="Đính kèm Word (.docx) hoặc Excel/CSV (.xlsx, .xls, .csv)"
+              aria-label="Đính kèm tệp Word hoặc Excel"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-soft)]/70 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px] sm:min-w-[38px]"
+            >
+              <Paperclip className="h-4 w-4" strokeWidth={1.7} />
+            </button>
+          )}
           {disabled ? (
             <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)]">
               <Lock className="h-3 w-3 shrink-0" />
               <span className="truncate">Execution Lock đang bật</span>
             </span>
           ) : (
-            <span className="truncate">Ctrl+Shift+O chat mới · Ctrl+K focus</span>
+            <span className="truncate">Word / Excel ≤ 5MB · Ctrl+K focus</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -124,7 +190,7 @@ export function ChatInputForm({
           ) : (
             <ShimmerButton
               type="submit"
-              disabled={!draft.trim() || disabled}
+              disabled={!canSubmit}
               className="min-h-[44px] min-w-[44px] rounded-xl px-3.5 text-xs sm:min-h-[38px]"
               aria-label="Gửi lệnh cho AI Agent"
             >

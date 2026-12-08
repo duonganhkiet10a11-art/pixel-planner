@@ -50,12 +50,27 @@ export interface ChatSession {
   lastMessagePreview?: string;
 }
 
+export type AttachmentFileType = 'word' | 'excel' | 'csv';
+
+export interface AttachmentMetadata {
+  fileName: string;
+  fileType: AttachmentFileType;
+  fileSize?: number;
+  sheetCount?: number;
+  previewSummary: string;
+}
+
+export interface ParsedAttachment extends AttachmentMetadata {
+  extractedContext: string;
+}
+
 export interface ChatMessage {
   id: string;
   sessionId?: string | null;
   role: 'user' | 'assistant';
   content: string;
   actionReceiptJson?: string | null;
+  attachmentMetaJson?: string | null;
   vibe: AIVibe;
   triggerType: 'CHAT' | 'TASK_PRAISE' | 'DAILY_BRIEF';
   createdAt: string;

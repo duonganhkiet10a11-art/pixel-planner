@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, UploadCloud } from 'lucide-react';
+import { useChatAttachment } from '../hooks/useChatAttachment';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
 import type {
   AIProvider,
@@ -8,6 +9,7 @@ import type {
   AiProviderStatusMap,
   ChatMessage,
   ChatSession,
+  ParsedAttachment,
   Profession,
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
@@ -39,7 +41,7 @@ interface CompanionChatCardProps {
   latestReceipt: AgentReceipt | null;
   onChangeProvider: (provider: AIProvider) => Promise<void>;
   onOpenStudio: () => void;
-  onSendMessage: (content: string) => Promise<void>;
+  onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
   onEditAndResend: (userMessageId: string, nextContent: string) => Promise<void>;
   onSelectSession: (id: string) => Promise<void>;
@@ -88,13 +90,25 @@ export function CompanionChatCard({
   const displayName = companionName.trim() || 'Claude';
   const hasUserStarted = messages.some((m) => m.role === 'user');
   const showChips = !hasUserStarted || showChipsOverride;
+  const {
+    pendingAttachment,
+    isParsingFile,
+    parsingFileName,
+    attachmentError,
+    isDragActive,
+    processSelectedFile,
+    clearAttachment,
+    dragHandlers,
+  } = useChatAttachment({ activeSessionId, disabled: isAgentExecuting });
 
   const sendText = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || isAgentExecuting) return;
+    if ((!trimmed && !pendingAttachment) || isAgentExecuting) return;
+    const attachmentToSend = pendingAttachment;
+    clearAttachment();
     setIsChatTyping(false);
     setShowChipsOverride(false);
-    await onSendMessage(trimmed);
+    await onSendMessage(trimmed, attachmentToSend);
   };
 
   const handleToggleHistory = () => {
@@ -125,8 +139,22 @@ export function CompanionChatCard({
     <BentoCard
       hoverable={false}
       padding="none"
-      className="flex min-h-[520px] min-w-0 max-w-full flex-col gap-3 overflow-hidden p-3.5 sm:p-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[600px]"
+      {...dragHandlers}
+      className="relative flex min-h-[520px] min-w-0 max-w-full flex-col gap-3 overflow-hidden p-3.5 sm:p-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[600px]"
     >
+      {isDragActive && (
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent-primary)] bg-[var(--accent-soft)]/90 px-6 text-center backdrop-blur-xs">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-sm">
+            <UploadCloud className="h-6 w-6" />
+          </span>
+          <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
+            Thả tệp Word (.docx) hoặc Excel/CSV (.xlsx, .csv) vào đây
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">
+            {displayName} sẽ đọc dữ liệu và tóm tắt / trích xuất việc giúp bạn (tối đa 5MB).
+          </p>
+        </div>
+      )}
       <AiCompanionStage
         companionName={displayName}
         profession={profession}
@@ -208,6 +236,12 @@ export function CompanionChatCard({
             <ChatInputForm
               companionName={displayName}
               disabled={isAgentExecuting}
+              pendingAttachment={pendingAttachment}
+              isParsingFile={isParsingFile}
+              parsingFileName={parsingFileName}
+              attachmentError={attachmentError}
+              onPickFile={(f) => void processSelectedFile(f)}
+              onRemoveAttachment={clearAttachment}
               onAbort={() => void onAbortAgent()}
               onNewSession={() => void onCreateSession()}
               onTypingChange={setIsChatTyping}

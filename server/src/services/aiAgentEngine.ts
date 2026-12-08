@@ -17,6 +17,7 @@ import {
   runGeminiLoop,
   sanitizeAssistantReply,
 } from './aiStreamHelper';
+import { buildAttachmentSystemSection } from './documentParserService';
 import { buildDynamicSystemPrompt, type UserProfileContext } from './professionRegistry';
 
 export interface AgentRunOptions {
@@ -28,6 +29,8 @@ export interface AgentRunOptions {
   aiProvider: AiProvider;
   localAiUrl: string;
   localAiModel: string;
+  attachmentContext?: string;
+  attachmentName?: string;
   signal?: AbortSignal;
   onDelta?: (chunk: string) => void;
   onStage?: (stage: 1 | 2 | 3, label: string) => void;
@@ -68,18 +71,21 @@ function buildProviderChain(
   aiProvider: AiProvider,
   localAiUrl: string,
   localAiModel: string,
-  userMessage: string
+  userMessage: string,
+  hasAttachment = false
 ): ProviderAttempt[] {
   const freellmUrl = resolveLoopback(aiProvider === 'freellmapi' ? localAiUrl : 'http://localhost:3002/v1');
   const ollamaUrl = resolveLoopback(aiProvider === 'ollama' ? localAiUrl : 'http://localhost:11434/v1');
   const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const complex = isComplexPlanningQuery(userMessage);
+  const complex = hasAttachment || isComplexPlanningQuery(userMessage);
   const chain: ProviderAttempt[] = [];
 
   if (aiProvider === 'freellmapi') {
     const requested = localAiModel?.trim();
     const primary = requested && requested !== 'auto' ? requested : complex ? 'auto:balanced' : 'auto:fast';
     chain.push({ provider: 'freellmapi', url: freellmUrl, model: primary });
+    if (primary !== 'auto:fast') chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    else chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:balanced' });
   } else if (aiProvider === 'ollama') {
     chain.push({ provider: 'ollama', url: ollamaUrl, model: localAiModel || 'llama3.1' });
     chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
@@ -90,23 +96,33 @@ function buildProviderChain(
   return chain;
 }
 
-function buildAgentInstruction(vibe: AIVibe, profile: UserProfileContext, tasks: Task[]): string {
+function buildAgentInstruction(
+  vibe: AIVibe,
+  profile: UserProfileContext,
+  tasks: Task[],
+  attachmentContext?: string,
+  attachmentName?: string
+): string {
   const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 12);
   const taskLines = pruned.length === 0
     ? 'Chưa có công việc nào hôm nay.'
     : pruned.map((t) => `- [${t.id.slice(0, 6)}] ${t.title} (${t.priority}, ${t.dueTime ?? '--:--'}, ${t.isCompleted ? 'XONG' : 'CHỜ'})`).join('\n');
-  return [
+  const sections = [
     buildDynamicSystemPrompt(vibe, profile),
     'Công cụ lịch: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed. Gọi tool khi user yêu cầu thao tác lịch; không gọi tool nếu chỉ hỏi đáp/tâm sự.',
     'Tuyệt đối không xuất thinking process hay tiếng Anh; đi thẳng vào trọng tâm bằng tiếng Việt.',
     `Hôm nay: ${getTodayDate()}. Tối đa ${tasks.length} việc:\n${taskLines}`,
-  ].join('\n\n');
+  ];
+  if (attachmentContext?.trim()) {
+    sections.push(buildAttachmentSystemSection(attachmentName, attachmentContext.trim(), profile.energyPeak, profile.breakPreference));
+  }
+  return sections.join('\n\n');
 }
 
 function isActionCommand(msg: string): boolean {
   const lower = msg.trim().toLowerCase();
   return /^(tạo|thêm|lên|nhắc|xóa|hủy|dọn|hoàn thành|xong|check|chia lịch|xếp lịch|sắp xếp)\b/.test(lower)
-    || /\b(tạo task|chia lịch|tự chia giờ|time-?block|clear completed)\b/.test(lower);
+    || /\b(tạo task|tạo việc|chia lịch|tự chia giờ|time-?block|clear completed|đưa vào lịch|xếp vào lịch|thêm vào lịch|xếp toàn bộ việc|lên lịch)\b/.test(lower);
 }
 
 async function runOpenAICompatLoop(
@@ -155,7 +171,7 @@ async function runOpenAICompatLoop(
   for (let round = 0; round < 3; round += 1) {
     throwIfAborted(opts.signal);
     const t0 = Date.now();
-    const reqSignal = opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000);
+    const reqSignal = opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(opts.attachmentContext ? 22_000 : 14_000)]) : AbortSignal.timeout(opts.attachmentContext ? 22_000 : 14_000);
     const res = await fetch(endpoint, {
       method: 'POST',
       headers,
@@ -206,8 +222,10 @@ async function runOpenAICompatLoop(
 export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult> {
   const ctx: AgentExecutionContext = { today: getTodayDate(), profile: opts.profile, snapshotId: null, executedActions: [] };
   const trace: AgentTraceStep[] = [];
-  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage);
-  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks);
+  const hasAttachment = Boolean(opts.attachmentContext?.trim());
+  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage, hasAttachment);
+  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks, opts.attachmentContext, opts.attachmentName);
+  const attachmentInfo = hasAttachment ? { fileName: opts.attachmentName, context: opts.attachmentContext } : undefined;
 
   for (const attempt of chain) {
     throwIfAborted(opts.signal);
@@ -217,7 +235,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         ? await runGeminiLoop(systemPrompt, opts.userMessage, opts.recentMessages, ctx, trace, opts.signal, opts.onDelta, opts.onStage)
         : await runOpenAICompatLoop(attempt, systemPrompt, opts, ctx, trace);
       if (ctx.executedActions.length === 0 && isActionCommand(opts.userMessage)) {
-        const syncedReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace);
+        const syncedReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace, attachmentInfo);
         const combined = `${syncedReply}\n\n${out.reply}`.trim();
         opts.onDelta?.(`\n\n${syncedReply}`);
         return {
@@ -227,7 +245,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
           undoSnapshotId: ctx.snapshotId,
           providerUsed: attempt.provider,
           modelUsed: out.modelUsed,
-          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions),
+          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
         };
       }
       return {
@@ -237,7 +255,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         undoSnapshotId: ctx.snapshotId,
         providerUsed: attempt.provider,
         modelUsed: out.modelUsed,
-        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions),
+        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
       };
     } catch (err) {
       if (opts.signal?.aborted) throw err;
@@ -251,14 +269,14 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
           undoSnapshotId: ctx.snapshotId,
           providerUsed: attempt.provider,
           modelUsed: attempt.model,
-          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions),
+          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
         };
       }
     }
   }
 
   throwIfAborted(opts.signal);
-  const fallbackReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace);
+  const fallbackReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace, attachmentInfo);
   opts.onDelta?.(fallbackReply);
   return {
     reply: fallbackReply,
@@ -267,6 +285,6 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
     undoSnapshotId: ctx.snapshotId,
     providerUsed: 'offline',
     modelUsed: 'deterministic-agent',
-    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions),
+    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
   };
 }
