@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react';
 import {
   Briefcase,
-  Cloud,
-  Cpu,
   GraduationCap,
   HeartPulse,
+  History,
   Laptop,
   Palette,
   RotateCcw,
-  Route,
   SlidersHorizontal,
   Sparkles,
   Stethoscope,
 } from 'lucide-react';
 import type { AIProvider, AiProviderStatusMap, Profession } from '../types/models';
+import { AI_PROVIDER_OPTIONS } from '../utils/taskSelectOptions';
+import { LuxurySelect } from './ui';
 
 const ROLE_ICONS: Record<Profession, typeof Sparkles> = {
   IT_DEV: Laptop,
@@ -25,12 +25,6 @@ const ROLE_ICONS: Record<Profession, typeof Sparkles> = {
   CUSTOM: Sparkles,
 };
 
-const PROVIDERS: { id: AIProvider; shortLabel: string; Icon: typeof Cloud }[] = [
-  { id: 'freellmapi', shortLabel: 'FreeLLMAPI', Icon: Route },
-  { id: 'gemini', shortLabel: 'Gemini', Icon: Cloud },
-  { id: 'ollama', shortLabel: 'Ollama', Icon: Cpu },
-];
-
 export interface AiCompanionStageProps {
   companionName: string;
   profession?: Profession;
@@ -41,6 +35,7 @@ export interface AiCompanionStageProps {
   isAiThinking?: boolean;
   celebrateTrigger?: number;
   hasMessages?: boolean;
+  onToggleHistory: () => void;
   onChangeProvider: (provider: AIProvider) => void;
   onOpenStudio: () => void;
   onClearMessages?: () => void;
@@ -56,6 +51,7 @@ export function AiCompanionStage({
   isAiThinking = false,
   celebrateTrigger = 0,
   hasMessages = false,
+  onToggleHistory,
   onChangeProvider,
   onOpenStudio,
   onClearMessages,
@@ -82,10 +78,26 @@ export function AiCompanionStage({
           ? 'Sẵn sàng'
           : 'Ngoại tuyến';
 
+  const providerOptions = AI_PROVIDER_OPTIONS.map((opt) => ({
+    ...opt,
+    description: `${providerStatus[opt.value]?.connected ? 'Đang kết nối' : 'Chưa kết nối'} · ${opt.description}`,
+  }));
+
   return (
     <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
-      {/* Left: Claude-style minimalist identity strip */}
-      <div className="flex min-w-0 items-center gap-2">
+      {/* Left: History Toggle + Claude Identity + Role Badge + Customize */}
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <button
+          type="button"
+          onClick={onToggleHistory}
+          title="Lịch sử hội thoại"
+          aria-label="Mở lịch sử hội thoại"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[32px] sm:min-w-0 sm:px-2.5"
+        >
+          <History className="h-3.5 w-3.5" strokeWidth={1.6} />
+          <span className="hidden md:inline">Lịch sử</span>
+        </button>
+
         <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--accent-soft)] text-[var(--accent-primary)]">
           <RoleIcon className="h-4 w-4" strokeWidth={1.6} />
           <span
@@ -109,9 +121,6 @@ export function AiCompanionStage({
               {professionLabel}
             </span>
           )}
-          <span className="hidden text-[11px] text-[var(--text-muted)] xl:inline">
-            · {liveStatus}
-          </span>
         </div>
 
         <button
@@ -119,46 +128,26 @@ export function AiCompanionStage({
           disabled={isAiThinking}
           onClick={onOpenStudio}
           title="Tùy chỉnh Người bạn AI & Ngữ cảnh"
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[30px] sm:px-2.5"
+          aria-label="Tùy chỉnh Người bạn AI"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[32px] sm:min-w-0 sm:px-2.5"
         >
-          <SlidersHorizontal className="h-3 w-3" strokeWidth={1.6} />
-          <span className="hidden sm:inline">Tùy chỉnh</span>
+          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} />
+          <span className="hidden xl:inline">Tùy chỉnh</span>
         </button>
       </div>
 
-      {/* Right: Compact Model Selector + Clear Conversation */}
+      {/* Right: LuxurySelect Model Switcher + Reset Conversation */}
       <div className="flex shrink-0 items-center gap-1.5">
-        <div
-          role="group"
-          aria-label="Chọn mô hình AI"
-          className="ceramic-surface flex items-center gap-0.5 rounded-full p-0.5"
-        >
-          {PROVIDERS.map(({ id, shortLabel, Icon }) => {
-            const active = aiProvider === id;
-            const ok = providerStatus[id]?.connected ?? false;
-            return (
-              <button
-                key={id}
-                type="button"
-                disabled={isAiThinking}
-                onClick={() => onChangeProvider(id)}
-                title={`${shortLabel} (${ok ? 'Đã kết nối' : 'Chưa sẵn sàng'})`}
-                className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-all disabled:opacity-45 sm:min-h-[28px] ${
-                  active
-                    ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    ok ? 'bg-emerald-400' : 'bg-amber-400/80'
-                  }`}
-                />
-                <Icon className="h-3 w-3 shrink-0" strokeWidth={1.6} />
-                <span className="hidden sm:inline">{shortLabel}</span>
-              </button>
-            );
-          })}
+        <div className="w-[146px] sm:w-[168px]">
+          <LuxurySelect
+            size="sm"
+            label="Chọn mô hình AI"
+            ariaLabel="Chọn mô hình AI"
+            disabled={isAiThinking}
+            value={aiProvider}
+            onChange={onChangeProvider}
+            options={providerOptions}
+          />
         </div>
 
         {hasMessages && onClearMessages && (
@@ -166,12 +155,12 @@ export function AiCompanionStage({
             type="button"
             disabled={isAiThinking}
             onClick={onClearMessages}
-            title="Làm mới hội thoại"
+            title="Làm mới hội thoại hiện tại"
             aria-label="Làm mới hội thoại"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[30px] sm:min-w-0 sm:px-2.5"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[32px] sm:min-w-0 sm:px-2.5"
           >
-            <RotateCcw className="h-3 w-3" strokeWidth={1.6} />
-            <span className="hidden md:inline">Làm mới</span>
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <span className="hidden xl:inline">Làm mới</span>
           </button>
         )}
       </div>

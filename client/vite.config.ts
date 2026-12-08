@@ -16,6 +16,11 @@ export default defineConfig({
       injectManifest: {
         injectionPoint: undefined,
       },
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+      },
       devOptions: {
         enabled: true,
         type: 'module',

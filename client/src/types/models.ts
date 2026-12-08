@@ -40,10 +40,22 @@ export interface Task {
   updatedAt: string;
 }
 
+export interface ChatSession {
+  id: string;
+  title: string;
+  userId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messageCount?: number;
+  lastMessagePreview?: string;
+}
+
 export interface ChatMessage {
   id: string;
+  sessionId?: string | null;
   role: 'user' | 'assistant';
   content: string;
+  actionReceiptJson?: string | null;
   vibe: AIVibe;
   triggerType: 'CHAT' | 'TASK_PRAISE' | 'DAILY_BRIEF';
   createdAt: string;

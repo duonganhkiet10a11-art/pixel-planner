@@ -14,6 +14,7 @@ import {
   reorderTasksSchema,
 } from '../schemas/apiSchemas';
 import { generateTaskPraise } from '../services/aiCompanionService';
+import { ensureDefaultChatSession } from '../services/chatSessionService';
 
 export const taskRouter = Router();
 
@@ -248,45 +249,17 @@ taskRouter.patch(
         }
       }
 
-      // 2. Generate AI praise and save ChatMessage
-      const setting = await prisma.userSetting.upsert({
-        where: { id: 1 },
-        update: {},
-        create: { id: 1 },
-      });
-
-      const remainingCount = await prisma.task.count({
-        where: {
-          dueDate: existing.dueDate,
-          isCompleted: false,
-        },
-      });
-
-      const praiseText = await generateTaskPraise(
-        updatedTask,
-        remainingCount,
-        setting.aiVibe,
-        setting
-      );
-
+      const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+      const remainingCount = await prisma.task.count({ where: { dueDate: existing.dueDate, isCompleted: false } });
+      const praiseText = await generateTaskPraise(updatedTask, remainingCount, setting.aiVibe, setting);
+      const activeSession = await ensureDefaultChatSession();
       const praiseMessage = await prisma.chatMessage.create({
-        data: {
-          role: 'assistant',
-          content: praiseText,
-          vibe: setting.aiVibe,
-          triggerType: 'TASK_PRAISE',
-        },
+        data: { sessionId: activeSession.id, role: 'assistant', content: praiseText, vibe: setting.aiVibe, triggerType: 'TASK_PRAISE' },
       });
 
       emitTasksSync('toggled', updatedTask.id);
       emitNewAiMessage(praiseMessage);
-
-      res.json({
-        task: updatedTask,
-        nextRepeatedTask,
-        praiseMessage,
-        remainingCount,
-      });
+      res.json({ task: updatedTask, nextRepeatedTask, praiseMessage, remainingCount });
     } catch (err) {
       next(err);
     }
@@ -298,11 +271,7 @@ taskRouter.delete('/:id', requireAccessPin, async (req: Request, res: Response, 
   try {
     const id = String(req.params.id);
     const existing = await prisma.task.findUnique({ where: { id } });
-    if (!existing) {
-      res.status(404).json({ error: 'Task not found' });
-      return;
-    }
-
+    if (!existing) { res.status(404).json({ error: 'Task not found' }); return; }
     await prisma.task.delete({ where: { id } });
     emitTasksSync('deleted', id);
     res.json({ deleted: true, id });

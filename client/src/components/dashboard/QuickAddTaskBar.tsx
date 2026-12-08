@@ -3,7 +3,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Plus, Star } from 'lucide-react';
 import type { Profession, RepeatType, TaskCategory, TaskPriority } from '../../types/models';
 import { getProfessionOption, type QuickTaskTemplate } from '../../utils/professionPrompts';
-import { ShimmerButton } from '../ui';
+import {
+  TASK_CATEGORY_OPTIONS,
+  TASK_PRIORITY_OPTIONS,
+  TASK_REPEAT_OPTIONS,
+} from '../../utils/taskSelectOptions';
+import { LuxurySelect, ShimmerButton } from '../ui';
 
 interface QuickAddTaskBarProps {
   defaultDate: string;
@@ -185,47 +190,39 @@ export function QuickAddTaskBar({
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
                   Ưu tiên
                 </label>
-                <select
+                <LuxurySelect
+                  size="sm"
+                  label="Ưu tiên"
                   value={priority}
-                  onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:min-h-0"
-                >
-                  <option value="HIGH">Cao</option>
-                  <option value="MEDIUM">Trung bình</option>
-                  <option value="LOW">Thấp</option>
-                </select>
+                  onChange={setPriority}
+                  options={TASK_PRIORITY_OPTIONS}
+                />
               </div>
 
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
                   Danh mục
                 </label>
-                <select
+                <LuxurySelect
+                  size="sm"
+                  label="Danh mục"
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as TaskCategory)}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:min-h-0"
-                >
-                  <option value="WORK">Công việc</option>
-                  <option value="STUDY">Học tập</option>
-                  <option value="HEALTH">Sức khỏe</option>
-                  <option value="PERSONAL">Cá nhân</option>
-                </select>
+                  onChange={setCategory}
+                  options={TASK_CATEGORY_OPTIONS}
+                />
               </div>
 
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
                   Lặp lại
                 </label>
-                <select
+                <LuxurySelect
+                  size="sm"
+                  label="Chu kỳ lặp"
                   value={repeatType}
-                  onChange={(e) => setRepeatType(e.target.value as RepeatType)}
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none sm:min-h-0"
-                >
-                  <option value="NONE">Không</option>
-                  <option value="DAILY">Hàng ngày</option>
-                  <option value="WEEKLY">Hàng tuần</option>
-                  <option value="MONTHLY">Hàng tháng</option>
-                </select>
+                  onChange={setRepeatType}
+                  options={TASK_REPEAT_OPTIONS}
+                />
               </div>
 
               <div className="col-span-2 flex items-end sm:col-span-1">

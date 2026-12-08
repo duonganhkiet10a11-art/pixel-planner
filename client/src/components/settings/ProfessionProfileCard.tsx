@@ -9,7 +9,7 @@ import {
   PRIORITY_GOAL_PRESETS,
 } from '../../utils/companionPresets';
 import { PROFESSION_OPTIONS } from '../../utils/professionPrompts';
-import { BentoCard, ShimmerButton } from '../ui';
+import { BentoCard, LuxurySelect, ShimmerButton } from '../ui';
 
 interface ProfessionProfileCardProps {
   settings: UserSetting;
@@ -150,39 +150,51 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
             <Sun className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             Đỉnh năng lượng
           </label>
-          <select
+          <LuxurySelect
+            label="Đỉnh năng lượng"
             value={settings.energyPeak}
-            onChange={(e) => void onUpdate({ energyPeak: e.target.value as UserSetting['energyPeak'] })}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-          >
-            {ENERGY_PEAK_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
+            onChange={(val) => void onUpdate({ energyPeak: val })}
+            options={ENERGY_PEAK_OPTIONS.map((o) => ({
+              value: o.id,
+              label: o.label,
+              description: o.hint,
+              icon: <Sun className="h-3.5 w-3.5" />,
+            }))}
+          />
         </div>
         <div>
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Flame className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             Nhịp nghỉ ngơi
           </label>
-          <select
+          <LuxurySelect
+            label="Nhịp nghỉ ngơi"
             value={settings.breakPreference}
-            onChange={(e) => void onUpdate({ breakPreference: e.target.value as UserSetting['breakPreference'] })}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-          >
-            {BREAK_PREFERENCE_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
+            onChange={(val) => void onUpdate({ breakPreference: val })}
+            options={BREAK_PREFERENCE_OPTIONS.map((o) => ({
+              value: o.id,
+              label: o.label,
+              description: o.hint,
+              icon: <Flame className="h-3.5 w-3.5" />,
+            }))}
+          />
         </div>
         <div>
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Target className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             Phong cách xếp lịch
           </label>
-          <select
+          <LuxurySelect
+            label="Phong cách xếp lịch"
             value={settings.planningStyle}
-            onChange={(e) => void onUpdate({ planningStyle: e.target.value as UserSetting['planningStyle'] })}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-          >
-            {PLANNING_STYLE_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
+            onChange={(val) => void onUpdate({ planningStyle: val })}
+            options={PLANNING_STYLE_OPTIONS.map((o) => ({
+              value: o.id,
+              label: o.label,
+              description: o.hint,
+              icon: <Target className="h-3.5 w-3.5" />,
+            }))}
+          />
         </div>
       </div>
 

@@ -4,6 +4,13 @@ import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../li
 import { abortRequestSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
 import { getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
 import { runAiAgent } from '../services/aiAgentEngine';
+import {
+  autoTitleSessionFromMessage,
+  buildMergedProfile,
+  ensureDefaultChatSession,
+  mapTasksSnapshot,
+  serializeActionReceipt,
+} from '../services/chatSessionService';
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
 
 export const aiRouter = Router();
@@ -30,7 +37,10 @@ aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction
 aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const requestedSessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+    const session = await ensureDefaultChatSession(requestedSessionId);
     const messages = await prisma.chatMessage.findMany({
+      where: { sessionId: session.id },
       orderBy: { createdAt: 'asc' },
       take: limit,
     });
@@ -80,56 +90,46 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
 
     const activeVibe = parsed.vibe ?? (setting.aiVibe === 'GYMER_BRO' ? 'GYMER_BRO' : 'IT_CODER');
     const today = getVietnamToday();
+    const session = await ensureDefaultChatSession(parsed.sessionId);
 
-    const [recentMessages, todayTasks] = await Promise.all([
-      prisma.chatMessage.findMany({ orderBy: { createdAt: 'desc' }, take: 10 }),
+    if (parsed.regenerate && parsed.replaceMessageId) {
+      await prisma.chatMessage.deleteMany({
+        where: { id: parsed.replaceMessageId, sessionId: session.id, role: 'assistant' },
+      });
+    }
+
+    const [recentMessages, todayTasks, userMsgCount] = await Promise.all([
+      prisma.chatMessage.findMany({
+        where: { sessionId: session.id },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+      }),
       prisma.task.findMany({
         where: { dueDate: today },
         orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
       }),
+      prisma.chatMessage.count({ where: { sessionId: session.id, role: 'user' } }),
     ]);
 
-    const userMessage = await prisma.chatMessage.create({
-      data: { role: 'user', content, vibe: activeVibe, triggerType: 'CHAT' },
-    });
+    const userMessage = parsed.regenerate
+      ? null
+      : await prisma.chatMessage.create({
+          data: {
+            sessionId: session.id,
+            role: 'user',
+            content,
+            vibe: activeVibe,
+            triggerType: 'CHAT',
+          },
+        });
 
-    const profileContext = {
-      profession: parsed.profession ?? setting.profession,
-      customRoleTitle: parsed.customRoleTitle !== undefined ? parsed.customRoleTitle : setting.customRoleTitle,
-      companionName: parsed.companionName ?? setting.companionName,
-      companionPersona: parsed.companionPersona ?? setting.companionPersona,
-      userAddressing: parsed.userAddressing ?? setting.userAddressing,
-      energyPeak: parsed.energyPeak ?? setting.energyPeak,
-      breakPreference: parsed.breakPreference ?? setting.breakPreference,
-      planningStyle: parsed.planningStyle ?? setting.planningStyle,
-      topPriorities: parsed.topPriorities ?? setting.topPriorities,
-      dailyBriefingNote: parsed.dailyBriefingNote ?? setting.dailyBriefingNote,
-      workStartHour: parsed.workStartHour ?? setting.workStartHour,
-      workEndHour: parsed.workEndHour ?? setting.workEndHour,
-      dailyFocusGoal: parsed.dailyFocusGoal ?? setting.dailyFocusGoal,
-    };
+    const sessionTitle =
+      !parsed.regenerate && userMsgCount === 0
+        ? await autoTitleSessionFromMessage(session.id, content)
+        : session.title;
 
-    const tasksForAi =
-      parsed.tasksSnapshot && parsed.tasksSnapshot.length > 0
-        ? parsed.tasksSnapshot.map((t, idx) => ({
-            id: `snap-${idx}`,
-            title: t.title,
-            description: null,
-            category: t.category,
-            priority: t.priority,
-            dueDate: today,
-            dueTime: t.dueTime ?? null,
-            reminderAt: null,
-            isNotified: false,
-            isCompleted: t.isCompleted,
-            completedAt: null,
-            isImportantDay: false,
-            repeatType: 'NONE',
-            orderIndex: idx,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          }))
-        : todayTasks;
+    const profileContext = buildMergedProfile(setting, parsed);
+    const tasksForAi = mapTasksSnapshot(parsed.tasksSnapshot, todayTasks, today);
 
     const agentResult = await runAiAgent({
       userMessage: content,
@@ -143,16 +143,28 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
       signal: controller.signal,
     });
 
+    const actionReceiptJson = serializeActionReceipt({
+      id: agentResult.undoSnapshotId ?? reqId ?? `rcpt-${Date.now()}`,
+      executedActions: agentResult.executedActions,
+      agentTrace: agentResult.agentTrace,
+      undoAvailable: Boolean(agentResult.undoSnapshotId),
+      providerUsed: agentResult.providerUsed,
+      modelUsed: agentResult.modelUsed,
+    });
+
     const assistantMessage = await prisma.chatMessage.create({
       data: {
+        sessionId: session.id,
         role: 'assistant',
         content: agentResult.reply,
+        actionReceiptJson,
         vibe: activeVibe,
         triggerType: 'CHAT',
       },
     });
+    await prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
 
-    emitNewAiMessage(userMessage);
+    if (userMessage) emitNewAiMessage(userMessage);
     emitNewAiMessage(assistantMessage);
     if (agentResult.executedActions.length > 0) {
       emitTasksMutated({
@@ -164,6 +176,8 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
     }
 
     res.status(201).json({
+      sessionId: session.id,
+      sessionTitle,
       userMessage,
       assistantMessage,
       executedActions: agentResult.executedActions,
@@ -196,21 +210,7 @@ aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFu
     const targetDate = parsed.dueDate ?? getTodayDate();
     const ctx: AgentExecutionContext = {
       today: targetDate,
-      profile: {
-        profession: parsed.profession ?? setting.profession,
-        customRoleTitle: parsed.customRoleTitle !== undefined ? parsed.customRoleTitle : setting.customRoleTitle,
-        companionName: setting.companionName,
-        companionPersona: setting.companionPersona,
-        userAddressing: setting.userAddressing,
-        energyPeak: parsed.energyPeak ?? setting.energyPeak,
-        breakPreference: parsed.breakPreference ?? setting.breakPreference,
-        planningStyle: parsed.planningStyle ?? setting.planningStyle,
-        topPriorities: setting.topPriorities,
-        dailyBriefingNote: parsed.dailyBriefingNote ?? setting.dailyBriefingNote,
-        workStartHour: parsed.workStartHour ?? setting.workStartHour,
-        workEndHour: parsed.workEndHour ?? setting.workEndHour,
-        dailyFocusGoal: parsed.dailyFocusGoal ?? setting.dailyFocusGoal,
-      },
+      profile: buildMergedProfile(setting, parsed),
       snapshotId: null,
       executedActions: [],
     };
@@ -275,9 +275,16 @@ aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) 
 });
 
 // DELETE /api/ai/messages
-aiRouter.delete('/messages', async (_req: Request, res: Response, next: NextFunction) => {
+aiRouter.delete('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await prisma.chatMessage.deleteMany({});
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
+    const result = await prisma.chatMessage.deleteMany(sessionId ? { where: { sessionId } } : undefined);
+    if (sessionId) {
+      await prisma.chatSession.updateMany({
+        where: { id: sessionId },
+        data: { title: 'Cuộc trò chuyện mới' },
+      });
+    }
     emitAiMessagesCleared();
     res.json({ deletedCount: result.count });
   } catch (err) {

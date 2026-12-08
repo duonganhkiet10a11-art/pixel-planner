@@ -1,28 +1,38 @@
 import { memo, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { CheckCircle2, Lock, Send, Sparkles, Square } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Lock, RefreshCw, Send, Sparkles, Square } from 'lucide-react';
 import type { ChatMessage } from '../../types/models';
 import { ShimmerButton } from '../ui';
+import { MarkdownMessage } from './MarkdownMessage';
 
 export const ChatMessageStream = memo(function ChatMessageStream({
   messages,
   companionName = 'Claude',
   greeting,
+  disabled = false,
+  onRegenerate,
 }: {
   messages: ChatMessage[];
   companionName?: string;
   greeting?: string;
+  disabled?: boolean;
+  onRegenerate?: (assistantMessageId: string) => void;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages.length]);
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, messages[messages.length - 1]?.id]);
+
+  const handleCopy = (id: string, text: string) => {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1600);
+    });
+  };
 
   return (
     <div
-      ref={scrollRef}
       data-lenis-prevent
       className="min-h-[260px] flex-1 space-y-3 overflow-y-auto pr-1 lg:min-h-[360px]"
     >
@@ -32,7 +42,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             <Sparkles className="h-4 w-4" strokeWidth={1.6} />
           </span>
           <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            {companionName} đang sẵn sàng
+            {companionName} đang sẵn sàng lắng nghe
           </div>
           <p className="max-w-sm text-xs leading-relaxed text-[var(--text-muted)]">
             {greeting || 'Nhắn một việc bạn muốn sắp xếp hoặc chọn nhanh gợi ý bên dưới.'}
@@ -55,20 +65,59 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           );
         }
 
+        if (isUser) {
+          return (
+            <div key={msg.id} className="flex justify-end">
+              <div className="max-w-[88%] whitespace-pre-line rounded-2xl rounded-br-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm leading-relaxed text-[var(--accent-contrast)] shadow-xs">
+                {msg.content}
+              </div>
+            </div>
+          );
+        }
+
         return (
-          <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-            <div
-              className={`max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                isUser
-                  ? 'rounded-br-md bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
-                  : 'rounded-bl-md border border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--text-primary)]'
-              }`}
-            >
-              {msg.content}
+          <div key={msg.id} className="group flex flex-col items-start gap-1">
+            <div className="max-w-[94%] rounded-2xl rounded-bl-md border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-3 text-sm text-[var(--text-primary)] shadow-2xs">
+              <MarkdownMessage content={msg.content} />
+            </div>
+
+            <div className="flex items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-70 sm:group-hover:opacity-100">
+              <button
+                type="button"
+                onClick={() => handleCopy(msg.id, msg.content)}
+                aria-label="Sao chép câu trả lời"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] sm:min-h-[26px]"
+              >
+                {copiedId === msg.id ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-600" />
+                    <span className="text-emerald-600">Đã chép</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    <span>Sao chép</span>
+                  </>
+                )}
+              </button>
+
+              {onRegenerate && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onRegenerate(msg.id)}
+                  aria-label="Tạo lại câu trả lời"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[26px]"
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  <span>Tạo lại</span>
+                </button>
+              )}
             </div>
           </div>
         );
       })}
+      <div ref={endRef} />
     </div>
   );
 });

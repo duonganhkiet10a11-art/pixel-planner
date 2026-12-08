@@ -40,6 +40,18 @@ interface ProviderAttempt {
   model: string;
 }
 
+function sanitizeAssistantReply(raw?: string | null): string {
+  const cleaned = (raw ?? '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/^(?:Here(?:'s| is) a )?Thinking Process:[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
+    .trim();
+  if (/^(?:Here(?:'s| is) a )?Thinking Process:/i.test(cleaned)) {
+    const paragraphs = cleaned.split(/\n{2,}/).filter((p) => !/^\d+\.|^[\s*-]|Thinking Process:/i.test(p.trim()));
+    return paragraphs.join('\n\n').trim() || '';
+  }
+  return cleaned;
+}
+
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     const err = new Error('AI Agent request aborted by user');
@@ -84,8 +96,10 @@ function buildAgentInstruction(vibe: AIVibe, profile: UserProfileContext, tasks:
     : tasks.map((t) => `- [${t.id.slice(0, 8)}] "${t.title}" (${t.category}, ${t.priority}, ${t.dueTime ?? 'chưa xếp giờ'}, ${t.isCompleted ? 'ĐÃ XONG' : 'CHƯA XONG'})`).join('\n');
   return [
     buildDynamicSystemPrompt(vibe, profile),
-    'Bạn có 5 công cụ thao tác dữ liệu: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed.',
-    'Nếu người dùng yêu cầu tạo việc, chia lịch/time-block, đánh dấu xong, xóa hoặc dọn việc đã xong, HÃY GỌI TOOL tương ứng rồi mới tóm tắt.',
+    'Bạn có 5 công cụ thao tác lịch trực tiếp: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed.',
+    'Khi người dùng nhờ tạo việc, dời giờ/time-block, đánh dấu xong, xóa hoặc dọn danh sách, hãy gọi tool trước rồi phản hồi ấm áp, trọn vẹn bối cảnh và giải thích ngắn gọn lý do sắp xếp theo nhịp năng lượng của họ.',
+    'Nếu người dùng chỉ đang trò chuyện, hỏi lời khuyên hoặc chia sẻ cảm xúc, hãy lắng nghe và trả lời sâu sắc, tinh tế mà không ép buộc gọi tool.',
+    'Tuyệt đối không xuất suy nghĩ nội bộ (thinking process) hay giải thích bằng tiếng Anh; chỉ xuất câu trả lời hoàn chỉnh bằng tiếng Việt.',
     `Ngày hôm nay (Asia/Ho_Chi_Minh): ${getTodayDate()}.`,
     `Danh sách công việc hiện tại:\n${taskLines}`,
   ].join('\n\n');
@@ -122,7 +136,7 @@ async function runOpenAICompatLoop(
       method: 'POST',
       headers,
       signal: reqSignal,
-      body: JSON.stringify({ model: attempt.model, messages, tools, tool_choice: 'auto', temperature: 0.4, max_tokens: 700 }),
+      body: JSON.stringify({ model: attempt.model, messages, tools, tool_choice: 'auto', temperature: 0.55, max_tokens: 1000 }),
     });
     const routedVia = res.headers.get('x-routed-via');
     if (routedVia) actualModel = routedVia;
@@ -142,7 +156,11 @@ async function runOpenAICompatLoop(
     trace.push({ step: trace.length + 1, phase: 'llm', detail: `${attempt.provider} (${actualModel}) round ${round + 1}`, durationMs: Date.now() - t0 });
 
     const calls = msg?.tool_calls ?? [];
-    if (calls.length === 0) return { reply: (msg?.content ?? '').trim() || 'Đã xử lý xong yêu cầu của bạn.', modelUsed: actualModel };
+    if (calls.length === 0) {
+      const sanitized = sanitizeAssistantReply(msg?.content);
+      if (!sanitized) throw new Error('Model emitted reasoning-only output; rotating fallback');
+      return { reply: sanitized, modelUsed: actualModel };
+    }
 
     messages.push({ role: 'assistant', content: msg?.content ?? null, tool_calls: calls });
     for (const call of calls) {

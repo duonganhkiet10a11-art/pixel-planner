@@ -7,6 +7,7 @@ import {
   generateMorningBrief,
   generateReminderMessage,
 } from '../services/aiCompanionService';
+import { ensureDefaultChatSession } from '../services/chatSessionService';
 
 const TIMEZONE = 'Asia/Ho_Chi_Minh';
 
@@ -106,9 +107,11 @@ async function processDailyBriefs(): Promise<void> {
 
     const companion = setting.companionName?.trim() || 'Claude';
     const title = `${companion} · Khởi động ngày mới · ${todayCount} việc đang chờ`;
+    const morningSession = await ensureDefaultChatSession();
 
     const msg = await prisma.chatMessage.create({
       data: {
+        sessionId: morningSession.id,
         role: 'assistant',
         content: body,
         vibe: setting.aiVibe,
@@ -150,9 +153,11 @@ async function processDailyBriefs(): Promise<void> {
 
     const companion = setting.companionName?.trim() || 'Claude';
     const title = `${companion} · Tổng kết cuối ngày · ${completedCount}/${totalCount} việc`;
+    const eveningSession = await ensureDefaultChatSession();
 
     const msg = await prisma.chatMessage.create({
       data: {
+        sessionId: eveningSession.id,
         role: 'assistant',
         content: body,
         vibe: setting.aiVibe,

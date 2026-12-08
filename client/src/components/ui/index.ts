@@ -8,3 +8,5 @@ export { SpotlightBadge, BlurText, SplitText } from './SpotlightBadge';
 export type { SpotlightBadgeProps, BlurTextProps } from './SpotlightBadge';
 export { BottomSheetModal } from './BottomSheetModal';
 export type { BottomSheetModalProps } from './BottomSheetModal';
+export { LuxurySelect } from './LuxurySelect';
+export type { LuxurySelectOption, LuxurySelectProps } from './LuxurySelect';

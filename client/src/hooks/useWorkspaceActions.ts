@@ -22,6 +22,7 @@ interface WorkspaceActionsParams {
   cloud: CloudController;
   activeSettings: UserSetting;
   activeTasks: Task[];
+  activeSessionId?: string | null;
   today: string;
   isConnected: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
@@ -29,12 +30,14 @@ interface WorkspaceActionsParams {
   highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
   onExpandChat: () => void;
+  onSessionActivity?: (sessionId?: string | null) => void;
 }
 
 export function useWorkspaceActions({
   cloud,
   activeSettings,
   activeTasks,
+  activeSessionId,
   today,
   isConnected,
   setTasks,
@@ -42,10 +45,12 @@ export function useWorkspaceActions({
   highlightTasks,
   onCelebrate,
   onExpandChat,
+  onSessionActivity,
 }: WorkspaceActionsParams) {
   const agent = useAgentExecution({
     activeSettings,
     activeTasks,
+    activeSessionId,
     today,
     isConnected,
     setTasks,
@@ -53,6 +58,7 @@ export function useWorkspaceActions({
     highlightTasks,
     onCelebrate,
     onExpandChat,
+    onSessionActivity,
   });
 
   const triggerSuccessSound = useCallback(

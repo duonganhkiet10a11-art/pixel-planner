@@ -1,12 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bot, Eye, EyeOff, KeyRound, MessageSquareHeart, Save } from 'lucide-react';
-import type { AIProvider, UserSetting } from '../../types/models';
+import type { UserSetting } from '../../types/models';
 import { apiFetch } from '../../lib/api';
-import {
-  COMPANION_PERSONA_PRESETS,
-  USER_ADDRESSING_PRESETS,
-} from '../../utils/companionPresets';
-import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
+import { COMPANION_PERSONA_PRESETS } from '../../utils/companionPresets';
+import { AI_PROVIDER_OPTIONS, USER_ADDRESSING_OPTIONS } from '../../utils/taskSelectOptions';
+import { BentoCard, LuxurySelect, ShimmerButton, SpotlightBadge } from '../ui';
 
 interface AiConfigCardProps {
   settings: UserSetting;
@@ -98,13 +96,12 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
               <MessageSquareHeart className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
               Cách xưng hô
             </label>
-            <select
+            <LuxurySelect
+              label="Cách xưng hô"
               value={settings.userAddressing}
-              onChange={(e) => void onUpdate({ userAddressing: e.target.value })}
-              className="min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-            >
-              {USER_ADDRESSING_PRESETS.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+              onChange={(val) => void onUpdate({ userAddressing: val })}
+              options={USER_ADDRESSING_OPTIONS}
+            />
           </div>
         </div>
 
@@ -148,15 +145,12 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
       <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
         <div>
           <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">AI Provider</label>
-          <select
+          <LuxurySelect
+            label="Nhà cung cấp AI"
             value={settings.aiProvider}
-            onChange={(e) => void onUpdate({ aiProvider: e.target.value as AIProvider })}
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-          >
-            <option value="freellmapi">FreeLLMAPI Router</option>
-            <option value="gemini">Gemini Cloud</option>
-            <option value="ollama">Local Ollama</option>
-          </select>
+            onChange={(val) => void onUpdate({ aiProvider: val })}
+            options={AI_PROVIDER_OPTIONS}
+          />
         </div>
         <div>
           <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">Local AI Base URL</label>

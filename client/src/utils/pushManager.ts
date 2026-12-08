@@ -37,6 +37,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     const reg = await navigator.serviceWorker.register(swUrl, {
       type: import.meta.env.DEV ? 'module' : 'classic',
     });
+    void reg.update().catch(() => {});
     return reg;
   } catch (err) {
     console.warn('[sw] Registration skipped:', err);

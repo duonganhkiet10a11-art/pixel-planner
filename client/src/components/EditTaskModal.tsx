@@ -6,7 +6,12 @@ import type {
   TaskCategory,
   TaskPriority,
 } from '../types/models';
-import { BottomSheetModal, ShimmerButton } from './ui';
+import {
+  TASK_CATEGORY_OPTIONS,
+  TASK_PRIORITY_OPTIONS,
+  TASK_REPEAT_OPTIONS,
+} from '../utils/taskSelectOptions';
+import { BottomSheetModal, LuxurySelect, ShimmerButton } from './ui';
 
 interface EditTaskModalProps {
   task: Task | null;
@@ -108,30 +113,23 @@ export function EditTaskModal({ task, onClose, onSave }: EditTaskModalProps) {
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
               Danh mục
             </label>
-            <select
+            <LuxurySelect
+              label="Danh mục"
               value={category}
-              onChange={(e) => setCategory(e.target.value as TaskCategory)}
-              className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2.5 text-sm text-[var(--text-primary)]"
-            >
-              <option value="WORK">Công việc</option>
-              <option value="STUDY">Học tập</option>
-              <option value="HEALTH">Sức khỏe</option>
-              <option value="PERSONAL">Cá nhân</option>
-            </select>
+              onChange={setCategory}
+              options={TASK_CATEGORY_OPTIONS}
+            />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
               Ưu tiên
             </label>
-            <select
+            <LuxurySelect
+              label="Mức ưu tiên"
               value={priority}
-              onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2.5 text-sm text-[var(--text-primary)]"
-            >
-              <option value="HIGH">Cao</option>
-              <option value="MEDIUM">Trung bình</option>
-              <option value="LOW">Thấp</option>
-            </select>
+              onChange={setPriority}
+              options={TASK_PRIORITY_OPTIONS}
+            />
           </div>
         </div>
 
@@ -144,7 +142,7 @@ export function EditTaskModal({ task, onClose, onSave }: EditTaskModalProps) {
               type="date"
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
-              className="font-mono-num w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
+              className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
             />
           </div>
           <div>
@@ -155,23 +153,19 @@ export function EditTaskModal({ task, onClose, onSave }: EditTaskModalProps) {
               type="time"
               value={dueTime}
               onChange={(e) => setDueTime(e.target.value)}
-              className="font-mono-num w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
+              className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
               Lặp lại
             </label>
-            <select
+            <LuxurySelect
+              label="Chu kỳ lặp"
               value={repeatType}
-              onChange={(e) => setRepeatType(e.target.value as RepeatType)}
-              className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-2 text-xs text-[var(--text-primary)]"
-            >
-              <option value="NONE">Không</option>
-              <option value="DAILY">Hàng ngày</option>
-              <option value="WEEKLY">Hàng tuần</option>
-              <option value="MONTHLY">Hàng tháng</option>
-            </select>
+              onChange={setRepeatType}
+              options={TASK_REPEAT_OPTIONS}
+            />
           </div>
         </div>
 

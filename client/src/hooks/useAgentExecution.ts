@@ -7,6 +7,7 @@ export type AgentStage = 0 | 1 | 2 | 3;
 interface UseAgentExecutionParams {
   activeSettings: UserSetting;
   activeTasks: Task[];
+  activeSessionId?: string | null;
   today: string;
   isConnected: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
@@ -14,18 +15,21 @@ interface UseAgentExecutionParams {
   highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
   onExpandChat: () => void;
+  onSessionActivity?: (sessionId?: string | null) => void;
 }
 
 export function useAgentExecution({
   activeSettings,
   activeTasks,
+  activeSessionId,
   today,
-  isConnected,
+  isConnected: _isConnected,
   setTasks,
   syncNow,
   highlightTasks,
   onCelebrate,
   onExpandChat,
+  onSessionActivity,
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const [agentStage, setAgentStage] = useState<AgentStage>(0);
@@ -88,42 +92,62 @@ export function useAgentExecution({
     onCelebrate();
   }, [highlightTasks, onCelebrate]);
 
-  const handleSendMessage = useCallback(async (message: string, includeTasks = false) => {
-    await runLockedAgent(async (requestId, signal) => {
-      const res = await apiFetch('/api/ai/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
-        body: JSON.stringify({
-          message,
-          requestId,
-          profession: activeSettings.profession,
-          customRoleTitle: activeSettings.customRoleTitle,
-          companionName: activeSettings.companionName,
-          companionPersona: activeSettings.companionPersona,
-          userAddressing: activeSettings.userAddressing,
-          energyPeak: activeSettings.energyPeak,
-          breakPreference: activeSettings.breakPreference,
-          planningStyle: activeSettings.planningStyle,
-          topPriorities: activeSettings.topPriorities,
-          dailyBriefingNote: activeSettings.dailyBriefingNote,
-          aiProvider: activeSettings.aiProvider,
-          localAiUrl: activeSettings.localAiUrl,
-          localAiModel: activeSettings.localAiModel,
-          workStartHour: activeSettings.workStartHour,
-          workEndHour: activeSettings.workEndHour,
-          dailyFocusGoal: activeSettings.dailyFocusGoal,
-          ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
-        }),
+  const handleSendMessage = useCallback(
+    async (
+      message: string,
+      includeTasks = false,
+      opts?: { regenerate?: boolean; replaceMessageId?: string }
+    ) => {
+      await runLockedAgent(async (requestId, signal) => {
+        const res = await apiFetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal,
+          body: JSON.stringify({
+            message,
+            requestId,
+            sessionId: activeSessionId ?? undefined,
+            regenerate: opts?.regenerate,
+            replaceMessageId: opts?.replaceMessageId,
+            profession: activeSettings.profession,
+            customRoleTitle: activeSettings.customRoleTitle,
+            companionName: activeSettings.companionName,
+            companionPersona: activeSettings.companionPersona,
+            userAddressing: activeSettings.userAddressing,
+            energyPeak: activeSettings.energyPeak,
+            breakPreference: activeSettings.breakPreference,
+            planningStyle: activeSettings.planningStyle,
+            topPriorities: activeSettings.topPriorities,
+            dailyBriefingNote: activeSettings.dailyBriefingNote,
+            aiProvider: activeSettings.aiProvider,
+            localAiUrl: activeSettings.localAiUrl,
+            localAiModel: activeSettings.localAiModel,
+            workStartHour: activeSettings.workStartHour,
+            workEndHour: activeSettings.workEndHour,
+            dailyFocusGoal: activeSettings.dailyFocusGoal,
+            ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
+          }),
+        });
+        setAgentStage(3);
+        let returnedSessionId = activeSessionId;
+        if (res.ok) {
+          const data = (await res.json()) as {
+            sessionId?: string;
+            executedActions?: ExecutedAction[];
+            agentTrace?: AgentTraceStep[];
+            undoSnapshotId?: string | null;
+            providerUsed?: string;
+            modelUsed?: string;
+          };
+          returnedSessionId = data.sessionId ?? activeSessionId;
+          recordReceipt(requestId, data.executedActions ?? [], data.agentTrace ?? [], data.undoSnapshotId, data.providerUsed, data.modelUsed);
+        }
+        await syncNow();
+        onSessionActivity?.(returnedSessionId);
       });
-      setAgentStage(3);
-      if (res.ok) {
-        const data = (await res.json()) as { executedActions?: ExecutedAction[]; agentTrace?: AgentTraceStep[]; undoSnapshotId?: string | null; providerUsed?: string; modelUsed?: string };
-        recordReceipt(requestId, data.executedActions ?? [], data.agentTrace ?? [], data.undoSnapshotId, data.providerUsed, data.modelUsed);
-      }
-      await syncNow();
-    });
-  }, [activeSettings, activeTasks, recordReceipt, runLockedAgent, syncNow, today]);
+    },
+    [activeSessionId, activeSettings, activeTasks, onSessionActivity, recordReceipt, runLockedAgent, syncNow, today]
+  );
 
   const handleAiScheduleToday = useCallback(async () => {
     onExpandChat();
@@ -186,18 +210,32 @@ export function useAgentExecution({
   }, [isAgentExecuting, setTasks, syncNow]);
 
   const handleClearMessages = useCallback(async () => {
-    await apiFetch('/api/ai/messages', { method: 'DELETE' });
+    const query = activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : '';
+    await apiFetch(`/api/ai/messages${query}`, { method: 'DELETE' });
     setLatestReceipt(null);
-    if (!isConnected) await syncNow();
-  }, [isConnected, syncNow]);
+    await syncNow();
+    onSessionActivity?.(activeSessionId);
+  }, [activeSessionId, onSessionActivity, syncNow]);
+
+  const handleRegenerateMessage = useCallback(
+    async (assistantMessageId: string, promptContent: string) => {
+      await handleSendMessage(promptContent, false, {
+        regenerate: true,
+        replaceMessageId: assistantMessageId,
+      });
+    },
+    [handleSendMessage]
+  );
 
   return {
     isAgentExecuting,
     agentStage,
     latestReceipt,
+    setLatestReceipt,
     providerStatus,
     refreshProviderStatus,
     handleSendMessage: (msg: string) => handleSendMessage(msg, false),
+    handleRegenerateMessage,
     handleAiScheduleToday,
     handleAbortAgent,
     handleUndoAgent,

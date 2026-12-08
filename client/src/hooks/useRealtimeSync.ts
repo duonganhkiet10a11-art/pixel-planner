@@ -11,6 +11,7 @@ import type {
 
 export interface UseRealtimeSyncOptions {
   dateFilter?: string;
+  activeSessionId?: string | null;
   autoFetch?: boolean;
   onTasksSync?: (payload: TasksSyncPayload) => void | Promise<void>;
   onTasksMutated?: (payload: TasksMutatedPayload) => void | Promise<void>;
@@ -30,6 +31,7 @@ export interface RealtimeSyncState {
   messages: ChatMessage[];
   highlightedTaskIds: string[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   syncNow: () => Promise<void>;
   highlightTasks: (ids: string[]) => void;
 }
@@ -40,9 +42,11 @@ const TASK_FETCH_DEBOUNCE_MS = 150;
 export function useRealtimeSync(
   options: UseRealtimeSyncOptions = {}
 ): RealtimeSyncState {
-  const { dateFilter, autoFetch = true } = options;
+  const { dateFilter, activeSessionId, autoFetch = true } = options;
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  const activeSessionRef = useRef(activeSessionId);
+  activeSessionRef.current = activeSessionId;
 
   const [isConnected, setIsConnected] = useState<boolean>(() =>
     getSocket().connected
@@ -96,12 +100,14 @@ export function useRealtimeSync(
     try {
       if (autoFetch) {
         const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
+        const sid = activeSessionRef.current;
+        const msgQuery = sid ? `?sessionId=${encodeURIComponent(sid)}` : '';
         const [tasksRes, importantRes, settingsRes, messagesRes] =
           await Promise.all([
             apiFetch(`/api/tasks${query}`),
             apiFetch('/api/tasks/upcoming-important'),
             apiFetch('/api/settings'),
-            apiFetch('/api/ai/messages'),
+            apiFetch(`/api/ai/messages${msgQuery}`),
           ]);
 
         if (tasksRes.ok) setTasks((await tasksRes.json()) as Task[]);
@@ -161,6 +167,10 @@ export function useRealtimeSync(
     };
 
     const handleNewAiMessage = (message: ChatMessage) => {
+      const currentSid = activeSessionRef.current;
+      if (currentSid && message.sessionId && message.sessionId !== currentSid) {
+        return;
+      }
       setMessages((prev) =>
         prev.some((m) => m.id === message.id) ? prev : [...prev, message]
       );
@@ -249,6 +259,7 @@ export function useRealtimeSync(
     messages,
     highlightedTaskIds,
     setTasks,
+    setMessages,
     syncNow,
     highlightTasks,
   };
