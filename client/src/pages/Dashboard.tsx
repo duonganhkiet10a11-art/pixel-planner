@@ -97,9 +97,9 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    schedulingAi, isAgentExecuting, agentStage, latestReceipt, setLatestReceipt, providerStatus,
+    schedulingAi, isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
-    handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleAiScheduleToday, handleAbortAgent,
+    handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleAiScheduleToday, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
     cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, syncNow, highlightTasks,
@@ -195,6 +195,7 @@ export function Dashboard() {
             onToggleSfx={() => void handleUpdateSettings({ sfxEnabled: !activeSettings.sfxEnabled })}
             isConnected={isConnected}
             onlineCount={onlineCount}
+            syncStatus={cloud.cloudEnabled ? cloud.syncStatus : isConnected ? 'synced' : 'queued'}
             professionLabel={professionMeta.shortLabel}
             workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
             onOpenOnboarding={() => setOnboardingOpen(true)}
@@ -204,7 +205,7 @@ export function Dashboard() {
             }}
           />
 
-          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-8">
+          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-8">
             <IosInstallAndPushBanner />
 
             <AnimatePresence mode="wait">
@@ -215,7 +216,7 @@ export function Dashboard() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.22, ease: VIEW_EASE }}
-                  className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] lg:gap-6"
+                  className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:gap-5"
                 >
                   <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
                     <CompanionChatCard
@@ -224,12 +225,14 @@ export function Dashboard() {
                       profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
                       aiProvider={activeSettings.aiProvider} providerStatus={providerStatus}
                       expandSignal={expandChatSignal} messages={messages}
+                      streamingText={streamingText} followUpChips={followUpChips}
                       sessions={chatSessions.sessions} activeSessionId={activeSessionId}
                       celebrateTrigger={celebrateTrigger} externalTyping={taskInputTyping}
                       isAgentExecuting={isAgentExecuting} agentStage={agentStage} latestReceipt={latestReceipt}
                       onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
                       onOpenStudio={() => setOnboardingOpen(true)}
                       onSendMessage={handleSendMessage} onRegenerateMessage={handleRegenerateMessage}
+                      onEditAndResend={handleEditAndResend}
                       onSelectSession={chatSessions.selectSession}
                       onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
                       onRenameSession={chatSessions.renameSession} onDeleteSession={chatSessions.deleteSession}

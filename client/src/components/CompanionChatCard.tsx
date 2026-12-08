@@ -28,6 +28,8 @@ interface CompanionChatCardProps {
   providerStatus: AiProviderStatusMap;
   expandSignal?: number;
   messages: ChatMessage[];
+  streamingText?: string;
+  followUpChips?: string[];
   sessions: ChatSession[];
   activeSessionId: string | null;
   celebrateTrigger: number;
@@ -39,6 +41,7 @@ interface CompanionChatCardProps {
   onOpenStudio: () => void;
   onSendMessage: (content: string) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
+  onEditAndResend: (userMessageId: string, nextContent: string) => Promise<void>;
   onSelectSession: (id: string) => Promise<void>;
   onCreateSession: () => Promise<void>;
   onRenameSession: (id: string, title: string) => Promise<void>;
@@ -55,6 +58,8 @@ export function CompanionChatCard({
   aiProvider,
   providerStatus,
   messages,
+  streamingText = '',
+  followUpChips = [],
   sessions,
   activeSessionId,
   celebrateTrigger,
@@ -66,6 +71,7 @@ export function CompanionChatCard({
   onOpenStudio,
   onSendMessage,
   onRegenerateMessage,
+  onEditAndResend,
   onSelectSession,
   onCreateSession,
   onRenameSession,
@@ -154,10 +160,14 @@ export function CompanionChatCard({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           <ChatMessageStream
             messages={messages}
+            streamingText={streamingText}
+            followUpChips={followUpChips}
             companionName={displayName}
             greeting={professionMeta.greeting}
             disabled={isAgentExecuting}
             onRegenerate={handleRegenerate}
+            onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
+            onQuickPrompt={(txt) => void sendText(txt)}
           />
 
           <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
@@ -199,6 +209,7 @@ export function CompanionChatCard({
               companionName={displayName}
               disabled={isAgentExecuting}
               onAbort={() => void onAbortAgent()}
+              onNewSession={() => void onCreateSession()}
               onTypingChange={setIsChatTyping}
               onSubmitText={sendText}
             />

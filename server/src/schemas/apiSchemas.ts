@@ -91,6 +91,7 @@ export const chatRequestSchema = z
     sessionId: z.string().trim().max(80).optional(),
     regenerate: z.boolean().optional(),
     replaceMessageId: z.string().trim().max(80).optional(),
+    replaceFromMessageId: z.string().trim().max(80).optional(),
     workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     dailyFocusGoal: z.number().int().min(1).max(20).optional(),

@@ -2,17 +2,18 @@
 
 :root,
 [data-theme="PASTEL_CREAM"] {
-  --bg-canvas: #fdf8f3;
-  --bg-mesh-1: rgba(247, 206, 182, 0.44);
-  --bg-mesh-2: rgba(242, 224, 204, 0.52);
-  --surface-glass: rgba(255, 252, 248, 0.86);
-  --surface-glass-strong: rgba(255, 252, 248, 0.94);
-  --surface-elevated: rgba(255, 255, 255, 0.86);
-  --border-hairline: rgba(168, 128, 102, 0.16);
-  --border-strong: rgba(168, 128, 102, 0.28);
-  --text-primary: #241d19;
-  --text-secondary: #544942;
-  --text-muted: #75675f;
+  --bg-canvas: #faf8f5;
+  --bg-mesh-1: rgba(247, 206, 182, 0.34);
+  --bg-mesh-2: rgba(242, 224, 204, 0.42);
+  --surface-glass: rgba(255, 255, 255, 0.88);
+  --surface-glass-strong: rgba(255, 255, 255, 0.96);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f3efea;
+  --border-hairline: rgba(168, 128, 102, 0.14);
+  --border-strong: rgba(168, 128, 102, 0.24);
+  --text-primary: #1f1d1a;
+  --text-secondary: #5c574f;
+  --text-muted: #787167;
   --accent-primary: #d46b47;
   --accent-secondary: #f2ae92;
   --accent-soft: rgba(212, 107, 71, 0.12);
@@ -132,6 +133,7 @@
     color: var(--text-primary);
     overflow-x: hidden;
     overflow-x: clip;
+    line-height: 1.6;
   }
 
   /* Tactile Fine Paper SVG noise texture */

@@ -96,10 +96,10 @@ export function PwaInstallControl() {
         onClick={() => void handleInstallClick()}
         aria-label="Tải App về máy"
         title="Cài đặt Pixel Planner như ứng dụng"
-        className="inline-flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-2.5 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
+        className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3 sm:text-xs"
       >
-        <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-        <span>Tải App</span>
+        <Download className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={1.6} />
+        <span className="hidden sm:inline">Tải App</span>
       </button>
 
       {showGuideModal &&

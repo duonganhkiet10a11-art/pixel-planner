@@ -123,12 +123,12 @@ export const TaskListCard = memo(function TaskListCard({
 
   return (
     <BentoCard hoverable={false} padding="none" className="flex flex-col gap-3 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="font-display truncate text-base font-bold text-[var(--text-primary)] sm:text-lg">
-            Live Auto-Schedule Timeline
+          <h2 className="font-display truncate text-base font-bold leading-snug text-[var(--text-primary)] sm:text-lg">
+            Lịch trình hôm nay
           </h2>
-          <SpotlightBadge tone="accent" className="font-mono-num shrink-0">
+          <SpotlightBadge tone="accent" className="font-mono-num shrink-0 whitespace-nowrap">
             {completedCount}/{scopedTasks.length}
           </SpotlightBadge>
         </div>
@@ -137,7 +137,7 @@ export const TaskListCard = memo(function TaskListCard({
           <div
             role="group"
             aria-label="Chế độ hiển thị danh sách"
-            className="ceramic-surface inline-flex items-center rounded-full p-0.5 text-[11px] font-medium"
+            className="inline-flex shrink-0 items-center rounded-xl bg-[#F3EFEA] p-0.5 text-[11px] font-medium"
           >
             {(
               [
@@ -151,9 +151,9 @@ export const TaskListCard = memo(function TaskListCard({
                   key={item.id}
                   type="button"
                   onClick={() => setDensity(item.id)}
-                  className={`min-h-[44px] rounded-full px-3 py-0.5 transition-colors sm:min-h-[34px] ${
+                  className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 py-0.5 transition-colors sm:min-h-[34px] ${
                     active
-                      ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -168,10 +168,10 @@ export const TaskListCard = memo(function TaskListCard({
               type="button"
               disabled={schedulingAi}
               onClick={() => void onAiSchedule()}
-              className="inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[36px]"
+              className="inline-flex min-h-[44px] max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[36px]"
             >
               <Wand2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-              <span className="truncate">{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>
+              <span>{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>
             </button>
           )}
 

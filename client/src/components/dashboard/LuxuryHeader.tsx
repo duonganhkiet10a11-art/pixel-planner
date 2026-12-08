@@ -17,6 +17,7 @@ interface LuxuryHeaderProps {
   onToggleSfx: () => void;
   isConnected: boolean;
   onlineCount: number;
+  syncStatus?: 'synced' | 'syncing' | 'queued';
   professionLabel?: string;
   workWindow?: string;
   onOpenOnboarding?: () => void;
@@ -43,6 +44,7 @@ export function LuxuryHeader({
   onToggleSfx,
   isConnected,
   onlineCount,
+  syncStatus = 'synced',
   professionLabel,
   onOpenOnboarding,
   onOpenLanding,
@@ -51,11 +53,11 @@ export function LuxuryHeader({
     <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-colors duration-300">
       <div className="mx-auto flex h-12 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:h-14 sm:px-6 lg:px-8">
         {/* Left: Minimal Brand & Workspace Role */}
-        <div className="flex min-w-0 shrink items-center gap-2">
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
           </div>
-          <span className="font-display truncate text-sm font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
+          <span className="font-display shrink-0 whitespace-nowrap text-sm font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
             Pixel Planner
           </span>
 
@@ -64,10 +66,10 @@ export function LuxuryHeader({
               type="button"
               onClick={onOpenOnboarding}
               title="Đổi vai trò nghề nghiệp & khung giờ"
-              className="ceramic-surface hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
+              className="ceramic-surface hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
             >
-              <Briefcase className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} />
-              <span className="max-w-[110px] truncate">{professionLabel}</span>
+              <Briefcase className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.6} />
+              <span className="max-w-[96px] truncate">{professionLabel}</span>
             </button>
           )}
 
@@ -76,9 +78,9 @@ export function LuxuryHeader({
               type="button"
               onClick={onOpenLanding}
               title="Xem trang giới thiệu"
-              className="ceramic-surface hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] md:inline-flex"
+              className="ceramic-surface hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
             >
-              <BookOpen className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} />
+              <BookOpen className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.6} />
               <span>Giới thiệu</span>
             </button>
           )}
@@ -177,18 +179,35 @@ export function LuxuryHeader({
             {sfxEnabled ? <Volume2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.6} /> : <VolumeX className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.6} />}
           </button>
 
-          <div className="ceramic-surface flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9">
-            <span className={`h-2 w-2 shrink-0 rounded-full ${isConnected ? 'animate-pulse bg-emerald-500' : 'bg-amber-400'}`} />
-            <span className="font-mono-num">
-              {isConnected ? (
-                <>
-                  {onlineCount}
-                  <span className="hidden sm:inline"> online</span>
-                </>
-              ) : (
-                <span className="hidden sm:inline">Nối lại</span>
-              )}
+          <div
+            title={
+              syncStatus === 'queued'
+                ? 'Đang đợi mạng để đồng bộ thay đổi'
+                : syncStatus === 'syncing'
+                  ? 'Đang đồng bộ dữ liệu...'
+                  : 'Dữ liệu đã đồng bộ'
+            }
+            className="ceramic-surface flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9"
+          >
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                syncStatus === 'queued'
+                  ? 'bg-amber-400'
+                  : syncStatus === 'syncing'
+                    ? 'animate-ping bg-[var(--accent-primary)]'
+                    : isConnected
+                      ? 'animate-pulse bg-emerald-500'
+                      : 'bg-emerald-500'
+              }`}
+            />
+            <span className="hidden sm:inline">
+              {syncStatus === 'queued'
+                ? 'Đợi mạng'
+                : syncStatus === 'syncing'
+                  ? 'Đang đồng bộ...'
+                  : 'Đã đồng bộ'}
             </span>
+            <span className="font-mono-num text-[var(--text-muted)]">· {onlineCount}</span>
           </div>
         </div>
       </div>

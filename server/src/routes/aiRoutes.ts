@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma, getVietnamToday } from '../lib/prisma';
 import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../lib/socket';
 import { abortRequestSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
@@ -14,7 +14,6 @@ import {
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
 
 export const aiRouter = Router();
-
 const activeControllers = new Map<string, AbortController>();
 
 function normalizeProvider(val?: string | null): AiProvider {
@@ -22,18 +21,15 @@ function normalizeProvider(val?: string | null): AiProvider {
   return 'freellmapi';
 }
 
-// GET /api/ai/prompts
 aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
-    const active = getProfessionMeta(setting);
-    res.json({ active, profiles: PROFESSION_PROFILES });
+    res.json({ active: getProfessionMeta(setting), profiles: PROFESSION_PROFILES });
   } catch (err) {
     next(err);
   }
 });
 
-// GET /api/ai/messages
 aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
@@ -50,15 +46,11 @@ aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction
   }
 });
 
-// POST /api/ai/abort
 aiRouter.post('/abort', (req: Request, res: Response, next: NextFunction) => {
   try {
     const { requestId } = abortRequestSchema.parse(req.body);
     const controller = activeControllers.get(requestId);
-    if (!controller) {
-      res.json({ aborted: false, requestId });
-      return;
-    }
+    if (!controller) { res.json({ aborted: false, requestId }); return; }
     controller.abort();
     activeControllers.delete(requestId);
     res.json({ aborted: true, requestId });
@@ -67,115 +59,96 @@ aiRouter.post('/abort', (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-// POST /api/ai/chat
-aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) => {
-  const controller = new AbortController();
-  let reqId: string | undefined;
-  const onClose = () => {
-    if (!res.writableEnded) controller.abort();
-  };
-  res.on('close', onClose);
+async function executeChatTurn(
+  rawBody: unknown,
+  controller: AbortController,
+  hooks?: { onDelta?: (chunk: string) => void; onStage?: (stage: 1 | 2 | 3, label: string) => void }
+) {
+  const parsed = chatRequestSchema.parse(rawBody);
+  const content = (parsed.message ?? parsed.content)!;
+  const reqId = parsed.requestId;
+  if (reqId) activeControllers.set(reqId, controller);
 
-  try {
-    const parsed = chatRequestSchema.parse(req.body);
-    const content = (parsed.message ?? parsed.content)!;
-    reqId = parsed.requestId;
-    if (reqId) activeControllers.set(reqId, controller);
+  const today = getVietnamToday();
+  const [setting, session] = await Promise.all([
+    prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } }),
+    ensureDefaultChatSession(parsed.sessionId),
+  ]);
+  const activeVibe = parsed.vibe ?? (setting.aiVibe === 'GYMER_BRO' ? 'GYMER_BRO' : 'IT_CODER');
 
-    const setting = await prisma.userSetting.upsert({
-      where: { id: 1 },
-      update: {},
-      create: { id: 1 },
-    });
-
-    const activeVibe = parsed.vibe ?? (setting.aiVibe === 'GYMER_BRO' ? 'GYMER_BRO' : 'IT_CODER');
-    const today = getVietnamToday();
-    const session = await ensureDefaultChatSession(parsed.sessionId);
-
-    if (parsed.regenerate && parsed.replaceMessageId) {
+  if (parsed.replaceFromMessageId) {
+    const anchor = await prisma.chatMessage.findUnique({ where: { id: parsed.replaceFromMessageId } });
+    if (anchor && anchor.sessionId === session.id) {
       await prisma.chatMessage.deleteMany({
-        where: { id: parsed.replaceMessageId, sessionId: session.id, role: 'assistant' },
+        where: { sessionId: session.id, createdAt: { gte: anchor.createdAt } },
       });
     }
-
-    const [recentMessages, todayTasks, userMsgCount] = await Promise.all([
-      prisma.chatMessage.findMany({
-        where: { sessionId: session.id },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      }),
-      prisma.task.findMany({
-        where: { dueDate: today },
-        orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
-      }),
-      prisma.chatMessage.count({ where: { sessionId: session.id, role: 'user' } }),
-    ]);
-
-    const userMessage = parsed.regenerate
-      ? null
-      : await prisma.chatMessage.create({
-          data: {
-            sessionId: session.id,
-            role: 'user',
-            content,
-            vibe: activeVibe,
-            triggerType: 'CHAT',
-          },
-        });
-
-    const sessionTitle =
-      !parsed.regenerate && userMsgCount === 0
-        ? await autoTitleSessionFromMessage(session.id, content)
-        : session.title;
-
-    const profileContext = buildMergedProfile(setting, parsed);
-    const tasksForAi = mapTasksSnapshot(parsed.tasksSnapshot, todayTasks, today);
-
-    const agentResult = await runAiAgent({
-      userMessage: content,
-      todayTasks: tasksForAi,
-      recentMessages: recentMessages.reverse(),
-      vibe: activeVibe,
-      profile: profileContext,
-      aiProvider: parsed.aiProvider ?? normalizeProvider(setting.aiProvider),
-      localAiUrl: parsed.localAiUrl ?? setting.localAiUrl,
-      localAiModel: parsed.localAiModel ?? setting.localAiModel,
-      signal: controller.signal,
+  } else if (parsed.regenerate && parsed.replaceMessageId) {
+    await prisma.chatMessage.deleteMany({
+      where: { id: parsed.replaceMessageId, sessionId: session.id, role: 'assistant' },
     });
+  }
 
-    const actionReceiptJson = serializeActionReceipt({
-      id: agentResult.undoSnapshotId ?? reqId ?? `rcpt-${Date.now()}`,
+  const [recentMessages, todayTasks, userMsgCount] = await Promise.all([
+    prisma.chatMessage.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: 'desc' }, take: 6 }),
+    prisma.task.findMany({ where: { dueDate: today }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] }),
+    prisma.chatMessage.count({ where: { sessionId: session.id, role: 'user' } }),
+  ]);
+
+  const userMessage = parsed.regenerate
+    ? null
+    : await prisma.chatMessage.create({
+        data: { sessionId: session.id, role: 'user', content, vibe: activeVibe, triggerType: 'CHAT' },
+      });
+  const sessionTitle = !parsed.regenerate && userMsgCount === 0
+    ? await autoTitleSessionFromMessage(session.id, content, Boolean(parsed.replaceFromMessageId))
+    : session.title;
+
+  const agentResult = await runAiAgent({
+    userMessage: content,
+    todayTasks: mapTasksSnapshot(parsed.tasksSnapshot, todayTasks, today),
+    recentMessages: recentMessages.reverse(),
+    vibe: activeVibe,
+    profile: buildMergedProfile(setting, parsed),
+    aiProvider: parsed.aiProvider ?? normalizeProvider(setting.aiProvider),
+    localAiUrl: parsed.localAiUrl ?? setting.localAiUrl,
+    localAiModel: parsed.localAiModel ?? setting.localAiModel,
+    signal: controller.signal,
+    onDelta: hooks?.onDelta,
+    onStage: hooks?.onStage,
+  });
+
+  hooks?.onStage?.(3, 'Đang đồng bộ dữ liệu...');
+  const actionReceiptJson = serializeActionReceipt({
+    id: agentResult.undoSnapshotId ?? reqId ?? `rcpt-${Date.now()}`,
+    executedActions: agentResult.executedActions,
+    agentTrace: agentResult.agentTrace,
+    undoAvailable: Boolean(agentResult.undoSnapshotId),
+    providerUsed: agentResult.providerUsed,
+    modelUsed: agentResult.modelUsed,
+  });
+
+  const [assistantMessage] = await Promise.all([
+    prisma.chatMessage.create({
+      data: { sessionId: session.id, role: 'assistant', content: agentResult.reply, actionReceiptJson, vibe: activeVibe, triggerType: 'CHAT' },
+    }),
+    prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } }),
+  ]);
+
+  if (userMessage) emitNewAiMessage(userMessage);
+  emitNewAiMessage(assistantMessage);
+  if (agentResult.executedActions.length > 0) {
+    emitTasksMutated({
+      action: 'agent_executed',
       executedActions: agentResult.executedActions,
       agentTrace: agentResult.agentTrace,
       undoAvailable: Boolean(agentResult.undoSnapshotId),
-      providerUsed: agentResult.providerUsed,
-      modelUsed: agentResult.modelUsed,
     });
+  }
 
-    const assistantMessage = await prisma.chatMessage.create({
-      data: {
-        sessionId: session.id,
-        role: 'assistant',
-        content: agentResult.reply,
-        actionReceiptJson,
-        vibe: activeVibe,
-        triggerType: 'CHAT',
-      },
-    });
-    await prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } });
-
-    if (userMessage) emitNewAiMessage(userMessage);
-    emitNewAiMessage(assistantMessage);
-    if (agentResult.executedActions.length > 0) {
-      emitTasksMutated({
-        action: 'agent_executed',
-        executedActions: agentResult.executedActions,
-        agentTrace: agentResult.agentTrace,
-        undoAvailable: Boolean(agentResult.undoSnapshotId),
-      });
-    }
-
-    res.status(201).json({
+  return {
+    reqId,
+    payload: {
       sessionId: session.id,
       sessionTitle,
       userMessage,
@@ -185,12 +158,53 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
       undoSnapshotId: agentResult.undoSnapshotId,
       providerUsed: agentResult.providerUsed,
       modelUsed: agentResult.modelUsed,
+      followUpChips: agentResult.followUpChips,
+    },
+  };
+}
+
+aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
+  const controller = new AbortController();
+  const reqId = typeof req.body?.requestId === 'string' ? req.body.requestId : undefined;
+  const onClose = () => { if (!res.writableEnded) controller.abort(); };
+  res.on('close', onClose);
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  const sendEvent = (event: string, data: unknown) => {
+    if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  sendEvent('status', { stage: 1, label: 'Đang phân tích ý định...' });
+
+  try {
+    const result = await executeChatTurn(req.body, controller, {
+      onStage: (stage, label) => sendEvent('status', { stage, label }),
+      onDelta: (delta) => sendEvent('delta', { delta }),
     });
+    sendEvent('done', result.payload);
+    res.end();
   } catch (err) {
-    if ((err as Error).name === 'AbortError') {
-      res.status(499).json({ aborted: true, message: 'Request aborted by user' });
-      return;
-    }
+    if ((err as Error).name === 'AbortError') sendEvent('aborted', { aborted: true });
+    else sendEvent('error', { error: err instanceof Error ? err.message : 'Streaming failed' });
+    res.end();
+  } finally {
+    res.off('close', onClose);
+    if (reqId) activeControllers.delete(reqId);
+  }
+});
+
+aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) => {
+  const controller = new AbortController();
+  const reqId = typeof req.body?.requestId === 'string' ? req.body.requestId : undefined;
+  const onClose = () => { if (!res.writableEnded) controller.abort(); };
+  res.on('close', onClose);
+  try {
+    const result = await executeChatTurn(req.body, controller);
+    res.status(201).json(result.payload);
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') { res.status(499).json({ aborted: true, message: 'Request aborted by user' }); return; }
     next(err);
   } finally {
     res.off('close', onClose);
@@ -198,72 +212,30 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
   }
 });
 
-// POST /api/ai/auto-schedule
 aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = autoScheduleSchema.parse(req.body ?? {});
-    const setting = await prisma.userSetting.upsert({
-      where: { id: 1 },
-      update: {},
-      create: { id: 1 },
-    });
+    const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const targetDate = parsed.dueDate ?? getTodayDate();
-    const ctx: AgentExecutionContext = {
-      today: targetDate,
-      profile: buildMergedProfile(setting, parsed),
-      snapshotId: null,
-      executedActions: [],
-    };
+    const ctx: AgentExecutionContext = { today: targetDate, profile: buildMergedProfile(setting, parsed), snapshotId: null, executedActions: [] };
     const action = await runTimeBlockSchedule(ctx, { dueDate: targetDate });
-    const agentTrace: AgentTraceStep[] = [
-      { step: 1, phase: 'tool', detail: `reschedule_tasks: ${action.summary}` },
-    ];
-    const tasks = await prisma.task.findMany({
-      where: { dueDate: targetDate },
-      orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
-    });
-    if (action.affectedTaskIds.length > 0) {
-      emitTasksMutated({
-        action: 'auto_schedule',
-        executedActions: ctx.executedActions,
-        agentTrace,
-        undoAvailable: Boolean(ctx.snapshotId),
-      });
-    }
-    res.json({
-      tasks,
-      executedActions: ctx.executedActions,
-      agentTrace,
-      undoSnapshotId: ctx.snapshotId,
-    });
+    const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'tool', detail: `reschedule_tasks: ${action.summary}` }];
+    const tasks = await prisma.task.findMany({ where: { dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+    if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'auto_schedule', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) });
+    res.json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
     next(err);
   }
 });
 
-// POST /api/ai/undo
 aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const result = await restoreLatestSnapshot();
-    const agentTrace: AgentTraceStep[] = [
-      {
-        step: 1,
-        phase: 'undo',
-        detail: result.restored
-          ? `Restored snapshot ${result.snapshotId} (${result.actionLabel}) with ${result.restoredCount} tasks`
-          : 'No un-restored snapshot available',
-      },
-    ];
+    const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'undo', detail: result.restored ? `Restored ${result.snapshotId}` : 'No snapshot' }];
     if (result.restored) {
       emitTasksMutated({
         action: 'undo',
-        executedActions: [
-          {
-            tool: 'undo',
-            summary: `Đã khôi phục ${result.restoredCount} công việc về trạng thái trước (${result.actionLabel}).`,
-            affectedTaskIds: result.tasks.map((t) => t.id),
-          },
-        ],
+        executedActions: [{ tool: 'undo', summary: `Đã khôi phục ${result.restoredCount} công việc (${result.actionLabel}).`, affectedTaskIds: result.tasks.map((t) => t.id) }],
         agentTrace,
         undoAvailable: false,
       });
@@ -274,17 +246,11 @@ aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) 
   }
 });
 
-// DELETE /api/ai/messages
 aiRouter.delete('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
     const result = await prisma.chatMessage.deleteMany(sessionId ? { where: { sessionId } } : undefined);
-    if (sessionId) {
-      await prisma.chatSession.updateMany({
-        where: { id: sessionId },
-        data: { title: 'Cuộc trò chuyện mới' },
-      });
-    }
+    if (sessionId) await prisma.chatSession.updateMany({ where: { id: sessionId }, data: { title: 'Cuộc trò chuyện mới' } });
     emitAiMessagesCleared();
     res.json({ deletedCount: result.count });
   } catch (err) {

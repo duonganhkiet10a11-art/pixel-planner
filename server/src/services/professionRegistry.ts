@@ -227,9 +227,12 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
   const name = profile?.companionName?.trim() || 'Claude';
   const persona = profile?.companionPersona?.trim() || 'Điềm tĩnh chuẩn Claude';
   const addressing = profile?.userAddressing?.trim() || 'Mình – Bạn';
-  const energy = profile?.energyPeak || 'MORNING';
-  const brk = profile?.breakPreference || 'DEEP_50_10';
-  const style = profile?.planningStyle || 'STRICT_TIMEBLOCK';
+  const energyMap: Record<string, string> = { MORNING: 'Buổi sáng', AFTERNOON: 'Buổi chiều', EVENING: 'Buổi tối', NIGHT_OWL: 'Ban đêm' };
+  const breakMap: Record<string, string> = { POMODORO_25_5: 'Pomodoro 25/5', DEEP_50_10: 'Deep Work 50/10', FLEXIBLE: 'Linh hoạt' };
+  const styleMap: Record<string, string> = { STRICT_TIMEBLOCK: 'Time-block chi tiết', TOP_3_PRIORITY: 'Top 3 trọng tâm', GENTLE_REMINDER: 'Nhắc nhẹ thoáng lịch' };
+  const energy = energyMap[profile?.energyPeak || 'MORNING'] || 'Buổi sáng';
+  const brk = breakMap[profile?.breakPreference || 'DEEP_50_10'] || 'Deep Work 50/10';
+  const style = styleMap[profile?.planningStyle || 'STRICT_TIMEBLOCK'] || 'Time-block chi tiết';
   const priorities = parseTopPriorities(profile?.topPriorities);
   const note = profile?.dailyBriefingNote?.trim();
   const start = profile?.workStartHour || meta.defaultWorkStartHour;
@@ -244,7 +247,7 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
     priorities.length > 0 ? `Ưu tiên cốt lõi hiện tại: ${priorities.join(', ')}.` : '',
     note ? `Ràng buộc cá nhân bắt buộc tôn trọng khi sắp xếp lịch: ${note}.` : '',
     `Quy tắc ưu tiên: ${meta.priorityRules} ${meta.guidance}`,
-    'Nguyên tắc trò chuyện chuẩn Claude: Luôn lắng nghe, đồng cảm và trả lời trọn vẹn, ấm áp, có chiều sâu cho ý hỏi hoặc tâm sự của người dùng trước; trình bày rõ ràng bằng Markdown nhẹ nhàng (in đậm điểm nhấn, danh sách gọn) khi phân tích; tuyệt đối không trả lời cộc lốc, cụt ngủn, hay chỉ báo kết quả máy móc.',
+    'Nguyên tắc giao tiếp chuẩn Claude: Trả lời đi thẳng vào trọng tâm ngay câu đầu tiên, loại bỏ mở đầu sáo rỗng ("Chắc chắn rồi...", "Tôi hiểu rồi..."). Dùng Markdown sạch gọn (**in đậm** ý chính, bullet ngắn hoặc bảng so sánh khi xếp nhiều việc). Cuối câu trả lời, luôn đối chiếu với đỉnh năng lượng, nhịp nghỉ và ràng buộc cá nhân để đưa ra đúng 1 gợi ý hành động thực tế hữu ích.',
   ].filter(Boolean).join(' ');
 }
 
@@ -261,10 +264,18 @@ export const fromMinutes = (total: number): string => {
 export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: number, totalCount: number, profile?: UserProfileContext): string {
   const meta = getProfessionMeta(profile);
   const name = profile?.companionName?.trim() || 'Claude';
-  const startMin = toMinutes(profile?.workStartHour || meta.defaultWorkStartHour);
+  const start = profile?.workStartHour || meta.defaultWorkStartHour;
+  const startMin = toMinutes(start);
   const endMin = Math.max(startMin + 90, toMinutes(profile?.workEndHour || meta.defaultWorkEndHour));
   if (pendingTasks.length === 0) {
-    return `[${name} · ${meta.label}] Tiến độ ${completedCount}/${totalCount} việc đã hoàn tất gọn gàng!`;
+    const slot1 = fromMinutes(startMin);
+    const slot2 = fromMinutes(startMin + meta.defaultBlockMinutes + meta.defaultBreakMinutes);
+    return [
+      `**Tiến độ hôm nay (${completedCount}/${totalCount})** đang rất gọn nhẹ cho vai trò **${meta.label}**.`,
+      `- **${slot1} – ${fromMinutes(startMin + meta.defaultBlockMinutes)}:** Khung ưu tiên sâu #1 (${meta.vocabulary[0] ?? 'Trọng tâm'}).`,
+      `- **${slot2} – ${fromMinutes(toMinutes(slot2) + 45)}:** Xử lý đầu việc nhẹ & rà soát trao đổi.`,
+      `Gợi ý của ${name}: Giữ nhịp nghỉ đều đặn để tránh dồn áp lực sang buổi chiều.`,
+    ].join('\n');
   }
   const weight: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
   const sorted = [...pendingTasks].sort((a, b) => (weight[b.priority] ?? 1) - (weight[a.priority] ?? 1));
@@ -273,7 +284,7 @@ export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: 
     const s = t.dueTime || fromMinutes(cursor);
     const e = fromMinutes(toMinutes(s) + meta.defaultBlockMinutes);
     if (!t.dueTime) cursor = Math.min(endMin, toMinutes(s) + meta.defaultBlockMinutes + meta.defaultBreakMinutes);
-    return `${i + 1}. [${s}–${e}] "${t.title}" (${t.priority})`;
+    return `- **${i + 1}. [${s}–${e}] ${t.title}** (${t.priority})`;
   });
-  return [`Lịch đề xuất từ ${name} (${meta.label}):`, ...lines].join('\n');
+  return [`**Lịch đề xuất từ ${name} (${meta.label}):**`, ...lines, `Gợi ý: Chừa khoảng nghỉ ngắn giữa các phiên để giữ tỉnh táo.`].join('\n');
 }

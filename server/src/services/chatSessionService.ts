@@ -31,10 +31,11 @@ export async function ensureDefaultChatSession(preferredId?: string | null) {
 
 export async function autoTitleSessionFromMessage(
   sessionId: string,
-  userMessage: string
+  userMessage: string,
+  forceReplace = false
 ): Promise<string | undefined> {
   const session = await prisma.chatSession.findUnique({ where: { id: sessionId } });
-  if (!session || session.title !== DEFAULT_TITLE) return session?.title;
+  if (!session || (!forceReplace && session.title !== DEFAULT_TITLE)) return session?.title;
 
   const normalized = userMessage.replace(/\s+/g, ' ').trim();
   if (!normalized) return session.title;

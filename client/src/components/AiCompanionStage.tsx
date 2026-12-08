@@ -84,15 +84,15 @@ export function AiCompanionStage({
   }));
 
   return (
-    <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+    <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
       {/* Left: History Toggle + Claude Identity + Role Badge + Customize */}
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         <button
           type="button"
           onClick={onToggleHistory}
-          title="Lịch sử hội thoại"
+          title="Lịch sử hội thoại (Ctrl+Shift+O để tạo mới)"
           aria-label="Mở lịch sử hội thoại"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[32px] sm:min-w-0 sm:px-2.5"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[34px] sm:min-w-0"
         >
           <History className="h-3.5 w-3.5" strokeWidth={1.6} />
           <span className="hidden md:inline">Lịch sử</span>
@@ -113,7 +113,7 @@ export function AiCompanionStage({
         </span>
 
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-display truncate text-sm font-bold text-[var(--text-primary)]">
+          <span className="font-display truncate text-sm font-bold text-[var(--text-primary)] sm:shrink-0">
             {displayName}
           </span>
           {professionLabel && (
@@ -129,7 +129,7 @@ export function AiCompanionStage({
           onClick={onOpenStudio}
           title="Tùy chỉnh Người bạn AI & Ngữ cảnh"
           aria-label="Tùy chỉnh Người bạn AI"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[32px] sm:min-w-0 sm:px-2.5"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[34px] sm:min-w-0"
         >
           <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} />
           <span className="hidden xl:inline">Tùy chỉnh</span>
@@ -137,8 +137,8 @@ export function AiCompanionStage({
       </div>
 
       {/* Right: LuxurySelect Model Switcher + Reset Conversation */}
-      <div className="flex shrink-0 items-center gap-1.5">
-        <div className="w-[146px] sm:w-[168px]">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <div className="w-[132px] sm:w-[154px]">
           <LuxurySelect
             size="sm"
             label="Chọn mô hình AI"
@@ -157,7 +157,7 @@ export function AiCompanionStage({
             onClick={onClearMessages}
             title="Làm mới hội thoại hiện tại"
             aria-label="Làm mới hội thoại"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[32px] sm:min-w-0 sm:px-2.5"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[34px] sm:min-w-0"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.6} />
             <span className="hidden xl:inline">Làm mới</span>

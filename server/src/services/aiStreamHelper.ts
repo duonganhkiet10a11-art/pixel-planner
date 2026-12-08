@@ -1,0 +1,180 @@
+import { GoogleGenAI, Type, type FunctionDeclaration } from '@google/genai';
+import type { ChatMessage, Task } from '@prisma/client';
+import {
+  AGENT_TOOL_DEFINITIONS,
+  executeAgentTool,
+  type AgentExecutionContext,
+  type AgentTraceStep,
+  type ExecutedAction,
+} from './agentTools';
+import type { UserProfileContext } from './professionRegistry';
+
+/** Removes leaked <think> / CoT preambles so only clean Vietnamese reaches the user. */
+export function sanitizeAssistantReply(raw?: string | null): string {
+  const cleaned = (raw ?? '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<think>[\s\S]*$/gi, '')
+    .replace(/^(?:Here(?:'s| is) a )?Thinking Process:[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
+    .trim();
+  if (/^(?:Here(?:'s| is) a )?Thinking Process:/i.test(cleaned)) {
+    const paragraphs = cleaned
+      .split(/\n{2,}/)
+      .filter((p) => !/^\d+\.|^[\s*-]|Thinking Process:/i.test(p.trim()));
+    return paragraphs.join('\n\n').trim() || '';
+  }
+  return cleaned;
+}
+
+export function isComplexPlanningQuery(msg: string): boolean {
+  return /cả tuần|kế hoạch tuần|tái cấu trúc|phân tích sâu|chiến lược|nhiều ngày|tổng kết tuần/i.test(msg);
+}
+
+export function buildSmartFollowUps(
+  todayTasks: Task[],
+  profile: UserProfileContext,
+  executedActions: ExecutedAction[]
+): [string, string] {
+  const pending = todayTasks.filter((t) => !t.isCompleted);
+  const peakHint = profile.energyPeak === 'EVENING' || profile.energyPeak === 'NIGHT_OWL' ? 'buổi tối' : 'giờ vàng sáng';
+  if (executedActions.some((a) => a.tool === 'create_tasks' || a.tool === 'reschedule_tasks')) {
+    return [
+      'Kiểm tra xem có giờ nào bị quá tải không',
+      `Gợi ý 1 việc ưu tiên làm ngay trong ${peakHint}`,
+    ];
+  }
+  if (pending.length >= 3) {
+    return [
+      'Sắp xếp lại khung giờ tránh quá tải chiều nay',
+      'Gom các việc nhỏ dưới 15 phút vào 1 khung gọn',
+    ];
+  }
+  return [
+    'Giúp mình thêm 1 việc trọng tâm hôm nay',
+    'Chốt Top 3 mục tiêu nhẹ nhàng nhất hôm nay',
+  ];
+}
+
+/** Streams OpenAI-compatible SSE chunks and returns the assembled reply + model header. */
+export async function readOpenAISseStream(
+  res: Response,
+  fallbackModel: string,
+  onDelta?: (chunk: string) => void
+): Promise<{ reply: string; modelUsed: string }> {
+  const routedVia = res.headers.get('x-routed-via') || fallbackModel;
+  if (!res.body) return { reply: '', modelUsed: routedVia };
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let rawTotal = '';
+  let emittedLen = 0;
+  let modelUsed = routedVia;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        const json = JSON.parse(payload) as {
+          model?: string;
+          choices?: Array<{ delta?: { content?: string } }>;
+        };
+        if (!res.headers.get('x-routed-via') && json.model) modelUsed = json.model;
+        const chunk = json.choices?.[0]?.delta?.content ?? '';
+        if (!chunk) continue;
+        rawTotal += chunk;
+        const insideThink = /<think>/i.test(rawTotal) && !/<\/think>/i.test(rawTotal);
+        if (!insideThink && !/^(?:Here(?:'s| is) a )?Thinking Process:/i.test(rawTotal.trimStart())) {
+          const clean = sanitizeAssistantReply(rawTotal);
+          if (clean.length > emittedLen) {
+            onDelta?.(clean.slice(emittedLen));
+            emittedLen = clean.length;
+          }
+        }
+      } catch {
+        // ignore partial SSE JSON lines
+      }
+    }
+  }
+
+  const finalClean = sanitizeAssistantReply(rawTotal);
+  if (finalClean.length > emittedLen) {
+    onDelta?.(finalClean.slice(emittedLen));
+  }
+  return { reply: finalClean, modelUsed };
+}
+
+function toGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  const typeMap: Record<string, Type> = { object: Type.OBJECT, array: Type.ARRAY, string: Type.STRING };
+  const mapped: Record<string, unknown> = { ...schema };
+  if (typeof schema.type === 'string' && typeMap[schema.type]) mapped.type = typeMap[schema.type];
+  if (schema.properties && typeof schema.properties === 'object') {
+    mapped.properties = Object.fromEntries(Object.entries(schema.properties as Record<string, Record<string, unknown>>).map(([k, v]) => [k, toGeminiSchema(v)]));
+  }
+  if (schema.items && typeof schema.items === 'object') mapped.items = toGeminiSchema(schema.items as Record<string, unknown>);
+  return mapped;
+}
+
+export async function runGeminiLoop(
+  systemPrompt: string,
+  userMessage: string,
+  recentMessages: Pick<ChatMessage, 'role' | 'content'>[],
+  ctx: AgentExecutionContext,
+  trace: AgentTraceStep[],
+  signal?: AbortSignal,
+  onDelta?: (chunk: string) => void,
+  onStage?: (stage: 1 | 2 | 3, label: string) => void
+): Promise<{ reply: string; modelUsed: string }> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error('GEMINI_API_KEY missing');
+  const client = new GoogleGenAI({ apiKey });
+  const functionDeclarations = AGENT_TOOL_DEFINITIONS.map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: toGeminiSchema(t.parameters as unknown as Record<string, unknown>),
+  })) as unknown as FunctionDeclaration[];
+
+  const contents: Array<Record<string, unknown>> = [
+    ...recentMessages.slice(-6).map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+    { role: 'user', parts: [{ text: userMessage }] },
+  ];
+
+  for (let round = 0; round < 3; round += 1) {
+    if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; }
+    const t0 = Date.now();
+    const res = await client.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: contents as never,
+      config: { systemInstruction: systemPrompt, tools: [{ functionDeclarations }], temperature: 0.45, abortSignal: signal },
+    });
+    trace.push({ step: trace.length + 1, phase: 'llm', detail: `gemini (gemini-2.5-flash) round ${round + 1}`, durationMs: Date.now() - t0 });
+
+    const calls = res.functionCalls ?? [];
+    if (calls.length === 0) {
+      const reply = sanitizeAssistantReply(res.text) || 'Đã xử lý xong yêu cầu của bạn.';
+      onDelta?.(reply);
+      return { reply, modelUsed: 'gemini-2.5-flash' };
+    }
+    onStage?.(2, 'Đang thực thi công cụ lịch...');
+    contents.push({ role: 'model', parts: calls.map((c) => ({ functionCall: { name: c.name, args: c.args } })) });
+    const responseParts: Array<Record<string, unknown>> = [];
+    for (const c of calls) {
+      if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; }
+      const outcome = await executeAgentTool(c.name ?? '', (c.args ?? {}) as Record<string, unknown>, ctx);
+      trace.push({ step: trace.length + 1, phase: 'tool', detail: `${c.name}: ${outcome.summary}` });
+      responseParts.push({ functionResponse: { name: c.name, response: outcome } });
+    }
+    contents.push({ role: 'user', parts: responseParts });
+  }
+  const summary = ctx.executedActions.map((a) => a.summary).join(' ') || 'Đã hoàn tất xử lý.';
+  onDelta?.(summary);
+  return { reply: summary, modelUsed: 'gemini-2.5-flash' };
+}

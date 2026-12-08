@@ -23,7 +23,6 @@ export function useAgentExecution({
   activeTasks,
   activeSessionId,
   today,
-  isConnected: _isConnected,
   setTasks,
   syncNow,
   highlightTasks,
@@ -33,6 +32,8 @@ export function useAgentExecution({
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const [agentStage, setAgentStage] = useState<AgentStage>(0);
+  const [streamingText, setStreamingText] = useState('');
+  const [followUpChips, setFollowUpChips] = useState<string[]>([]);
   const [latestReceipt, setLatestReceipt] = useState<AgentReceipt | null>(null);
   const [providerStatus, setProviderStatus] = useState<AiProviderStatusMap>({
     gemini: { connected: false },
@@ -63,16 +64,16 @@ export function useAgentExecution({
     requestIdRef.current = reqId;
     setIsAgentExecuting(true);
     setAgentStage(1);
-    const t2 = window.setTimeout(() => setAgentStage((s) => (s === 1 ? 2 : s)), 450);
+    setStreamingText('');
     try {
       await fn(reqId, ctrl.signal);
     } catch (err) {
       if ((err as Error).name !== 'AbortError') throw err;
     } finally {
-      window.clearTimeout(t2);
       abortCtrlRef.current = null;
       requestIdRef.current = null;
       setAgentStage(0);
+      setStreamingText('');
       setIsAgentExecuting(false);
     }
   }, [isAgentExecuting]);
@@ -96,10 +97,10 @@ export function useAgentExecution({
     async (
       message: string,
       includeTasks = false,
-      opts?: { regenerate?: boolean; replaceMessageId?: string }
+      opts?: { regenerate?: boolean; replaceMessageId?: string; replaceFromMessageId?: string }
     ) => {
       await runLockedAgent(async (requestId, signal) => {
-        const res = await apiFetch('/api/ai/chat', {
+        const res = await apiFetch('/api/ai/chat/stream', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal,
@@ -109,6 +110,7 @@ export function useAgentExecution({
             sessionId: activeSessionId ?? undefined,
             regenerate: opts?.regenerate,
             replaceMessageId: opts?.replaceMessageId,
+            replaceFromMessageId: opts?.replaceFromMessageId,
             profession: activeSettings.profession,
             customRoleTitle: activeSettings.customRoleTitle,
             companionName: activeSettings.companionName,
@@ -128,20 +130,50 @@ export function useAgentExecution({
             ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
           }),
         });
-        setAgentStage(3);
+
         let returnedSessionId = activeSessionId;
-        if (res.ok) {
-          const data = (await res.json()) as {
-            sessionId?: string;
-            executedActions?: ExecutedAction[];
-            agentTrace?: AgentTraceStep[];
-            undoSnapshotId?: string | null;
-            providerUsed?: string;
-            modelUsed?: string;
-          };
-          returnedSessionId = data.sessionId ?? activeSessionId;
-          recordReceipt(requestId, data.executedActions ?? [], data.agentTrace ?? [], data.undoSnapshotId, data.providerUsed, data.modelUsed);
+        if (res.ok && res.body) {
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buf = '';
+          let eventName = 'message';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() ?? '';
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (trimmed.startsWith('event:')) { eventName = trimmed.slice(6).trim(); continue; }
+              if (!trimmed.startsWith('data:')) continue;
+              try {
+                const payload = JSON.parse(trimmed.slice(5).trim()) as Record<string, unknown>;
+                if (eventName === 'status' && typeof payload.stage === 'number') {
+                  setAgentStage(payload.stage as AgentStage);
+                } else if (eventName === 'delta' && typeof payload.delta === 'string') {
+                  setStreamingText((prev) => prev + payload.delta);
+                } else if (eventName === 'done') {
+                  returnedSessionId = (payload.sessionId as string | undefined) ?? activeSessionId;
+                  if (Array.isArray(payload.followUpChips)) {
+                    setFollowUpChips(payload.followUpChips.map(String).slice(0, 2));
+                  }
+                  recordReceipt(
+                    requestId,
+                    (payload.executedActions as ExecutedAction[]) ?? [],
+                    (payload.agentTrace as AgentTraceStep[]) ?? [],
+                    payload.undoSnapshotId as string | null | undefined,
+                    payload.providerUsed as string | undefined,
+                    payload.modelUsed as string | undefined
+                  );
+                }
+              } catch {
+                // ignore malformed SSE chunks
+              }
+            }
+          }
         }
+        setAgentStage(3);
         await syncNow();
         onSessionActivity?.(returnedSessionId);
       });
@@ -213,16 +245,21 @@ export function useAgentExecution({
     const query = activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : '';
     await apiFetch(`/api/ai/messages${query}`, { method: 'DELETE' });
     setLatestReceipt(null);
+    setFollowUpChips([]);
     await syncNow();
     onSessionActivity?.(activeSessionId);
   }, [activeSessionId, onSessionActivity, syncNow]);
 
   const handleRegenerateMessage = useCallback(
     async (assistantMessageId: string, promptContent: string) => {
-      await handleSendMessage(promptContent, false, {
-        regenerate: true,
-        replaceMessageId: assistantMessageId,
-      });
+      await handleSendMessage(promptContent, false, { regenerate: true, replaceMessageId: assistantMessageId });
+    },
+    [handleSendMessage]
+  );
+
+  const handleEditAndResend = useCallback(
+    async (userMessageId: string, nextContent: string) => {
+      await handleSendMessage(nextContent, false, { replaceFromMessageId: userMessageId });
     },
     [handleSendMessage]
   );
@@ -230,12 +267,15 @@ export function useAgentExecution({
   return {
     isAgentExecuting,
     agentStage,
+    streamingText,
+    followUpChips,
     latestReceipt,
     setLatestReceipt,
     providerStatus,
     refreshProviderStatus,
     handleSendMessage: (msg: string) => handleSendMessage(msg, false),
     handleRegenerateMessage,
+    handleEditAndResend,
     handleAiScheduleToday,
     handleAbortAgent,
     handleUndoAgent,

@@ -11,6 +11,16 @@ import {
 import { db } from '../config/firebase';
 import type { Task, UserSetting } from '../types/models';
 import { computeNextDueDate, getVietnamToday } from '../utils/dateTime';
+import {
+  drainOfflineQueue,
+  enqueueOfflineMutation,
+  getOfflineQueueCount,
+  mergeSettingsLww,
+  mergeTasksLww,
+  seedInitialTasksToFirestore,
+  syncImportantMirrorDoc,
+  type SyncStatus,
+} from '../utils/syncMergeHelper';
 
 export interface CreateCloudTaskInput {
   title: string;
@@ -31,6 +41,9 @@ export function useFirestoreSync(
   const [cloudTasks, setCloudTasks] = useState<Task[]>([]);
   const [cloudSettings, setCloudSettings] = useState<UserSetting | null>(null);
   const [tasksLoaded, setTasksLoaded] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
+    getOfflineQueueCount() > 0 ? 'queued' : 'synced'
+  );
 
   const fallbackTasksRef = useRef(fallbackTasks);
   fallbackTasksRef.current = fallbackTasks;
@@ -54,38 +67,15 @@ export function useFirestoreSync(
     const unsubTasks = onSnapshot(
       tasksCol,
       (snap) => {
-        if (
-          !snap.metadata.fromCache &&
-          snap.empty &&
-          seededUidRef.current !== uid &&
-          fallbackTasksRef.current.length > 0
-        ) {
+        if (!snap.metadata.fromCache && snap.empty && seededUidRef.current !== uid && fallbackTasksRef.current.length > 0) {
           seededUidRef.current = uid;
-          const batch = writeBatch(firestore);
-          for (const t of fallbackTasksRef.current) {
-            batch.set(doc(firestore, 'users', uid, 'tasks', t.id), t);
-            if (t.isImportantDay) {
-              batch.set(doc(firestore, 'users', uid, 'importantDates', t.id), {
-                taskId: t.id,
-                title: t.title,
-                dueDate: t.dueDate,
-                dueTime: t.dueTime,
-                isCompleted: t.isCompleted,
-              });
-            }
-          }
-          void batch.commit();
+          void seedInitialTasksToFirestore(firestore, uid, fallbackTasksRef.current);
         }
 
-        const list = snap.docs
-          .map((d) => ({ ...(d.data() as Task), id: d.id }))
-          .sort((a, b) => {
-            if (a.orderIndex !== b.orderIndex) return a.orderIndex - b.orderIndex;
-            return a.createdAt.localeCompare(b.createdAt);
-          });
-
-        setCloudTasks(list);
+        const list = snap.docs.map((d) => ({ ...(d.data() as Task), id: d.id }));
+        setCloudTasks((prev) => mergeTasksLww(prev, list));
         setTasksLoaded(true);
+        setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
       },
       (err) => {
         console.warn('[Firestore tasks snapshot error]', err);
@@ -108,10 +98,9 @@ export function useFirestoreSync(
           return;
         }
         if (snap.exists()) {
-          setCloudSettings({
-            ...fallbackSettingsRef.current,
-            ...(snap.data() as Partial<UserSetting>),
-          });
+          setCloudSettings((prev) =>
+            mergeSettingsLww(prev ?? fallbackSettingsRef.current, snap.data() as Partial<UserSetting>)
+          );
         }
       },
       (err) => {
@@ -138,18 +127,7 @@ export function useFirestoreSync(
   const syncImportantMirror = useCallback(
     async (task: Task) => {
       if (!uid || !db) return;
-      const ref = doc(db, 'users', uid, 'importantDates', task.id);
-      if (task.isImportantDay) {
-        await setDoc(ref, {
-          taskId: task.id,
-          title: task.title,
-          dueDate: task.dueDate,
-          dueTime: task.dueTime,
-          isCompleted: task.isCompleted,
-        });
-      } else {
-        await deleteDoc(ref);
-      }
+      await syncImportantMirrorDoc(db, uid, task);
     },
     [uid]
   );
@@ -272,15 +250,39 @@ export function useFirestoreSync(
   const updateCloudSettings = useCallback(
     async (patch: Partial<UserSetting>) => {
       if (!uid || !db) return;
-      await setDoc(doc(db, 'users', uid, 'settings', 'main'), patch, {
-        merge: true,
-      });
+      const stamped = { ...patch, updatedAt: new Date().toISOString() };
+      setSyncStatus('syncing');
+      try {
+        await setDoc(doc(db, 'users', uid, 'settings', 'main'), stamped, { merge: true });
+        setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
+      } catch {
+        enqueueOfflineMutation('updateSettings', stamped);
+        setSyncStatus('queued');
+      }
     },
     [uid]
   );
 
+  useEffect(() => {
+    if (!uid || !db) return;
+    const firestore = db;
+    const flush = () => {
+      if (getOfflineQueueCount() === 0) return;
+      setSyncStatus('syncing');
+      void drainOfflineQueue(async (op) => {
+        if (op.kind === 'updateSettings') {
+          await setDoc(doc(firestore, 'users', uid, 'settings', 'main'), op.payload, { merge: true });
+        }
+      }).then((left) => setSyncStatus(left > 0 ? 'queued' : 'synced'));
+    };
+    flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, [uid]);
+
   return {
     cloudEnabled: enabled,
+    syncStatus,
     tasksLoaded,
     settingsLoaded: cloudSettings !== null,
     cloudTasks,

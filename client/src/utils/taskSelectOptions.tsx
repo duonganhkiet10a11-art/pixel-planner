@@ -39,7 +39,7 @@ export const TASK_REPEAT_OPTIONS: LuxurySelectOption<RepeatType>[] = [
 ];
 
 export const AI_PROVIDER_OPTIONS: LuxurySelectOption<AIProvider>[] = [
-  { value: 'freellmapi', label: 'FreeLLMAPI Router', description: 'Tự xoay vòng proxy miễn phí :3002', icon: <Route className="h-3.5 w-3.5" /> },
+  { value: 'freellmapi', label: 'FreeLLMAPI', description: 'Tự xoay vòng proxy miễn phí :3002', icon: <Route className="h-3.5 w-3.5" /> },
   { value: 'gemini', label: 'Gemini Cloud', description: 'Google Gemini 2.5 Flash trực tiếp', icon: <Cloud className="h-3.5 w-3.5" /> },
   { value: 'ollama', label: 'Local Ollama', description: 'Chạy mô hình offline trên máy', icon: <Cpu className="h-3.5 w-3.5" /> },
 ];

@@ -90,6 +90,7 @@ export interface UserSetting {
   theme: PastelTheme;
   morningBriefTime: string;
   eveningReviewTime: string;
+  updatedAt?: string;
 }
 
 export interface TasksSyncPayload {

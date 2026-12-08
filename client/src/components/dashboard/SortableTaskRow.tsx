@@ -173,12 +173,12 @@ export function SortableTaskRow({
                 title={`Ưu tiên: ${task.priority}`}
               />
               <span
-                className={`relative inline-block max-w-full ${
-                  isCompact && !expanded ? 'line-clamp-2 md:truncate' : 'break-words'
+                className={`relative inline-block min-w-0 max-w-full ${
+                  isCompact && !expanded ? 'line-clamp-2' : 'break-words'
                 }`}
               >
                 <span
-                  className={`text-sm font-medium leading-snug transition-colors duration-300 ${
+                  className={`break-words text-sm font-medium leading-[1.6] transition-colors duration-300 ${
                     task.isCompleted
                       ? 'text-[var(--text-muted)]'
                       : 'text-[var(--text-primary)]'
