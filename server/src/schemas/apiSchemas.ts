@@ -14,6 +14,9 @@ export const ProfessionEnum = z.enum([
   'CUSTOM',
 ]);
 export const AiProviderEnum = z.enum(['gemini', 'freellmapi', 'ollama']);
+export const EnergyPeakEnum = z.enum(['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT_OWL']);
+export const BreakPreferenceEnum = z.enum(['POMODORO_25_5', 'DEEP_50_10', 'FLEXIBLE']);
+export const PlanningStyleEnum = z.enum(['STRICT_TIMEBLOCK', 'TOP_3_PRIORITY', 'GENTLE_REMINDER']);
 export const ThemeEnum = z.enum([
   'PASTEL_CREAM',
   'PASTEL_MATCHA',
@@ -25,6 +28,9 @@ export const ThemeEnum = z.enum([
 export type AIVibe = z.infer<typeof AIVibeEnum>;
 export type Profession = z.infer<typeof ProfessionEnum>;
 export type AiProvider = z.infer<typeof AiProviderEnum>;
+export type EnergyPeak = z.infer<typeof EnergyPeakEnum>;
+export type BreakPreference = z.infer<typeof BreakPreferenceEnum>;
+export type PlanningStyle = z.infer<typeof PlanningStyleEnum>;
 
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -70,6 +76,14 @@ export const chatRequestSchema = z
     vibe: AIVibeEnum.optional(),
     profession: ProfessionEnum.optional(),
     customRoleTitle: z.string().trim().max(80).nullable().optional(),
+    companionName: z.string().trim().min(1).max(40).optional(),
+    companionPersona: z.string().trim().min(1).max(120).optional(),
+    userAddressing: z.string().trim().min(1).max(40).optional(),
+    energyPeak: EnergyPeakEnum.optional(),
+    breakPreference: BreakPreferenceEnum.optional(),
+    planningStyle: PlanningStyleEnum.optional(),
+    topPriorities: z.array(z.string().trim().min(1).max(80)).max(8).optional(),
+    dailyBriefingNote: z.string().trim().max(400).optional(),
     aiProvider: AiProviderEnum.optional(),
     localAiUrl: z.string().trim().url().max(300).optional(),
     localAiModel: z.string().trim().min(1).max(120).optional(),
@@ -104,6 +118,14 @@ export const updateSettingsSchema = z.object({
   aiVibe: AIVibeEnum.optional(),
   profession: ProfessionEnum.optional(),
   customRoleTitle: z.string().trim().max(80).nullable().optional(),
+  companionName: z.string().trim().min(1).max(40).optional(),
+  companionPersona: z.string().trim().min(1).max(120).optional(),
+  userAddressing: z.string().trim().min(1).max(40).optional(),
+  energyPeak: EnergyPeakEnum.optional(),
+  breakPreference: BreakPreferenceEnum.optional(),
+  planningStyle: PlanningStyleEnum.optional(),
+  topPriorities: z.array(z.string().trim().min(1).max(80)).max(8).optional(),
+  dailyBriefingNote: z.string().trim().max(400).optional(),
   aiProvider: AiProviderEnum.optional(),
   localAiUrl: z.string().trim().url().max(300).optional(),
   localAiModel: z.string().trim().min(1).max(120).optional(),
@@ -148,6 +170,10 @@ export const autoScheduleSchema = z.object({
   workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   dailyFocusGoal: z.number().int().min(1).max(20).optional(),
+  energyPeak: EnergyPeakEnum.optional(),
+  breakPreference: BreakPreferenceEnum.optional(),
+  planningStyle: PlanningStyleEnum.optional(),
+  dailyBriefingNote: z.string().trim().max(400).optional(),
 });
 
 export const abortRequestSchema = z.object({

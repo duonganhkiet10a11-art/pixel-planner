@@ -1,4 +1,9 @@
-import type { Profession, TaskCategory, TaskPriority, UserSetting } from '../types/models';
+import type {
+  Profession,
+  TaskCategory,
+  TaskPriority,
+  UserSetting,
+} from '../types/models';
 
 export interface QuickTaskTemplate {
   title: string;
@@ -29,6 +34,14 @@ export const DEFAULT_USER_SETTING: UserSetting = {
   aiVibe: 'IT_CODER',
   profession: 'IT_DEV',
   customRoleTitle: null,
+  companionName: 'Claude',
+  companionPersona: 'Điềm tĩnh chuẩn Claude',
+  userAddressing: 'Mình – Bạn',
+  energyPeak: 'MORNING',
+  breakPreference: 'DEEP_50_10',
+  planningStyle: 'STRICT_TIMEBLOCK',
+  topPriorities: ['Tăng hiệu suất công việc'],
+  dailyBriefingNote: '',
   aiProvider: 'freellmapi',
   localAiUrl: 'http://localhost:3002/v1',
   localAiModel: 'auto',
@@ -48,7 +61,7 @@ export const PROFESSION_OPTIONS: Record<Profession, ClientProfessionOption> = {
     shortLabel: 'IT / Dev',
     description: 'Ưu tiên Deep Work, Sprint, PR & Deploy mượt mà',
     keywords: 'Sprint · PR · Deploy',
-    greeting: 'Chào Dev bro! Cùng giữ mạch Deep Work & ship sạch sprint hôm nay nhé.',
+    greeting: 'Cùng giữ nhịp tập trung sâu và hoàn thành gọn các đầu việc ưu tiên hôm nay.',
     promptChips: [
       'Xếp ưu tiên & time-block sprint hôm nay giúp tôi',
       'Task nào dễ thành blocker cần debug hoặc ship trước?',
@@ -120,7 +133,7 @@ export const PROFESSION_OPTIONS: Record<Profession, ClientProfessionOption> = {
     shortLabel: 'Fitness',
     description: 'Cân bằng công việc, lịch tập, Macro & Streak kỷ luật',
     keywords: 'Set · Cardio · Recovery',
-    greeting: 'Năng lượng bùng nổ nào chiến hữu! Giữ vững chuỗi kỷ luật từ việc làm tới phòng tập!',
+    greeting: 'Giữ vững nhịp sinh học, cân bằng tập luyện, dinh dưỡng và công việc hôm nay.',
     promptChips: [
       'Sắp xếp khung giờ tập luyện, ăn uống & công việc chính',
       'Việc nào giúp giữ vững streak kỷ luật hôm nay?',

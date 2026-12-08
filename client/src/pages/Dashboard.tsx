@@ -219,6 +219,9 @@ export function Dashboard() {
                   <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 space-y-4 lg:sticky lg:top-20 lg:block`}>
                     <CompanionChatCard
                       vibe={activeSettings.aiVibe}
+                      companionName={activeSettings.companionName}
+                      companionPersona={activeSettings.companionPersona}
+                      userAddressing={activeSettings.userAddressing}
                       profession={activeSettings.profession}
                       customRoleTitle={activeSettings.customRoleTitle}
                       aiProvider={activeSettings.aiProvider}
@@ -230,8 +233,8 @@ export function Dashboard() {
                       isAgentExecuting={isAgentExecuting}
                       agentStage={agentStage}
                       latestReceipt={latestReceipt}
-                      onChangeVibe={(aiVibe) => handleUpdateSettings({ aiVibe })}
                       onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
+                      onOpenStudio={() => setOnboardingOpen(true)}
                       onSendMessage={handleSendMessage}
                       onAbortAgent={handleAbortAgent}
                       onUndoAgent={handleUndoAgent}

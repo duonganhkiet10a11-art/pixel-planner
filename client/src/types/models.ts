@@ -3,6 +3,9 @@ export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 export type RepeatType = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 export type AIVibe = 'IT_CODER' | 'GYMER_BRO';
 export type AIProvider = 'gemini' | 'freellmapi' | 'ollama';
+export type EnergyPeak = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT_OWL';
+export type BreakPreference = 'POMODORO_25_5' | 'DEEP_50_10' | 'FLEXIBLE';
+export type PlanningStyle = 'STRICT_TIMEBLOCK' | 'TOP_3_PRIORITY' | 'GENTLE_REMINDER';
 export type Profession =
   | 'IT_DEV'
   | 'BUSINESS_BA'
@@ -57,6 +60,14 @@ export interface UserSetting {
   aiVibe: AIVibe;
   profession: Profession;
   customRoleTitle: string | null;
+  companionName: string;
+  companionPersona: string;
+  userAddressing: string;
+  energyPeak: EnergyPeak;
+  breakPreference: BreakPreference;
+  planningStyle: PlanningStyle;
+  topPriorities: string[];
+  dailyBriefingNote: string;
   aiProvider: AIProvider;
   localAiUrl: string;
   localAiModel: string;

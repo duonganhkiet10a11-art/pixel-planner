@@ -1,19 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma, getVietnamToday } from '../lib/prisma';
 import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../lib/socket';
-import {
-  abortRequestSchema,
-  autoScheduleSchema,
-  chatRequestSchema,
-  type AiProvider,
-} from '../schemas/apiSchemas';
-import {
-  getTodayDate,
-  restoreLatestSnapshot,
-  runTimeBlockSchedule,
-  type AgentExecutionContext,
-  type AgentTraceStep,
-} from '../services/agentTools';
+import { abortRequestSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
+import { getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
 import { runAiAgent } from '../services/aiAgentEngine';
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
 
@@ -29,16 +18,9 @@ function normalizeProvider(val?: string | null): AiProvider {
 // GET /api/ai/prompts
 aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction) => {
   try {
-    const setting = await prisma.userSetting.upsert({
-      where: { id: 1 },
-      update: {},
-      create: { id: 1 },
-    });
+    const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const active = getProfessionMeta(setting);
-    res.json({
-      active,
-      profiles: PROFESSION_PROFILES,
-    });
+    res.json({ active, profiles: PROFESSION_PROFILES });
   } catch (err) {
     next(err);
   }
@@ -113,8 +95,15 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
 
     const profileContext = {
       profession: parsed.profession ?? setting.profession,
-      customRoleTitle:
-        parsed.customRoleTitle !== undefined ? parsed.customRoleTitle : setting.customRoleTitle,
+      customRoleTitle: parsed.customRoleTitle !== undefined ? parsed.customRoleTitle : setting.customRoleTitle,
+      companionName: parsed.companionName ?? setting.companionName,
+      companionPersona: parsed.companionPersona ?? setting.companionPersona,
+      userAddressing: parsed.userAddressing ?? setting.userAddressing,
+      energyPeak: parsed.energyPeak ?? setting.energyPeak,
+      breakPreference: parsed.breakPreference ?? setting.breakPreference,
+      planningStyle: parsed.planningStyle ?? setting.planningStyle,
+      topPriorities: parsed.topPriorities ?? setting.topPriorities,
+      dailyBriefingNote: parsed.dailyBriefingNote ?? setting.dailyBriefingNote,
       workStartHour: parsed.workStartHour ?? setting.workStartHour,
       workEndHour: parsed.workEndHour ?? setting.workEndHour,
       dailyFocusGoal: parsed.dailyFocusGoal ?? setting.dailyFocusGoal,
@@ -209,8 +198,15 @@ aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFu
       today: targetDate,
       profile: {
         profession: parsed.profession ?? setting.profession,
-        customRoleTitle:
-          parsed.customRoleTitle !== undefined ? parsed.customRoleTitle : setting.customRoleTitle,
+        customRoleTitle: parsed.customRoleTitle !== undefined ? parsed.customRoleTitle : setting.customRoleTitle,
+        companionName: setting.companionName,
+        companionPersona: setting.companionPersona,
+        userAddressing: setting.userAddressing,
+        energyPeak: parsed.energyPeak ?? setting.energyPeak,
+        breakPreference: parsed.breakPreference ?? setting.breakPreference,
+        planningStyle: parsed.planningStyle ?? setting.planningStyle,
+        topPriorities: setting.topPriorities,
+        dailyBriefingNote: parsed.dailyBriefingNote ?? setting.dailyBriefingNote,
         workStartHour: parsed.workStartHour ?? setting.workStartHour,
         workEndHour: parsed.workEndHour ?? setting.workEndHour,
         dailyFocusGoal: parsed.dailyFocusGoal ?? setting.dailyFocusGoal,

@@ -56,12 +56,12 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 });
 
 export function ChatInputForm({
-  professionLabel,
+  companionName,
   disabled,
   onTypingChange,
   onSubmitText,
 }: {
-  professionLabel: string;
+  companionName: string;
   disabled: boolean;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
@@ -131,8 +131,8 @@ export function ChatInputForm({
         onChange={(e) => handleDraftChange(e.target.value)}
         placeholder={
           disabled
-            ? 'Agent đang thực thi lệnh, vui lòng chờ...'
-            : `Ra lệnh cho Trợ lý ${professionLabel}... (Ctrl+K)`
+            ? `${companionName} đang thực thi lệnh, vui lòng chờ...`
+            : `Trò chuyện hoặc giao việc cho ${companionName}... (Ctrl+K)`
         }
         className="min-h-[44px] min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[40px]"
       />

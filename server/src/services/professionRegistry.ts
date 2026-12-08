@@ -1,5 +1,5 @@
 import type { Task } from '@prisma/client';
-import type { AIVibe, Profession } from '../schemas/apiSchemas';
+import type { Profession } from '../schemas/apiSchemas';
 
 export type TaskCategoryType = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
 export type TaskPriorityType = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -7,6 +7,14 @@ export type TaskPriorityType = 'LOW' | 'MEDIUM' | 'HIGH';
 export interface UserProfileContext {
   profession?: string | null;
   customRoleTitle?: string | null;
+  companionName?: string | null;
+  companionPersona?: string | null;
+  userAddressing?: string | null;
+  energyPeak?: string | null;
+  breakPreference?: string | null;
+  planningStyle?: string | null;
+  topPriorities?: string | string[] | null;
+  dailyBriefingNote?: string | null;
   workStartHour?: string | null;
   workEndHour?: string | null;
   dailyFocusGoal?: number | null;
@@ -48,11 +56,7 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     defaultCategory: 'WORK',
     priorityRules: 'HIGH cho blocker/bug/deploy/feature chính; MEDIUM cho PR review & refactor; LOW cho dọn docs.',
     guidance: 'Ưu tiên Deep Work 75-90 phút không gián đoạn; gom PR review & standup vào đầu hoặc cuối khung giờ.',
-    promptChips: [
-      'Xếp ưu tiên & time-block sprint hôm nay giúp tôi',
-      'Task nào dễ thành blocker cần debug hoặc ship trước?',
-      'Chia khung giờ code tập trung & review PR hợp lý',
-    ],
+    promptChips: ['Xếp ưu tiên & time-block sprint hôm nay giúp tôi', 'Task nào dễ thành blocker cần xử lý trước?', 'Chia khung giờ tập trung & review PR hợp lý'],
     tagRules: [
       { pattern: /bug|fix|hotfix|crash|deploy|prod/i, tag: 'Debug/Deploy', category: 'WORK', priority: 'HIGH' },
       { pattern: /code|api|feature|dev|sprint|pr|review/i, tag: 'Deep Work', category: 'WORK', priority: 'HIGH' },
@@ -71,11 +75,7 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     defaultCategory: 'WORK',
     priorityRules: 'HIGH cho deadline stakeholder, chốt SRS & UAT; MEDIUM cho họp sync/báo cáo KPI; LOW cho lưu biên bản.',
     guidance: 'Tách rõ khung giờ phân tích nghiệp vụ/viết SRS khỏi giờ họp stakeholder và theo dõi action item.',
-    promptChips: [
-      'Chia khung giờ viết SRS & xử lý việc stakeholder hôm nay',
-      'Sắp xếp thứ tự ưu tiên theo mức độ ảnh hưởng KPI',
-      'Rà soát blocker & đề xuất lịch bàn giao trong ngày',
-    ],
+    promptChips: ['Chia khung giờ viết SRS & xử lý việc stakeholder hôm nay', 'Sắp xếp thứ tự ưu tiên theo mức độ ảnh hưởng KPI', 'Rà soát blocker & đề xuất lịch bàn giao trong ngày'],
     tagRules: [
       { pattern: /srs|uat|kpi|stakeholder|khách hàng|hợp đồng/i, tag: 'Stakeholder', category: 'WORK', priority: 'HIGH' },
       { pattern: /họp|sync|báo cáo|roadmap|milestone/i, tag: 'Điều phối', category: 'WORK', priority: 'MEDIUM' },
@@ -92,12 +92,8 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     defaultBreakMinutes: 10,
     defaultCategory: 'STUDY',
     priorityRules: 'HIGH cho bài tập sắp hạn/thi cử; MEDIUM cho đọc giáo trình & flashcard; LOW cho sắp tài liệu.',
-    guidance: 'Chia nhỏ thành phiên Pomodoro 50/10; đẩy môn khó hoặc bài sắp hạn lên khung giờ tỉnh táo nhất.',
-    promptChips: [
-      'Lập lịch Pomodoro & time-block ôn thi hôm nay',
-      'Deadline hoặc môn học nào nên ưu tiên xử lý trước?',
-      'Gợi ý phân bổ giờ học nhẹ nhàng tránh quá tải',
-    ],
+    guidance: 'Chia nhỏ thành phiên tập trung 50/10; đẩy môn khó hoặc bài sắp hạn lên khung giờ tỉnh táo nhất.',
+    promptChips: ['Lập lịch Pomodoro & time-block ôn thi hôm nay', 'Deadline hoặc môn học nào nên ưu tiên xử lý trước?', 'Gợi ý phân bổ giờ học nhẹ nhàng tránh quá tải'],
     tagRules: [
       { pattern: /thi|exam|nộp|deadline|tiểu luận|đồ án/i, tag: 'Deadline Học tập', category: 'STUDY', priority: 'HIGH' },
       { pattern: /ôn|học|flashcard|đọc|bài giảng|pomodoro/i, tag: 'Ôn tập', category: 'STUDY', priority: 'MEDIUM' },
@@ -115,11 +111,7 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     defaultCategory: 'WORK',
     priorityRules: 'HIGH cho chốt brief & bàn giao bản final; MEDIUM cho concept/draft; LOW cho gom moodboard.',
     guidance: 'Dành giờ năng lượng sáng tạo cao cho ideation/concept; gom chỉnh sửa chi tiết và xuất file vào cuối buổi.',
-    promptChips: [
-      'Chia khung giờ giữ Flow State & hoàn thiện Concept',
-      'Xếp thứ tự task từ Moodboard đến Polish hợp lý',
-      'Gợi ý cách bắt đầu nhanh khi bị bí ý tưởng sáng tạo',
-    ],
+    promptChips: ['Chia khung giờ giữ Flow State & hoàn thiện Concept', 'Xếp thứ tự task từ Moodboard đến Polish hợp lý', 'Gợi ý cách bắt đầu nhanh khi bị bí ý tưởng sáng tạo'],
     tagRules: [
       { pattern: /brief|chốt|bàn giao|final|client|concept/i, tag: 'Concept/Bàn giao', category: 'WORK', priority: 'HIGH' },
       { pattern: /moodboard|draft|vẽ|thiết kế|edit|polish/i, tag: 'Flow State', category: 'WORK', priority: 'MEDIUM' },
@@ -127,21 +119,17 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
   },
   FITNESS_LIFESTYLE: {
     id: 'FITNESS_LIFESTYLE',
-    label: 'Fitness / Sức khỏe & Lối sống',
-    terminology: 'Set, Rep, Cardio, Recovery, Hydration, Macro, Streak',
-    vocabulary: ['Set', 'Rep', 'Cardio', 'Recovery', 'Hydration', 'Macro', 'Streak'],
+    label: 'Sức khỏe & Lối sống',
+    terminology: 'Vận động, Cardio, Recovery, Hydration, Dinh dưỡng, Nhịp sinh học',
+    vocabulary: ['Vận động', 'Cardio', 'Recovery', 'Hydration', 'Dinh dưỡng', 'Nhịp sinh học'],
     defaultWorkStartHour: '06:30',
     defaultWorkEndHour: '21:00',
     defaultBlockMinutes: 45,
     defaultBreakMinutes: 15,
     defaultCategory: 'HEALTH',
     priorityRules: 'HIGH cho buổi tập chính & dinh dưỡng trọng tâm; MEDIUM cho cardio/chuẩn bị bữa; LOW cho giãn cơ.',
-    guidance: 'Cân đối nhịp sinh học giữa giờ vận động, chuẩn bị dinh dưỡng Macro và thời gian phục hồi cơ thể.',
-    promptChips: [
-      'Sắp xếp khung giờ tập luyện, ăn uống & công việc chính',
-      'Việc nào giúp giữ vững streak kỷ luật hôm nay?',
-      'Đề xuất lịch nhẹ nhàng cân bằng năng lượng cuối ngày',
-    ],
+    guidance: 'Cân đối nhịp sinh học giữa giờ vận động, chuẩn bị dinh dưỡng và thời gian phục hồi cơ thể.',
+    promptChips: ['Sắp xếp khung giờ tập luyện, ăn uống & công việc chính', 'Việc nào giúp giữ vững nhịp kỷ luật hôm nay?', 'Đề xuất lịch nhẹ nhàng cân bằng năng lượng cuối ngày'],
     tagRules: [
       { pattern: /tập|gym|chạy|cardio|squat|workout/i, tag: 'Vận động', category: 'HEALTH', priority: 'HIGH' },
       { pattern: /ăn|macro|protein|nước|ngủ|giãn cơ|recovery/i, tag: 'Dinh dưỡng/Phục hồi', category: 'HEALTH', priority: 'MEDIUM' },
@@ -159,11 +147,7 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     defaultCategory: 'WORK',
     priorityRules: 'HIGH cho cấp cứu, hội chẩn, khám lâm sàng & y lệnh gấp; MEDIUM cho cận lâm sàng & bệnh án; LOW cho đọc y khoa.',
     guidance: 'Ưu tiên an toàn người bệnh: xếp giao ban và khám lâm sàng vào đầu giờ sáng, tách khối bệnh án và nghỉ giữa ca.',
-    promptChips: [
-      'Sắp xếp khung giờ khám bệnh, hội chẩn & cập nhật bệnh án',
-      'Ca bệnh hoặc y lệnh nào cần ưu tiên xử lý trước?',
-      'Chia lịch ca trực & thời gian nghỉ phục hồi hợp lý',
-    ],
+    promptChips: ['Sắp xếp khung giờ khám bệnh, hội chẩn & cập nhật bệnh án', 'Ca bệnh hoặc y lệnh nào cần ưu tiên xử lý trước?', 'Chia lịch ca trực & thời gian nghỉ phục hồi hợp lý'],
     tagRules: [
       { pattern: /cấp cứu|hội chẩn|y lệnh|khám|phẫu thuật|ca trực|giao ban/i, tag: 'Lâm sàng/Khám chữa', category: 'WORK', priority: 'HIGH' },
       { pattern: /bệnh án|cận lâm sàng|xét nghiệm|đơn thuốc|tái khám/i, tag: 'Hồ sơ bệnh án', category: 'WORK', priority: 'MEDIUM' },
@@ -182,11 +166,7 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     defaultCategory: 'WORK',
     priorityRules: 'HIGH cho việc có hạn chót hoặc tác động mục tiêu chính; MEDIUM cho phối hợp; LOW cho hành chính.',
     guidance: 'Tập trung xử lý nhóm việc đòn bẩy cao trong khung giờ vàng và gom việc hành chính vào cuối ngày.',
-    promptChips: [
-      'Phân tích công việc & chia khung giờ làm việc hôm nay',
-      'Đề xuất 3 việc ưu tiên cao nhất cần làm ngay',
-      'Tổng kết tiến độ & điều chỉnh lịch thời gian còn lại',
-    ],
+    promptChips: ['Phân tích công việc & chia khung giờ làm việc hôm nay', 'Đề xuất 3 việc ưu tiên cao nhất cần làm ngay', 'Tổng kết tiến độ & điều chỉnh lịch thời gian còn lại'],
     tagRules: [
       { pattern: /gấp|khẩn|hạn|deadline|quan trọng|trình|nộp/i, tag: 'Trọng tâm', category: 'WORK', priority: 'HIGH' },
       { pattern: /họp|gặp|gọi|trao đổi|kiểm tra/i, tag: 'Phối hợp', category: 'WORK', priority: 'MEDIUM' },
@@ -194,10 +174,23 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
   },
 };
 
-export const VIBE_TONES: Record<AIVibe, string> = {
-  IT_CODER: 'Giọng điệu thân thiện, thông minh, súc tích, thực tế và tôn trọng đúng ngữ cảnh chuyên môn.',
-  GYMER_BRO: 'Giọng điệu năng lượng cao, quyết đoán, truyền lửa kỷ luật từng bước nhưng vẫn chuẩn mực nghề nghiệp.',
+export const VIBE_TONES: Record<string, string> = {
+  IT_CODER: 'Điềm tĩnh, súc tích, thấu hiểu ngữ cảnh.',
+  GYMER_BRO: 'Ấm áp, tích cực, khích lệ nhịp nhàng.',
 };
+
+export function parseTopPriorities(raw?: string | string[] | null): string[] {
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      return raw.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  return [];
+}
 
 export function normalizeProfession(val?: string | null): Profession {
   return val && val in PROFESSION_PROFILES ? (val as Profession) : 'IT_DEV';
@@ -213,10 +206,7 @@ export function getProfessionMeta(profile?: UserProfileContext): ProfessionMeta 
   return base;
 }
 
-export function inferProfessionTaskMeta(
-  title: string,
-  profile?: UserProfileContext
-): { category: TaskCategoryType; priority: TaskPriorityType; labels: string[] } {
+export function inferProfessionTaskMeta(title: string, profile?: UserProfileContext): { category: TaskCategoryType; priority: TaskPriorityType; labels: string[] } {
   const meta = getProfessionMeta(profile);
   let category: TaskCategoryType = meta.defaultCategory;
   let priority: TaskPriorityType = 'MEDIUM';
@@ -232,57 +222,58 @@ export function inferProfessionTaskMeta(
   return { category, priority, labels: Array.from(labels) };
 }
 
-export function buildDynamicSystemPrompt(vibe: AIVibe, profile?: UserProfileContext): string {
+export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileContext): string {
   const meta = getProfessionMeta(profile);
+  const name = profile?.companionName?.trim() || 'Claude';
+  const persona = profile?.companionPersona?.trim() || 'Điềm tĩnh chuẩn Claude';
+  const addressing = profile?.userAddressing?.trim() || 'Mình – Bạn';
+  const energy = profile?.energyPeak || 'MORNING';
+  const brk = profile?.breakPreference || 'DEEP_50_10';
+  const style = profile?.planningStyle || 'STRICT_TIMEBLOCK';
+  const priorities = parseTopPriorities(profile?.topPriorities);
+  const note = profile?.dailyBriefingNote?.trim();
   const start = profile?.workStartHour || meta.defaultWorkStartHour;
   const end = profile?.workEndHour || meta.defaultWorkEndHour;
   const focusGoal = profile?.dailyFocusGoal || 4;
+
   return [
-    'Bạn là Trợ lý AI điều phối công việc tự hành trong Pixel Planner.',
-    VIBE_TONES[vibe] ?? VIBE_TONES.IT_CODER,
-    `Ngành nghề/vai trò hiện tại: "${meta.label}".`,
-    `Chỉ sử dụng từ vựng phù hợp ngành này (${meta.terminology}); tuyệt đối không dùng thuật ngữ của ngành khác.`,
-    `Khung giờ năng suất chính: ${start}–${end} (mục tiêu ${focusGoal} phiên tập trung/ngày, mỗi phiên ~${meta.defaultBlockMinutes} phút).`,
-    `Quy tắc ưu tiên: ${meta.priorityRules}`,
-    `Nguyên tắc điều phối: ${meta.guidance}`,
-    'Luôn phản hồi bằng tiếng Việt tự nhiên, ngắn gọn, rõ ràng.',
-  ].join(' ');
+    `Bạn là ${name} — người bạn AI đồng hành cá nhân hóa trong Pixel Planner.`,
+    `Phong cách giao tiếp: ${persona}. Cách xưng hô bắt buộc: ${addressing}.`,
+    `Lĩnh vực/vai trò người dùng: "${meta.label}". Chỉ dùng từ vựng phù hợp (${meta.terminology}); tuyệt đối không dùng thuật ngữ của ngành khác.`,
+    `Khung giờ làm việc: ${start}–${end}, mục tiêu ${focusGoal} phiên tập trung/ngày. Đỉnh năng lượng: ${energy}. Nhịp nghỉ: ${brk}. Phong cách xếp lịch: ${style}.`,
+    priorities.length > 0 ? `Mục tiêu ưu tiên hiện tại: ${priorities.join(', ')}.` : '',
+    note ? `Ràng buộc/thói quen hằng ngày của người dùng (bắt buộc tuân thủ khi xếp lịch): ${note}.` : '',
+    `Quy tắc ưu tiên: ${meta.priorityRules} ${meta.guidance}`,
+    'Luôn phản hồi bằng tiếng Việt tự nhiên, tinh tế, súc tích và chuẩn mực chuyên môn.',
+  ].filter(Boolean).join(' ');
 }
 
-export function toMinutes(hhmm: string): number {
+export const toMinutes = (hhmm: string): number => {
   const [h, m] = hhmm.split(':').map(Number);
   return Number.isNaN(h) || Number.isNaN(m) ? 540 : h * 60 + m;
-}
+};
 
-export function fromMinutes(total: number): string {
+export const fromMinutes = (total: number): string => {
   const clamped = Math.max(0, Math.min(23 * 60 + 55, total));
   return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
-}
+};
 
-export function buildOfflineTimeBlockPlan(
-  pendingTasks: Task[],
-  completedCount: number,
-  totalCount: number,
-  profile?: UserProfileContext
-): string {
+export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: number, totalCount: number, profile?: UserProfileContext): string {
   const meta = getProfessionMeta(profile);
+  const name = profile?.companionName?.trim() || 'Claude';
   const startMin = toMinutes(profile?.workStartHour || meta.defaultWorkStartHour);
   const endMin = Math.max(startMin + 90, toMinutes(profile?.workEndHour || meta.defaultWorkEndHour));
-  const focusGoal = profile?.dailyFocusGoal || 4;
   if (pendingTasks.length === 0) {
-    return `[${meta.label}] Tiến độ ${completedCount}/${totalCount} việc đã hoàn tất! Bạn sẵn sàng nghỉ ngơi hoặc thêm việc cho khung ${fromMinutes(startMin)}–${fromMinutes(endMin)}.`;
+    return `[${name} · ${meta.label}] Tiến độ ${completedCount}/${totalCount} việc đã hoàn tất gọn gàng!`;
   }
   const weight: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
-  const sorted = [...pendingTasks].sort((a, b) => (weight[b.priority] ?? 1) - (weight[a.priority] ?? 1) || (a.dueTime ?? '99:99').localeCompare(b.dueTime ?? '99:99'));
-  const maxSlots = Math.min(sorted.length, Math.max(3, focusGoal));
-  const blockLen = Math.max(30, Math.min(meta.defaultBlockMinutes, Math.floor((endMin - startMin) / maxSlots)));
+  const sorted = [...pendingTasks].sort((a, b) => (weight[b.priority] ?? 1) - (weight[a.priority] ?? 1));
   let cursor = startMin;
-  const lines = sorted.slice(0, maxSlots).map((task, idx) => {
-    const slotStart = task.dueTime || fromMinutes(cursor);
-    const slotStartMin = toMinutes(slotStart);
-    const slotEnd = fromMinutes(slotStartMin + blockLen);
-    if (!task.dueTime) cursor = Math.min(endMin, slotStartMin + blockLen + meta.defaultBreakMinutes);
-    return `${idx + 1}. [${slotStart}–${slotEnd}] "${task.title}" (${task.priority})`;
+  const lines = sorted.slice(0, profile?.dailyFocusGoal || 4).map((t, i) => {
+    const s = t.dueTime || fromMinutes(cursor);
+    const e = fromMinutes(toMinutes(s) + meta.defaultBlockMinutes);
+    if (!t.dueTime) cursor = Math.min(endMin, toMinutes(s) + meta.defaultBlockMinutes + meta.defaultBreakMinutes);
+    return `${i + 1}. [${s}–${e}] "${t.title}" (${t.priority})`;
   });
-  return [`Gợi ý Time-blocking (${meta.label} · ${focusGoal} phiên):`, ...lines].join('\n');
+  return [`Lịch đề xuất từ ${name} (${meta.label}):`, ...lines].join('\n');
 }

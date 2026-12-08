@@ -1,6 +1,7 @@
 import { Check, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../styles/themes';
-import type { AIVibe, PastelTheme, UserSetting } from '../types/models';
+import type { PastelTheme, UserSetting } from '../types/models';
+import { COMPANION_PERSONA_PRESETS } from '../utils/companionPresets';
 import { soundManager } from '../utils/soundManager';
 import { BottomSheetModal } from './ui';
 
@@ -17,19 +18,6 @@ export function SettingsModal({
   onClose,
   onUpdate,
 }: SettingsModalProps) {
-  const vibes: { id: AIVibe; title: string; desc: string }[] = [
-    {
-      id: 'IT_CODER',
-      title: 'Điềm tĩnh · Súc tích',
-      desc: 'Trợ lý chuyên môn rõ ràng, thực tế, tôn trọng ngữ cảnh ngành',
-    },
-    {
-      id: 'GYMER_BRO',
-      title: 'Nhiệt huyết · Truyền lửa',
-      desc: 'Trợ lý năng lượng cao, khích lệ kỷ luật từng chặng',
-    },
-  ];
-
   return (
     <BottomSheetModal
       open={open}
@@ -86,31 +74,27 @@ export function SettingsModal({
           </div>
         </div>
 
-        {/* AI Vibe */}
+        {/* Custom AI Companion Persona */}
         <div>
           <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Nhân cách bạn đồng hành AI
+            Phong cách {settings.companionName || 'Claude'}
           </h3>
-          <div className="grid grid-cols-2 gap-2.5">
-            {vibes.map((item) => {
-              const active = settings.aiVibe === item.id;
+          <div className="grid grid-cols-1 gap-2.5">
+            {COMPANION_PERSONA_PRESETS.map((item) => {
+              const active = settings.companionPersona === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => void onUpdate({ aiVibe: item.id })}
+                  onClick={() => void onUpdate({ companionPersona: item.id })}
                   className={`rounded-2xl border p-3.5 text-left transition-all ${
                     active
                       ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]'
                       : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)]/80 hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  <div className="text-sm font-semibold text-[var(--text-primary)]">
-                    {item.title}
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">
-                    {item.desc}
-                  </p>
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">{item.id}</div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-muted)]">{item.desc}</p>
                 </button>
               );
             })}

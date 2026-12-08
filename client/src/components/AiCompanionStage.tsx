@@ -12,6 +12,7 @@ export type CompanionState =
 
 export interface AiCompanionStageProps {
   vibe: AIVibe;
+  companionName?: string;
   professionLabel?: string;
   welcomeGreeting?: string;
   isUserTyping?: boolean;
@@ -39,6 +40,7 @@ const CONFETTI_OFFSETS = [
 
 export function AiCompanionStage({
   vibe,
+  companionName,
   professionLabel,
   welcomeGreeting,
   isUserTyping = false,
@@ -210,7 +212,8 @@ export function AiCompanionStage({
           dot
           className="shrink-0 whitespace-nowrap"
         >
-          {professionLabel || 'Trợ lý AI'}
+          {companionName || 'Claude'}
+          {professionLabel ? ` · ${professionLabel}` : ''}
         </SpotlightBadge>
 
         <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">

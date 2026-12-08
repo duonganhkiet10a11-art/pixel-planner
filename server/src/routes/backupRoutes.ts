@@ -41,10 +41,17 @@ backupRouter.post('/import', requireAccessPin, async (req: Request, res: Respons
     const summary = await prisma.$transaction(async (tx) => {
       let updatedSettings = null;
       if (parsed.settings) {
+        const { topPriorities, ...restSettings } = parsed.settings;
+        const dbSettings = {
+          ...restSettings,
+          ...(topPriorities !== undefined
+            ? { topPriorities: JSON.stringify(topPriorities) }
+            : {}),
+        };
         updatedSettings = await tx.userSetting.upsert({
           where: { id: 1 },
-          update: parsed.settings,
-          create: { id: 1, ...parsed.settings },
+          update: dbSettings,
+          create: { id: 1, ...dbSettings },
         });
       }
 

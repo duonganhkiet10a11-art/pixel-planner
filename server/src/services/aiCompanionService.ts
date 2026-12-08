@@ -26,13 +26,7 @@ async function pickFallbackQuote(vibe: AIVibe, context: string): Promise<string>
   if (quotes.length > 0) {
     return quotes[Math.floor(Math.random() * quotes.length)].content;
   }
-  const anyVibeQuotes = await prisma.motivationQuote.findMany({ where: { vibe } });
-  if (anyVibeQuotes.length > 0) {
-    return anyVibeQuotes[Math.floor(Math.random() * anyVibeQuotes.length)].content;
-  }
-  return vibe === 'GYMER_BRO'
-    ? 'Quá cháy chiến hữu ơi! Giữ vững kỷ luật và chinh phục thêm 1 rep cuối nào!'
-    : 'Compile thành công rồi bro! Giữ nhịp độ này để bứt phá mục tiêu hôm nay nhé!';
+  return 'Tuyệt vời! Bạn vừa hoàn thành thêm một bước quan trọng, giữ vững nhịp độ tích cực nhé.';
 }
 
 export async function generateTaskPraise(

@@ -104,10 +104,8 @@ async function processDailyBriefs(): Promise<void> {
       setting
     );
 
-    const title =
-      setting.aiVibe === 'GYMER_BRO'
-        ? `☀️ Khởi động ngày mới · ${todayCount} set cần chiến`
-        : `☀️ Sprint sáng nay · ${todayCount} task đang chờ`;
+    const companion = setting.companionName?.trim() || 'Claude';
+    const title = `${companion} · Khởi động ngày mới · ${todayCount} việc đang chờ`;
 
     const msg = await prisma.chatMessage.create({
       data: {
@@ -150,10 +148,8 @@ async function processDailyBriefs(): Promise<void> {
       setting
     );
 
-    const title =
-      setting.aiVibe === 'GYMER_BRO'
-        ? `🌙 Tổng kết buổi tập · ${completedCount}/${totalCount} rep`
-        : `🌙 Retro cuối ngày · ${completedCount}/${totalCount} task`;
+    const companion = setting.companionName?.trim() || 'Claude';
+    const title = `${companion} · Tổng kết cuối ngày · ${completedCount}/${totalCount} việc`;
 
     const msg = await prisma.chatMessage.create({
       data: {

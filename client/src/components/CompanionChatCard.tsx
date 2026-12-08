@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   Briefcase,
   ChevronDown,
   ChevronUp,
   Dumbbell,
-  Flame,
   GraduationCap,
   Laptop,
   Palette,
+  SlidersHorizontal,
   Sparkles,
   Stethoscope,
   Trash,
@@ -44,6 +43,9 @@ const PROFESSION_ICONS: Record<Profession, typeof Laptop> = {
 
 interface CompanionChatCardProps {
   vibe: AIVibe;
+  companionName: string;
+  companionPersona: string;
+  userAddressing: string;
   profession?: Profession;
   customRoleTitle?: string | null;
   aiProvider: AIProvider;
@@ -55,8 +57,8 @@ interface CompanionChatCardProps {
   isAgentExecuting: boolean;
   agentStage: AgentStage;
   latestReceipt: AgentReceipt | null;
-  onChangeVibe: (vibe: AIVibe) => Promise<void>;
   onChangeProvider: (provider: AIProvider) => Promise<void>;
+  onOpenStudio: () => void;
   onSendMessage: (content: string) => Promise<void>;
   onAbortAgent: () => Promise<void>;
   onUndoAgent: () => Promise<void>;
@@ -65,6 +67,9 @@ interface CompanionChatCardProps {
 
 export function CompanionChatCard({
   vibe,
+  companionName,
+  companionPersona,
+  userAddressing,
   profession,
   customRoleTitle,
   aiProvider,
@@ -76,8 +81,8 @@ export function CompanionChatCard({
   isAgentExecuting,
   agentStage,
   latestReceipt,
-  onChangeVibe,
   onChangeProvider,
+  onOpenStudio,
   onSendMessage,
   onAbortAgent,
   onUndoAgent,
@@ -87,6 +92,7 @@ export function CompanionChatCard({
   const [mobileExpanded, setMobileExpanded] = useState(true);
   const professionMeta = getProfessionOption(profession, customRoleTitle);
   const RoleIcon = PROFESSION_ICONS[profession ?? 'IT_DEV'] ?? Sparkles;
+  const displayName = companionName.trim() || 'Claude';
 
   useEffect(() => {
     if (expandSignal > 0) setMobileExpanded(true);
@@ -95,7 +101,7 @@ export function CompanionChatCard({
   const latestPreview =
     messages.length > 0
       ? messages[messages.length - 1].content
-      : professionMeta.greeting;
+      : `${displayName}: ${professionMeta.greeting}`;
 
   const sendText = async (text: string) => {
     const trimmed = text.trim();
@@ -106,7 +112,6 @@ export function CompanionChatCard({
 
   return (
     <BentoCard hoverable={false} padding="none" className="flex flex-col gap-3 p-4">
-      {/* Mobile compact collapsible header */}
       <button
         type="button"
         onClick={() => setMobileExpanded((v) => !v)}
@@ -119,7 +124,7 @@ export function CompanionChatCard({
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-              <span className="truncate">Trợ lý {professionMeta.shortLabel}</span>
+              <span className="truncate">{displayName} · {professionMeta.shortLabel}</span>
               <span
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                   providerStatus[aiProvider]?.connected ? 'bg-emerald-500' : 'bg-amber-400'
@@ -143,40 +148,34 @@ export function CompanionChatCard({
           onSelectProvider={(p) => void onChangeProvider(p)}
         />
 
-        <div className="ceramic-surface relative grid grid-cols-2 rounded-full p-1">
-          {(
-            [
-              { id: 'IT_CODER', label: 'Điềm tĩnh', Icon: RoleIcon },
-              { id: 'GYMER_BRO', label: 'Nhiệt huyết', Icon: Flame },
-            ] as const
-          ).map(({ id, label, Icon }) => {
-            const active = vibe === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                disabled={isAgentExecuting}
-                onClick={() => void onChangeVibe(id)}
-                className={`relative flex min-h-[40px] items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold transition-colors duration-150 disabled:opacity-50 sm:min-h-0 ${
-                  active ? 'text-[var(--accent-contrast)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="vibe-segmented-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-full bg-[var(--accent-primary)] shadow-sm"
-                  />
-                )}
-                <Icon className="relative z-10 h-3.5 w-3.5" strokeWidth={1.6} />
-                <span className="relative z-10">{label}</span>
-              </button>
-            );
-          })}
+        {/* Custom AI Companion Persona Strip */}
+        <div className="ceramic-surface flex items-center justify-between gap-2 rounded-2xl px-3 py-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
+              <RoleIcon className="h-4 w-4" strokeWidth={1.6} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-bold text-[var(--text-primary)]">
+                {displayName}
+                <span className="ml-1.5 font-normal text-[var(--text-muted)]">({userAddressing})</span>
+              </div>
+              <div className="truncate text-[11px] text-[var(--text-muted)]">{companionPersona}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={isAgentExecuting}
+            onClick={onOpenStudio}
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45"
+          >
+            <SlidersHorizontal className="h-3 w-3" />
+            <span>Tùy chỉnh</span>
+          </button>
         </div>
 
         <AiCompanionStage
           vibe={vibe}
+          companionName={displayName}
           professionLabel={professionMeta.shortLabel}
           welcomeGreeting={professionMeta.greeting}
           isUserTyping={isChatTyping || externalTyping}
@@ -184,7 +183,7 @@ export function CompanionChatCard({
           celebrateTrigger={celebrateTrigger}
           statusNote={
             isAgentExecuting
-              ? 'Agent đang thực thi...'
+              ? `${displayName} đang thực thi...`
               : externalTyping
                 ? 'Đang ghi chép công việc mới...'
                 : undefined
@@ -212,14 +211,8 @@ export function CompanionChatCard({
         </div>
 
         <ChatMessageStream messages={messages} />
-
         <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
-
-        <AgentActionReceipt
-          receipt={latestReceipt}
-          disabled={isAgentExecuting}
-          onUndo={() => void onUndoAgent()}
-        />
+        <AgentActionReceipt receipt={latestReceipt} disabled={isAgentExecuting} onUndo={() => void onUndoAgent()} />
 
         <div className="flex flex-wrap gap-1.5">
           {professionMeta.promptChips.map((chip) => (
@@ -236,7 +229,7 @@ export function CompanionChatCard({
         </div>
 
         <ChatInputForm
-          professionLabel={professionMeta.shortLabel}
+          companionName={displayName}
           disabled={isAgentExecuting}
           onTypingChange={setIsChatTyping}
           onSubmitText={sendText}

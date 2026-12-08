@@ -84,13 +84,9 @@ pushRouter.post('/test', async (_req: Request, res: Response, next: NextFunction
       create: { id: 1 },
     });
 
-    const isGymer = setting.aiVibe === 'GYMER_BRO';
-    const title = isGymer
-      ? '💪 PT Pixel Planner đã sẵn sàng!'
-      : '💻 Dev Bro Pixel Planner kết nối thành công!';
-    const body = isGymer
-      ? 'Thông báo đẩy hoạt động mượt mà rồi chiến hữu! Vào set kỷ luật ngay hôm nay thôi.'
-      : 'Webhook thông báo đã compile xanh lét không bug! Sẵn sàng nhắc đúng giờ cho ông.';
+    const companion = setting.companionName?.trim() || 'Claude';
+    const title = `${companion} · Pixel Planner đã kết nối thành công!`;
+    const body = `Kênh thông báo đẩy của ${companion} (${setting.companionPersona}) đã sẵn sàng nhắc lịch cho bạn.`;
 
     const result = await sendPushToAll({
       title,

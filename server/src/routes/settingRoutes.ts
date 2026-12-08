@@ -56,6 +56,17 @@ settingRouter.put('/api-key', requireAccessPin, (req: Request, res: Response, ne
   }
 });
 
+function serializeSettings(row: Awaited<ReturnType<typeof prisma.userSetting.upsert>>) {
+  let parsedPriorities: string[] = [];
+  try {
+    const raw = JSON.parse(row.topPriorities || '[]');
+    if (Array.isArray(raw)) parsedPriorities = raw.map(String);
+  } catch {
+    parsedPriorities = [];
+  }
+  return { ...row, topPriorities: parsedPriorities };
+}
+
 // GET /api/settings
 settingRouter.get('/', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -64,7 +75,7 @@ settingRouter.get('/', async (_req: Request, res: Response, next: NextFunction) 
       update: {},
       create: { id: 1 },
     });
-    res.json(settings);
+    res.json(serializeSettings(settings));
   } catch (err) {
     next(err);
   }
@@ -73,14 +84,21 @@ settingRouter.get('/', async (_req: Request, res: Response, next: NextFunction) 
 // PUT /api/settings
 settingRouter.put('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const parsed = updateSettingsSchema.parse(req.body);
+    const { topPriorities, ...rest } = updateSettingsSchema.parse(req.body);
+    const dbData = {
+      ...rest,
+      ...(topPriorities !== undefined
+        ? { topPriorities: JSON.stringify(topPriorities) }
+        : {}),
+    };
     const settings = await prisma.userSetting.upsert({
       where: { id: 1 },
-      update: parsed,
-      create: { id: 1, ...parsed },
+      update: dbData,
+      create: { id: 1, ...dbData },
     });
-    emitSettingsSync(settings);
-    res.json(settings);
+    const out = serializeSettings(settings);
+    emitSettingsSync(out as unknown as typeof settings);
+    res.json(out);
   } catch (err) {
     next(err);
   }

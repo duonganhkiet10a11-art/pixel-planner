@@ -148,7 +148,7 @@ async function run(): Promise<void> {
       body: string;
     }>('/push/test', { method: 'POST' });
     assert.equal(pushStatus, 200);
-    assert.ok(pushRes.title.includes('PT Pixel Planner'));
+    assert.ok(pushRes.title.includes('Pixel Planner'));
     console.log('7. Push Notification test endpoint: PASS');
 
     console.log('ALL E2E FLOW ASSERTIONS PASSED');
