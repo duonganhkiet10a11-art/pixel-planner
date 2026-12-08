@@ -4,6 +4,7 @@ import type { PastelTheme } from '../../types/models';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 import { CrossDevicePwaSection } from './CrossDevicePwaSection';
 import { InteractiveProfessionShowcase } from './InteractiveProfessionShowcase';
+import { PortfolioVideoShowcase } from './PortfolioVideoShowcase';
 
 interface LandingShowcaseProps {
   canReturnToWorkspace: boolean;
@@ -164,6 +165,8 @@ export function LandingShowcase({
             </div>
           </div>
         </BentoCard>
+
+        <PortfolioVideoShowcase />
 
         <InteractiveProfessionShowcase />
 
