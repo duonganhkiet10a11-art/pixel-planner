@@ -31,6 +31,7 @@ WORKDIR /app/server
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0
+ENV DATABASE_URL="file:/app/server/prisma/dev.db"
 
 COPY --from=server-builder /app/server/package*.json ./
 COPY --from=server-builder /app/server/node_modules ./node_modules
@@ -38,8 +39,8 @@ COPY --from=server-builder /app/server/dist ./dist
 COPY --from=server-builder /app/server/prisma ./prisma
 COPY --from=client-builder /app/client/dist /app/client/dist
 
-RUN mkdir -p /app/server/backups
+RUN mkdir -p /app/server/prisma /app/server/backups && chmod -R a+rwX /app/server/prisma /app/server/backups
 
 EXPOSE 3001
 
-CMD ["node", "dist/index.js"]
+CMD ["sh", "-c", "npx prisma db push --skip-generate && node dist/index.js"]

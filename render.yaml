@@ -3,7 +3,7 @@ services:
     name: pixel-planner
     runtime: node
     plan: free
-    buildCommand: npm run install:all && npx --prefix server prisma generate && npx --prefix server prisma db push && npm run build
+    buildCommand: npm run install:all && cd server && npx prisma generate && npx prisma db push && cd .. && npm run build
     startCommand: npm --prefix server run start
     healthCheckPath: /api/health
     envVars:
