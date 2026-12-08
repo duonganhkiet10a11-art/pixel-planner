@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiFetch } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import type {
   ChatMessage,
@@ -55,8 +56,8 @@ export function useRealtimeSync(
   const fetchTasks = useCallback(async () => {
     const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
     const [tasksRes, importantRes] = await Promise.all([
-      fetch(`/api/tasks${query}`),
-      fetch('/api/tasks/upcoming-important'),
+      apiFetch(`/api/tasks${query}`),
+      apiFetch('/api/tasks/upcoming-important'),
     ]);
     if (tasksRes.ok) {
       setTasks((await tasksRes.json()) as Task[]);
@@ -84,10 +85,10 @@ export function useRealtimeSync(
         const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
         const [tasksRes, importantRes, settingsRes, messagesRes] =
           await Promise.all([
-            fetch(`/api/tasks${query}`),
-            fetch('/api/tasks/upcoming-important'),
-            fetch('/api/settings'),
-            fetch('/api/ai/messages'),
+            apiFetch(`/api/tasks${query}`),
+            apiFetch('/api/tasks/upcoming-important'),
+            apiFetch('/api/settings'),
+            apiFetch('/api/ai/messages'),
           ]);
 
         if (tasksRes.ok) setTasks((await tasksRes.json()) as Task[]);

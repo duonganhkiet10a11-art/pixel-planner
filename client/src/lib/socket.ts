@@ -1,10 +1,14 @@
 import { io, type Socket } from 'socket.io-client';
+import { API_BASE_URL } from './api';
 
 let socketInstance: Socket | null = null;
 
 export function getSocket(): Socket {
   if (!socketInstance) {
-    socketInstance = io('/', {
+    const targetUrl =
+      API_BASE_URL ||
+      (typeof window !== 'undefined' ? window.location.origin : '/');
+    socketInstance = io(targetUrl, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
       autoConnect: true,

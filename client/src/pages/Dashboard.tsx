@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Lenis from 'lenis';
 import { useAuth } from '../contexts/AuthContext';
+import { apiFetch } from '../lib/api';
 import {
   useFirestoreSync,
   type CreateCloudTaskInput,
@@ -109,7 +110,7 @@ export function Dashboard() {
   const handleUpdateSettings = useCallback(async (patch: Partial<UserSetting>) => {
     if (patch.theme) applyThemeToDocument(patch.theme);
     if (cloud.cloudEnabled) return cloud.updateCloudSettings(patch);
-    await fetch('/api/settings', {
+    await apiFetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -119,7 +120,7 @@ export function Dashboard() {
 
   const handleCreateTask = useCallback(async (payload: CreateCloudTaskInput) => {
     if (cloud.cloudEnabled) return cloud.createCloudTask(payload);
-    await fetch('/api/tasks', {
+    await apiFetch('/api/tasks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -129,7 +130,7 @@ export function Dashboard() {
 
   const handleEditSave = useCallback(async (id: string, patch: Partial<Task>) => {
     if (cloud.cloudEnabled) return cloud.updateCloudTask(id, patch);
-    await fetch(`/api/tasks/${id}`, {
+    await apiFetch(`/api/tasks/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
@@ -143,7 +144,7 @@ export function Dashboard() {
       if (result.isCompleted) triggerSuccessSound(result.remainingCount);
       return;
     }
-    const res = await fetch(`/api/tasks/${task.id}/toggle`, { method: 'PATCH' });
+    const res = await apiFetch(`/api/tasks/${task.id}/toggle`, { method: 'PATCH' });
     if (!res.ok) return;
     const payload = (await res.json()) as { task: Task; remainingCount?: number };
     if (payload.task.isCompleted) triggerSuccessSound(payload.remainingCount);
@@ -152,7 +153,7 @@ export function Dashboard() {
 
   const handleToggleImportant = useCallback(async (task: Task) => {
     if (cloud.cloudEnabled) return cloud.updateCloudTask(task.id, { isImportantDay: !task.isImportantDay });
-    await fetch(`/api/tasks/${task.id}`, {
+    await apiFetch(`/api/tasks/${task.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isImportantDay: !task.isImportantDay }),
@@ -162,14 +163,14 @@ export function Dashboard() {
 
   const handleDeleteTask = useCallback(async (id: string) => {
     if (cloud.cloudEnabled) return cloud.deleteCloudTask(id);
-    await fetch(`/api/tasks/${id}`, { method: 'DELETE' });
+    await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' });
     if (!isConnected) await syncNow();
   }, [cloud, isConnected, syncNow]);
 
   const handleReorderTasks = useCallback(async (nextOrdered: Task[]) => {
     if (cloud.cloudEnabled) return cloud.reorderCloudTasks(nextOrdered);
     setTasks(nextOrdered);
-    await fetch('/api/tasks/reorder', {
+    await apiFetch('/api/tasks/reorder', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderedIds: nextOrdered.map((t) => t.id) }),
@@ -177,7 +178,7 @@ export function Dashboard() {
   }, [cloud, setTasks]);
 
   const handleSendMessage = useCallback(async (message: string) => {
-    await fetch('/api/ai/chat', {
+    await apiFetch('/api/ai/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message }),
@@ -186,7 +187,7 @@ export function Dashboard() {
   }, [isConnected, syncNow]);
 
   const handleClearMessages = useCallback(async () => {
-    await fetch('/api/ai/messages', { method: 'DELETE' });
+    await apiFetch('/api/ai/messages', { method: 'DELETE' });
     if (!isConnected) await syncNow();
   }, [isConnected, syncNow]);
 

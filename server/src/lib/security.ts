@@ -9,6 +9,12 @@ export function isAllowedOrigin(origin?: string): boolean {
     const url = new URL(origin);
     const host = url.hostname.toLowerCase();
     if (PRIVATE_IP_REGEX.test(host)) return true;
+    if (
+      host === 'pixel-planner-153.web.app' ||
+      host === 'pixel-planner-153.firebaseapp.com'
+    ) {
+      return true;
+    }
     if (host.endsWith('.ts.net') || host.endsWith('.onrender.com')) return true;
     const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim().toLowerCase();
     if (renderHost && host === renderHost) return true;

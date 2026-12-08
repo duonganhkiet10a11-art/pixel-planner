@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Database, Download, ShieldCheck, Upload } from 'lucide-react';
+import { apiFetch, apiUrl } from '../../lib/api';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 
 interface BackupEntry {
@@ -19,7 +20,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
   const [status, setStatus] = useState<string | null>(null);
 
   const loadBackups = async () => {
-    const res = await fetch('/api/backup/list');
+    const res = await apiFetch('/api/backup/list');
     if (res.ok) {
       setBackups((await res.json()) as BackupEntry[]);
     }
@@ -30,7 +31,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
   }, []);
 
   const handleExport = () => {
-    window.location.href = '/api/backup/export';
+    window.location.href = apiUrl('/api/backup/export');
     setStatus('Đang tải xuống file sao lưu .json...');
   };
 
@@ -42,7 +43,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
     try {
       const text = await file.text();
       const json = JSON.parse(text) as unknown;
-      const res = await fetch('/api/backup/import', {
+      const res = await apiFetch('/api/backup/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(json),
@@ -65,7 +66,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
     setBusy(true);
     setStatus(null);
     try {
-      const res = await fetch('/api/backup/snapshot', { method: 'POST' });
+      const res = await apiFetch('/api/backup/snapshot', { method: 'POST' });
       if (!res.ok) throw new Error('Không thể tạo snapshot database.');
       const data = (await res.json()) as { filename: string };
       await loadBackups();

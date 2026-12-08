@@ -1,3 +1,5 @@
+import { apiFetch } from '../lib/api';
+
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -70,7 +72,7 @@ export async function subscribeToPush(): Promise<PushSubscription> {
   const reg =
     (await registerServiceWorker()) ?? (await navigator.serviceWorker.ready);
 
-  const keyRes = await fetch('/api/push/vapid-public-key');
+  const keyRes = await apiFetch('/api/push/vapid-public-key');
   if (!keyRes.ok) throw new Error('Không lấy được VAPID public key.');
   const { publicKey } = (await keyRes.json()) as { publicKey: string };
 
@@ -80,7 +82,7 @@ export async function subscribeToPush(): Promise<PushSubscription> {
   });
 
   const json = subscription.toJSON();
-  const res = await fetch('/api/push/subscribe', {
+  const res = await apiFetch('/api/push/subscribe', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -100,7 +102,7 @@ export async function subscribeToPush(): Promise<PushSubscription> {
 export async function unsubscribeFromPush(): Promise<void> {
   const sub = await getCurrentPushSubscription();
   if (!sub) return;
-  await fetch('/api/push/unsubscribe', {
+  await apiFetch('/api/push/unsubscribe', {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ endpoint: sub.endpoint }),
@@ -109,6 +111,6 @@ export async function unsubscribeFromPush(): Promise<void> {
 }
 
 export async function sendTestPushNotification(): Promise<void> {
-  const res = await fetch('/api/push/test', { method: 'POST' });
+  const res = await apiFetch('/api/push/test', { method: 'POST' });
   if (!res.ok) throw new Error('Gửi thông báo thử thất bại.');
 }

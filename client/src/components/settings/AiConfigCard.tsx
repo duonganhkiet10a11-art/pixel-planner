@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bot, Dumbbell, Eye, EyeOff, KeyRound, Laptop, Save } from 'lucide-react';
 import type { AIVibe, UserSetting } from '../../types/models';
+import { apiFetch } from '../../lib/api';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 
 interface AiConfigCardProps {
@@ -19,7 +20,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
   const [keyMsg, setKeyMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetch('/api/settings/api-key-status')
+    void apiFetch('/api/settings/api-key-status')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setKeyStatus(data);
@@ -33,7 +34,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
     setSavingKey(true);
     setKeyMsg(null);
     try {
-      const res = await fetch('/api/settings/api-key', {
+      const res = await apiFetch('/api/settings/api-key', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ apiKey: apiKey.trim() }),

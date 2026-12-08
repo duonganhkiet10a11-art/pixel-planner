@@ -1,3 +1,5 @@
+import { apiFetch } from '../lib/api';
+
 export type SoundKey = 'key-tap' | 'task-done' | 'all-clear' | 'gym-flex';
 
 export interface PlayOptions {
@@ -138,7 +140,7 @@ class SoundManager {
   public async initFromSettings(): Promise<void> {
     if (typeof window === 'undefined') return;
     try {
-      const res = await fetch('/api/settings');
+      const res = await apiFetch('/api/settings');
       if (!res.ok) return;
       const data = (await res.json()) as {
         sfxEnabled?: boolean;

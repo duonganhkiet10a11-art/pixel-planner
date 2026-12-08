@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Bell, Check, Copy, Rocket, Smartphone, Trash2 } from 'lucide-react';
+import { apiFetch } from '../../lib/api';
 import {
   getCurrentPushSubscription,
   isPushSupported,
@@ -60,7 +61,7 @@ export function DevicePushCard() {
   }, []);
 
   const loadDevices = useCallback(async () => {
-    const res = await fetch('/api/push/subscriptions');
+    const res = await apiFetch('/api/push/subscriptions');
     if (res.ok) {
       setDevices((await res.json()) as SubscribedDevice[]);
     }
@@ -120,7 +121,7 @@ export function DevicePushCard() {
   };
 
   const handleRemoveDevice = async (id: string) => {
-    await fetch(`/api/push/subscriptions/${id}`, { method: 'DELETE' });
+    await apiFetch(`/api/push/subscriptions/${id}`, { method: 'DELETE' });
     await loadDevices();
   };
 
