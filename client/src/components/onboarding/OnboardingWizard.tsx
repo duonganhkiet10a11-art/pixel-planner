@@ -184,7 +184,7 @@ export function OnboardingWizard({
                   type="button"
                   disabled={saving}
                   onClick={() => void onDismiss()}
-                  className="rounded-full px-3 py-2 text-xs font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                  className="min-h-[40px] rounded-full px-4 py-2 text-xs font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
                 >
                   Để sau
                 </button>
@@ -237,13 +237,13 @@ export function OnboardingWizard({
                     {dailyFocusGoal} phiên tập trung
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                   {FOCUS_PRESETS.map((val) => (
                     <button
                       key={val}
                       type="button"
                       onClick={() => setDailyFocusGoal(val)}
-                      className={`min-h-[36px] flex-1 rounded-xl border px-3 py-1.5 font-mono-num text-xs font-semibold transition-colors ${
+                      className={`min-h-[40px] rounded-xl border px-3 py-1.5 font-mono-num text-xs font-semibold transition-colors sm:min-h-[36px] sm:flex-1 ${
                         dailyFocusGoal === val
                           ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
                           : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
@@ -263,7 +263,7 @@ export function OnboardingWizard({
                       )
                     }
                     aria-label="Tùy chỉnh số phiên focus"
-                    className="font-mono-num min-h-[36px] w-20 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-1 text-center text-xs font-semibold text-[var(--text-primary)]"
+                    className="col-span-2 min-h-[40px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-1 text-center font-mono-num text-xs font-semibold text-[var(--text-primary)] sm:col-span-1 sm:min-h-[36px] sm:w-20"
                   />
                 </div>
               </div>

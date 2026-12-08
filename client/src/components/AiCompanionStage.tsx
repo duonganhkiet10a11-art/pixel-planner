@@ -208,6 +208,7 @@ export function AiCompanionStage({
         <SpotlightBadge
           tone={activeState === 'CELEBRATING' ? 'success' : 'accent'}
           dot
+          className="shrink-0 whitespace-nowrap"
         >
           {vibe === 'GYMER_BRO' ? 'Gymer PT' : 'IT Dev'}
           {professionLabel ? ` · ${professionLabel}` : ''}

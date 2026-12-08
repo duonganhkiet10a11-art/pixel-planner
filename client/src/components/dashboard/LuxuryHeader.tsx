@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Briefcase, CalendarDays, Compass, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Briefcase, CalendarDays, Compass, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -20,6 +20,7 @@ interface LuxuryHeaderProps {
   professionLabel?: string;
   workWindow?: string;
   onOpenOnboarding?: () => void;
+  onOpenLanding?: () => void;
 }
 
 const NAV_ITEMS: {
@@ -50,6 +51,7 @@ export function LuxuryHeader({
   professionLabel,
   workWindow,
   onOpenOnboarding,
+  onOpenLanding,
 }: LuxuryHeaderProps) {
   const renderNavPills = (compactMobile = false) => (
     <nav
@@ -162,6 +164,17 @@ export function LuxuryHeader({
                 <span className="max-w-[110px] truncate">{professionLabel}</span>
               </button>
             )}
+            {onOpenLanding && (
+              <button
+                type="button"
+                onClick={onOpenLanding}
+                title="Xem trang giới thiệu sản phẩm"
+                className="ceramic-surface hidden items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
+              >
+                <BookOpen className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} />
+                <span>Giới thiệu</span>
+              </button>
+            )}
           </div>
 
           {/* Center: Desktop Nav Pills */}
@@ -183,7 +196,7 @@ export function LuxuryHeader({
               }}
               aria-label="Bật tắt âm thanh SFX"
               title={sfxEnabled ? 'Tắt âm thanh SFX' : 'Bật âm thanh SFX'}
-              className="ceramic-surface flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+              className="ceramic-surface flex h-9 w-8 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:w-9"
             >
               {sfxEnabled ? (
                 <Volume2
@@ -195,7 +208,7 @@ export function LuxuryHeader({
               )}
             </button>
 
-            <div className="ceramic-surface flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs">
+            <div className="ceramic-surface flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-medium text-[var(--text-secondary)] sm:gap-1.5 sm:px-3 sm:text-xs">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
                   isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
@@ -222,18 +235,31 @@ export function LuxuryHeader({
         </div>
         {professionLabel && onOpenOnboarding && (
           <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)]/45 py-1 xl:hidden">
-            <span className="text-[11px] text-[var(--text-muted)]">
-              Workspace: <span className="font-semibold text-[var(--text-secondary)]">{professionLabel}</span>
+            <span className="min-w-0 truncate text-[11px] text-[var(--text-muted)]">
+              <span className="hidden sm:inline">Workspace: </span>
+              <span className="font-semibold text-[var(--text-secondary)]">{professionLabel}</span>
               {workWindow ? ` · ${workWindow}` : ''}
             </span>
-            <button
-              type="button"
-              onClick={onOpenOnboarding}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)] transition-opacity hover:opacity-85"
-            >
-              <Briefcase className="h-3 w-3" strokeWidth={1.6} />
-              <span>Đổi ngành</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onOpenLanding && (
+                <button
+                  type="button"
+                  onClick={onOpenLanding}
+                  className="ceramic-surface inline-flex min-h-[36px] items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                >
+                  <BookOpen className="h-3 w-3" strokeWidth={1.6} />
+                  <span>Giới thiệu</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-opacity hover:opacity-85"
+              >
+                <Briefcase className="h-3 w-3" strokeWidth={1.6} />
+                <span>Đổi ngành</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

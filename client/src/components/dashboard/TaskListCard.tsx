@@ -149,7 +149,7 @@ export const TaskListCard = memo(function TaskListCard({
                   key={item.id}
                   type="button"
                   onClick={() => setDensity(item.id)}
-                  className={`min-h-[30px] rounded-full px-2.5 py-0.5 transition-colors ${
+                  className={`min-h-[34px] rounded-full px-3 py-0.5 transition-colors ${
                     active
                       ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -166,7 +166,7 @@ export const TaskListCard = memo(function TaskListCard({
               type="button"
               disabled={schedulingAi}
               onClick={() => void onAiSchedule()}
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:opacity-50"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 py-1 text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:opacity-50"
             >
               <Wand2 className="h-3.5 w-3.5" strokeWidth={1.6} />
               <span>{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>

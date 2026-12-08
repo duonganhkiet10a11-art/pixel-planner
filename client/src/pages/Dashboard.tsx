@@ -9,6 +9,8 @@ import type { Task } from '../types/models';
 import { getVietnamToday } from '../utils/dateTime';
 import { soundManager } from '../utils/soundManager';
 import { DEFAULT_USER_SETTING, getProfessionOption } from '../utils/professionPrompts';
+import { AuthModal } from '../components/auth/AuthModal';
+import { LandingShowcase } from '../components/landing/LandingShowcase';
 import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
 import { CompanionChatCard } from '../components/CompanionChatCard';
 import { CreateTaskModal } from '../components/CreateTaskModal';
@@ -44,7 +46,12 @@ export function Dashboard() {
   const [createDateModal, setCreateDateModal] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [expandChatSignal, setExpandChatSignal] = useState(0);
+  const [viewMode, setViewMode] = useState<'auto' | 'landing' | 'workspace'>('auto');
+  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false);
+  const [landingAuthOpen, setLandingAuthOpen] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
+  const showLanding = viewMode === 'landing' || (viewMode === 'auto' && !user);
+  const canReturnToWorkspace = Boolean(user) || hasEnteredWorkspace;
 
   const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING);
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
@@ -55,15 +62,15 @@ export function Dashboard() {
   const professionMeta = getProfessionOption(activeSettings.profession, activeSettings.customRoleTitle);
   const today = useMemo(() => getVietnamToday(), []);
 
-  // Auto-open Onboarding Wizard once for accounts/sessions without a completed profile
+  // Auto-open Onboarding Wizard once inside Workspace for accounts without completed profile
   useEffect(() => {
-    if (!settingsReady) return;
+    if (showLanding || !settingsReady) return;
     const scopeKey = user?.uid ?? 'guest';
     if (!activeSettings.onboardingCompleted && autoOpenedForKeyRef.current !== scopeKey) {
       autoOpenedForKeyRef.current = scopeKey;
       setOnboardingOpen(true);
     }
-  }, [activeSettings.onboardingCompleted, settingsReady, user?.uid]);
+  }, [activeSettings.onboardingCompleted, settingsReady, showLanding, user?.uid]);
 
   // Silky Lenis Smooth Scroll
   useEffect(() => {
@@ -127,6 +134,31 @@ export function Dashboard() {
   );
   const completedToday = todayTasks.filter((t) => t.isCompleted).length;
 
+  if (showLanding) {
+    return (
+      <>
+        <LandingShowcase
+          canReturnToWorkspace={canReturnToWorkspace}
+          activeTheme={activeSettings.theme}
+          onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
+          onOpenAuth={() => setLandingAuthOpen(true)}
+          onEnterWorkspace={() => {
+            setHasEnteredWorkspace(true);
+            setViewMode('workspace');
+          }}
+        />
+        <AuthModal
+          open={landingAuthOpen}
+          onClose={() => setLandingAuthOpen(false)}
+          onContinueAsGuest={() => {
+            setHasEnteredWorkspace(true);
+            setViewMode('workspace');
+          }}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-dvh flex flex-col">
       <LuxuryHeader
@@ -143,6 +175,10 @@ export function Dashboard() {
         professionLabel={professionMeta.shortLabel}
         workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
         onOpenOnboarding={() => setOnboardingOpen(true)}
+        onOpenLanding={() => {
+          setHasEnteredWorkspace(true);
+          setViewMode('landing');
+        }}
       />
 
       <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8">

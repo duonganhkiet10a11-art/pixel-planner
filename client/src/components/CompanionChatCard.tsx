@@ -65,7 +65,7 @@ export function CompanionChatCard({
         type="button"
         onClick={() => setMobileExpanded((v) => !v)}
         aria-expanded={mobileExpanded}
-        className="flex w-full items-center justify-between gap-2.5 text-left md:hidden"
+        className="flex min-h-[44px] w-full items-center justify-between gap-2.5 text-left md:hidden"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
@@ -143,7 +143,10 @@ export function CompanionChatCard({
 
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="editorial-label truncate">Trò chuyện đồng hành</span>
+            <span className="editorial-label whitespace-nowrap">
+              <span className="sm:hidden">Chat AI</span>
+              <span className="hidden sm:inline">Trò chuyện đồng hành</span>
+            </span>
             <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
               {professionMeta.shortLabel}
             </span>

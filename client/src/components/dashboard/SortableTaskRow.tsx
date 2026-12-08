@@ -143,7 +143,7 @@ export function SortableTaskRow({
           {...attributes}
           {...listeners}
           aria-label="Kéo để sắp xếp"
-          className="flex h-10 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[var(--text-muted)] opacity-45 transition-opacity hover:opacity-100 active:cursor-grabbing sm:mt-0.5 sm:h-6 sm:w-5"
+          className="flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[var(--text-muted)] opacity-45 transition-opacity hover:opacity-100 active:cursor-grabbing sm:mt-0.5 sm:h-6 sm:w-5"
         >
           <GripVertical className="h-3.5 w-3.5" strokeWidth={1.6} />
         </button>
@@ -175,7 +175,7 @@ export function SortableTaskRow({
               />
               <span
                 className={`relative inline-block max-w-full ${
-                  isCompact && !expanded ? 'truncate' : 'break-words'
+                  isCompact && !expanded ? 'line-clamp-2 md:truncate' : 'break-words'
                 }`}
               >
                 <span

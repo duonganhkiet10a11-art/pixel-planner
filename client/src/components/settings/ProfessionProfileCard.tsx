@@ -60,7 +60,7 @@ export function ProfessionProfileCard({
               <div className="text-xs font-semibold text-[var(--text-primary)]">
                 {item.shortLabel}
               </div>
-              <div className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
+              <div className="mt-0.5 text-[10px] leading-snug text-[var(--text-muted)]">
                 {item.keywords}
               </div>
             </button>
@@ -84,7 +84,7 @@ export function ProfessionProfileCard({
         </form>
       )}
 
-      <div className="grid grid-cols-3 gap-2.5 border-t border-[var(--border-hairline)] pt-4">
+      <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
         <div>
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Clock className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} />
@@ -94,7 +94,7 @@ export function ProfessionProfileCard({
             type="time"
             value={settings.workStartHour}
             onChange={(e) => void onUpdate({ workStartHour: e.target.value })}
-            className="font-mono-num min-h-[40px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] sm:min-h-0"
+            className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] sm:min-h-[38px]"
           />
         </div>
         <div>
@@ -106,10 +106,10 @@ export function ProfessionProfileCard({
             type="time"
             value={settings.workEndHour}
             onChange={(e) => void onUpdate({ workEndHour: e.target.value })}
-            className="font-mono-num min-h-[40px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] sm:min-h-0"
+            className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] sm:min-h-[38px]"
           />
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Target className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.6} />
             Focus/ngày
@@ -123,7 +123,7 @@ export function ProfessionProfileCard({
               const num = Math.min(20, Math.max(1, Number(e.target.value) || 4));
               void onUpdate({ dailyFocusGoal: num });
             }}
-            className="font-mono-num min-h-[40px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] sm:min-h-0"
+            className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] sm:min-h-[38px]"
           />
         </div>
       </div>

@@ -57,7 +57,7 @@ export function AuthHeaderControl() {
         type="button"
         onClick={() => setModalOpen(true)}
         aria-label="Đăng nhập"
-        className="ceramic-surface inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] sm:h-9 sm:gap-1.5 sm:px-3 sm:text-xs"
+        className="ceramic-surface inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] sm:gap-1.5 sm:px-3 sm:text-xs"
       >
         <LogIn className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={1.6} />
         <span>Đăng nhập</span>

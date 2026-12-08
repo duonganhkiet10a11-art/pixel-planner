@@ -125,7 +125,7 @@ export function QuickAddTaskBar({
           onFocus={() => setExpanded(true)}
           onKeyDown={handleKeyDown}
           onChange={(e) => handleTitleChange(e.target.value)}
-          placeholder="Thêm nhanh công việc..."
+          placeholder="Thêm việc mới..."
           className="min-h-[44px] min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:min-h-0"
         />
         <button
@@ -151,7 +151,7 @@ export function QuickAddTaskBar({
       </div>
 
       {/* Profession Quick Task Templates */}
-      <div className="scrollbar-none mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           Mẫu:
         </span>
@@ -160,7 +160,7 @@ export function QuickAddTaskBar({
             key={tpl.title}
             type="button"
             onClick={() => applyTemplate(tpl)}
-            className="shrink-0 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+            className="min-h-[34px] rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1 text-left text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
           >
             + {tpl.title}
           </button>

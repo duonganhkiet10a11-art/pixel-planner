@@ -92,8 +92,12 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
             </p>
           </div>
         </div>
-        <SpotlightBadge tone={keyStatus.configured ? 'success' : 'warning'} dot>
-          {keyStatus.configured ? 'Gemini Live' : 'Offline Fallback'}
+        <SpotlightBadge
+          tone={keyStatus.configured ? 'success' : 'warning'}
+          dot
+          className="shrink-0 whitespace-nowrap"
+        >
+          {keyStatus.configured ? 'Gemini Live' : 'Offline'}
         </SpotlightBadge>
       </div>
 
@@ -111,13 +115,13 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
           )}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <input
               type={showKey ? 'text' : 'password'}
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder="Nhập GEMINI_API_KEY mới..."
+              placeholder="Nhập API Key mới..."
               className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2.5 pl-3.5 pr-12 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:min-h-0 sm:pr-10"
             />
             <button

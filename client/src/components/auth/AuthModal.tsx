@@ -8,6 +8,7 @@ import { ShimmerButton } from '../ui';
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
+  onContinueAsGuest?: () => void;
 }
 
 type AuthTab = 'login' | 'register';
@@ -23,7 +24,7 @@ function GoogleMark() {
   );
 }
 
-export function AuthModal({ open, onClose }: AuthModalProps) {
+export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) {
   const { isConfigured, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } =
     useAuth();
   const [tab, setTab] = useState<AuthTab>('login');
@@ -266,29 +267,25 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
               </div>
             </div>
 
-            {errorMsg && (
-              <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-600">
-                {errorMsg}
-              </div>
-            )}
+            {errorMsg && <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-600">{errorMsg}</div>}
+            {infoMsg && <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-700">{infoMsg}</div>}
 
-            {infoMsg && (
-              <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-700">
-                {infoMsg}
-              </div>
-            )}
-
-            <ShimmerButton
-              type="submit"
-              disabled={busy || !isConfigured}
-              className="mt-1 min-h-[44px] w-full text-sm font-semibold"
-            >
-              {busy
-                ? 'Đang xử lý...'
-                : tab === 'login'
-                  ? 'Đăng nhập'
-                  : 'Tạo tài khoản'}
+            <ShimmerButton type="submit" disabled={busy || !isConfigured} className="mt-1 min-h-[44px] w-full text-sm font-semibold">
+              {busy ? 'Đang xử lý...' : tab === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}
             </ShimmerButton>
+
+            {onContinueAsGuest && (
+              <button
+                type="button"
+                onClick={() => {
+                  onContinueAsGuest();
+                  onClose();
+                }}
+                className="ceramic-surface flex min-h-[40px] w-full items-center justify-center rounded-2xl px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              >
+                Dùng thử ngay (Chế độ Khách cục bộ)
+              </button>
+            )}
           </form>
         </motion.div>
       </div>
