@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, Check, CheckCircle2, Clock, RotateCcw, Sparkles, Wand2 } from 'lucide-react';
+import { Bot, Check, CheckCircle2, Clock, FileDown, RotateCcw, Sparkles, Wand2 } from 'lucide-react';
+import type { Profession } from '../../types/models';
+import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { BentoCard, SpotlightBadge } from '../ui';
 
 const DEMO_COMPANIONS = ['Claude', 'An', 'Mây'] as const;
 
 interface DemoScenario {
   id: string;
+  profession: Profession;
   command: string;
   roleLabel: string;
   tasks: Array<{ title: string; time: string; tag: string; priority: 'HIGH' | 'MEDIUM' | 'LOW' }>;
@@ -15,6 +18,7 @@ interface DemoScenario {
 const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 'clinic',
+    profession: 'HEALTHCARE',
     command: 'Sáng khám bệnh, chiều họp, tối nghỉ ngơi',
     roleLabel: 'Bác sĩ / Y tế',
     tasks: [
@@ -25,6 +29,7 @@ const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 'work',
+    profession: 'BUSINESS_BA',
     command: 'Sáng tập trung việc khó, chiều trao đổi team, tối đọc sách',
     roleLabel: 'Công sở / Chuyên môn',
     tasks: [
@@ -35,6 +40,7 @@ const DEMO_SCENARIOS: DemoScenario[] = [
   },
   {
     id: 'study',
+    profession: 'STUDENT',
     command: 'Sáng ôn thi, chiều làm đồ án, tối chạy bộ',
     roleLabel: 'Sinh viên / Học tập',
     tasks: [
@@ -45,18 +51,52 @@ const DEMO_SCENARIOS: DemoScenario[] = [
   },
 ];
 
-export function InteractiveProfessionShowcase() {
-  const [aiName, setAiName] = useState<string>('Claude');
-  const [scenarioIdx, setScenarioIdx] = useState(0);
+interface InteractiveProfessionShowcaseProps {
+  aiName?: string;
+  scenarioIdx?: number;
+  onChangeAiName?: (name: string) => void;
+  onChangeScenario?: (idx: number, profession: Profession) => void;
+}
+
+export function InteractiveProfessionShowcase({
+  aiName: controlledAiName,
+  scenarioIdx: controlledIdx,
+  onChangeAiName,
+  onChangeScenario,
+}: InteractiveProfessionShowcaseProps = {}) {
+  const [localAiName, setLocalAiName] = useState<string>('Claude');
+  const [localScenarioIdx, setLocalScenarioIdx] = useState(0);
   const [scheduled, setScheduled] = useState(true);
   const [doneMap, setDoneMap] = useState<Record<string, boolean>>({});
+  const [downloading, setDownloading] = useState(false);
 
-  const scenario = DEMO_SCENARIOS[scenarioIdx];
+  const aiName = controlledAiName ?? localAiName;
+  const scenarioIdx = controlledIdx ?? localScenarioIdx;
+  const scenario = DEMO_SCENARIOS[scenarioIdx] ?? DEMO_SCENARIOS[0];
+
+  const handleSelectAi = (name: string) => {
+    setLocalAiName(name);
+    onChangeAiName?.(name);
+  };
 
   const handleRunCommand = (idx: number) => {
-    setScenarioIdx(idx);
+    setLocalScenarioIdx(idx);
+    onChangeScenario?.(idx, DEMO_SCENARIOS[idx].profession);
     setScheduled(true);
     setDoneMap({});
+  };
+
+  const handleDownloadDemoGuide = async () => {
+    setDownloading(true);
+    try {
+      await downloadPersonalizedDocxGuide({
+        companionName: aiName,
+        profession: scenario.profession,
+        customRole: scenario.roleLabel,
+      });
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -77,7 +117,7 @@ export function InteractiveProfessionShowcase() {
               <button
                 key={name}
                 type="button"
-                onClick={() => setAiName(name)}
+                onClick={() => handleSelectAi(name)}
                 className={`min-h-[38px] rounded-full px-3.5 text-xs font-semibold transition-all sm:min-h-[34px] ${
                   active
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
@@ -233,6 +273,21 @@ export function InteractiveProfessionShowcase() {
                 </motion.button>
               );
             })}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Xuất bộ 21 câu lệnh thực chiến cho <strong className="text-[var(--text-primary)]">{aiName} · {scenario.roleLabel}</strong>
+            </span>
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownloadDemoGuide()}
+              className="ceramic-surface inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:opacity-60"
+            >
+              <FileDown className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <span>{downloading ? 'Đang tạo .docx...' : 'Tải Cẩm nang (.docx)'}</span>
+            </button>
           </div>
         </BentoCard>
       </div>

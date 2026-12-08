@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, FileDown, Sparkles, X } from 'lucide-react';
 import type { UserSetting } from '../../types/models';
+import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { ShimmerButton } from '../ui';
 import { OnboardingStepContent, type OnboardingFormState } from './OnboardingSteps';
 
@@ -28,6 +29,7 @@ export function OnboardingWizard({
 }: OnboardingWizardProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [saving, setSaving] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
   const [form, setForm] = useState<OnboardingFormState>({
     companionName: initialSettings.companionName || 'Claude',
     companionPersona: initialSettings.companionPersona || 'Điềm tĩnh chuẩn Claude',
@@ -167,7 +169,7 @@ export function OnboardingWizard({
               Bỏ qua với mặc định thông minh
             </button>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {step > 1 && (
                 <button
                   type="button"
@@ -177,6 +179,20 @@ export function OnboardingWizard({
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Quay lại
+                </button>
+              )}
+              {step === 4 && (
+                <button
+                  type="button"
+                  disabled={saving || downloadingDocx}
+                  onClick={() => {
+                    setDownloadingDocx(true);
+                    void downloadPersonalizedDocxGuide(form).finally(() => setDownloadingDocx(false));
+                  }}
+                  className="ceramic-surface inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:opacity-60 sm:min-h-[38px]"
+                >
+                  <FileDown className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                  <span>{downloadingDocx ? 'Đang tạo...' : 'Tải Cẩm nang cá nhân (.docx)'}</span>
                 </button>
               )}
               {step < 4 ? (

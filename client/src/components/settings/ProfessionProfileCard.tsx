@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Briefcase, Clock, Flame, Plus, Sun, Target } from 'lucide-react';
+import { Briefcase, Clock, FileDown, Flame, Plus, Sun, Target } from 'lucide-react';
 import type { Profession, UserSetting } from '../../types/models';
+import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import {
   BREAK_PREFERENCE_OPTIONS,
   ENERGY_PEAK_OPTIONS,
@@ -22,6 +23,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
   const [noteDraft, setNoteDraft] = useState(settings.dailyBriefingNote ?? '');
   const [customPriority, setCustomPriority] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
 
   useEffect(() => {
     setCustomTitle(settings.customRoleTitle ?? '');
@@ -247,6 +249,24 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
             Lưu thói quen
           </ShimmerButton>
         </div>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[11px] text-[var(--text-muted)]">
+          Xuất Cẩm nang hướng dẫn &amp; 21 câu lệnh thực chiến riêng cho hồ sơ của bạn.
+        </p>
+        <button
+          type="button"
+          disabled={downloadingDocx}
+          onClick={() => {
+            setDownloadingDocx(true);
+            void downloadPersonalizedDocxGuide(settings).finally(() => setDownloadingDocx(false));
+          }}
+          className="ceramic-surface inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-2xl px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:opacity-60"
+        >
+          <FileDown className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+          <span>{downloadingDocx ? 'Đang tạo .docx...' : 'Tải Cẩm nang cá nhân (.docx)'}</span>
+        </button>
       </div>
     </BentoCard>
   );

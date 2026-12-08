@@ -17,6 +17,7 @@ import { aiRouter } from './routes/aiRoutes';
 import { settingRouter } from './routes/settingRoutes';
 import { pushRouter } from './routes/pushRoutes';
 import { backupRouter } from './routes/backupRoutes';
+import { guideRouter } from './routes/guideRoutes';
 
 dotenv.config();
 initVapid();
@@ -55,6 +56,7 @@ app.use('/api/ai', aiRouter);
 app.use('/api/settings', settingRouter);
 app.use('/api/push', pushRouter);
 app.use('/api/backup', backupRouter);
+app.use('/api/guide', guideRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   const candidates = [

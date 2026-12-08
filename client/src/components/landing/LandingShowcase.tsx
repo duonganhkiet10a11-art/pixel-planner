@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { ArrowDown, ArrowRight, FileDown, Layers, LogIn, Sparkles, UserCheck } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
-import type { PastelTheme } from '../../types/models';
+import type { PastelTheme, Profession } from '../../types/models';
+import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 import { CrossDevicePwaSection } from './CrossDevicePwaSection';
 import { InteractiveProfessionShowcase } from './InteractiveProfessionShowcase';
@@ -36,8 +38,25 @@ export function LandingShowcase({
   onOpenAuth,
   onEnterWorkspace,
 }: LandingShowcaseProps) {
+  const [demoAiName, setDemoAiName] = useState('Claude');
+  const [demoScenarioIdx, setDemoScenarioIdx] = useState(0);
+  const [demoProfession, setDemoProfession] = useState<Profession>('HEALTHCARE');
+  const [downloadingDocx, setDownloadingDocx] = useState(false);
+
   const scrollToDemo = () => {
     document.getElementById('interactive-showcase')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleDownloadDemoDocx = async () => {
+    setDownloadingDocx(true);
+    try {
+      await downloadPersonalizedDocxGuide({
+        companionName: demoAiName,
+        profession: demoProfession,
+      });
+    } finally {
+      setDownloadingDocx(false);
+    }
   };
 
   return (
@@ -134,14 +153,15 @@ export function LandingShowcase({
                 <span>Dùng thử ngay (Chế độ Khách)</span>
               </button>
 
-              <a
-                href="/docs/Pixel-Planner-Cam-Nang-Su-Dung.docx"
-                download="Pixel-Planner-Cam-Nang-Su-Dung.docx"
-                className="ceramic-surface inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:w-auto"
+              <button
+                type="button"
+                disabled={downloadingDocx}
+                onClick={() => void handleDownloadDemoDocx()}
+                className="ceramic-surface inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-60 sm:w-auto"
               >
                 <FileDown className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.6} />
-                <span>Tải Cẩm nang (.docx)</span>
-              </a>
+                <span>{downloadingDocx ? 'Đang tạo .docx...' : `Tải Cẩm nang (${demoAiName}) (.docx)`}</span>
+              </button>
             </div>
 
             <div className="pt-1">
@@ -168,7 +188,15 @@ export function LandingShowcase({
 
         <PortfolioVideoShowcase />
 
-        <InteractiveProfessionShowcase />
+        <InteractiveProfessionShowcase
+          aiName={demoAiName}
+          scenarioIdx={demoScenarioIdx}
+          onChangeAiName={setDemoAiName}
+          onChangeScenario={(idx, prof) => {
+            setDemoScenarioIdx(idx);
+            setDemoProfession(prof);
+          }}
+        />
 
         <CrossDevicePwaSection onStartNow={canReturnToWorkspace ? onEnterWorkspace : onOpenAuth} />
 
