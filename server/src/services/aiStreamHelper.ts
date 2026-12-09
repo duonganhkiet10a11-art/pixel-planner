@@ -16,10 +16,12 @@ export function sanitizeAssistantReply(raw?: string | null): string {
   const cleaned = (raw ?? '')
     .replace(/<(?:think|thought|thinking)>[\s\S]*?<\/(?:think|thought|thinking)>/gi, '')
     .replace(/<(?:think|thought|thinking)>[\s\S]*$/gi, '')
-    .replace(/^(?:\*\*|)?(?:Here(?:'s| is) a )?(?:Thinking Process|Reasoning):(?:\*\*|)?[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
-    .replace(/^(?:Let's\s+(?:draft|write|respond|answer|think)\s*:?\s*\n+)/i, '')
+    .replace(/^(?:\*\*|)?(?:Here(?:'s| is) a )?(?:Thinking Process|Reasoning|Thought|Analysis):(?:\*\*|)?[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
+    .replace(/^(?:Let's\s+(?:draft|write|respond|answer|think|analyze)\s*:?\s*\n+)/i, '')
     .trim();
-  if (/^Safety:\s*(?:Safe|Unsafe)\b/i.test(cleaned)) {
+  if (/^Safety:\s*(?:Safe|Unsafe)\b/i.test(cleaned)) return '';
+  if (/^(?:The user (?:wants|is asking|says|mentioned)|Let's (?:think|analyze|draft)|Thinking Process:|Reasoning:|Analysis:)/i.test(cleaned)
+    && !/[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]/i.test(cleaned)) {
     return '';
   }
   if (/^(?:\*\*|)?(?:Here(?:'s| is) a )?(?:Thinking Process|Reasoning):/i.test(cleaned)) {
@@ -92,17 +94,16 @@ export function buildProviderChain(
 
   if (aiProvider === 'freellmapi') {
     pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: tierModel });
-    if (tierModel !== 'auto:fast') pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
     pushLocalSafe({ provider: 'ollama', url: ollamaUrl, model: tierModel.startsWith('auto') ? 'llama3.1' : tierModel });
-    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-3.5-flash-lite' });
   } else if (aiProvider === 'ollama') {
     const ollamaModel = !tierModel.startsWith('auto') ? tierModel : localAiModel && !localAiModel.startsWith('auto') ? localAiModel : 'llama3.1';
     pushLocalSafe({ provider: 'ollama', url: ollamaUrl, model: ollamaModel });
     pushLocalSafe({ provider: 'ollama', url: lmStudioUrl, model: ollamaModel });
-    pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
-    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
+    if (!lock) pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-3.5-flash-lite' });
   } else {
-    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-3.5-flash-lite' });
     pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: tierModel });
     pushLocalSafe({ provider: 'ollama', url: ollamaUrl, model: tierModel.startsWith('auto') ? 'llama3.1' : tierModel });
   }
@@ -184,29 +185,23 @@ export async function readOpenAISseStream(
         const chunk = json.choices?.[0]?.delta?.content ?? '';
         if (!chunk) continue;
         rawTotal += chunk;
-        const insideThink = /<think>/i.test(rawTotal) && !/<\/think>/i.test(rawTotal);
-        if (!insideThink && !/^(?:Here(?:'s| is) a )?Thinking Process:/i.test(rawTotal.trimStart())) {
+        const insideThink = /<(?:think|thought|thinking)>/i.test(rawTotal) && !/<\/(?:think|thought|thinking)>/i.test(rawTotal);
+        const rawTrim = rawTotal.trimStart();
+        const looksMetaCoT = /^(?:(?:Here(?:'s| is) a )?(?:Thinking Process|Reasoning|Thought):|The user (?:wants|is asking|says|mentioned)\b|Let's (?:think|draft|analyze))/i.test(rawTrim);
+        if (!insideThink && !looksMetaCoT) {
           const clean = sanitizeAssistantReply(rawTotal);
-          if (clean.length > emittedLen) {
-            onDelta?.(clean.slice(emittedLen));
-            emittedLen = clean.length;
-          }
+          if (clean.length > emittedLen) { onDelta?.(clean.slice(emittedLen)); emittedLen = clean.length; }
         }
-      } catch {
-        // ignore partial SSE JSON lines
-      }
+      } catch { /* ignore partial SSE JSON lines */ }
     }
   }
-
   const finalClean = sanitizeAssistantReply(rawTotal);
-  if (finalClean.length > emittedLen) {
-    onDelta?.(finalClean.slice(emittedLen));
-  }
+  if (finalClean.length > emittedLen) onDelta?.(finalClean.slice(emittedLen));
   return { reply: finalClean, modelUsed };
 }
 
 function toGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
-  const typeMap: Record<string, Type> = { object: Type.OBJECT, array: Type.ARRAY, string: Type.STRING };
+  const typeMap: Record<string, Type> = { object: Type.OBJECT, array: Type.ARRAY, string: Type.STRING, number: Type.NUMBER, boolean: Type.BOOLEAN };
   const mapped: Record<string, unknown> = { ...schema };
   if (typeof schema.type === 'string' && typeMap[schema.type]) mapped.type = typeMap[schema.type];
   if (schema.properties && typeof schema.properties === 'object') {
@@ -224,11 +219,13 @@ export async function runGeminiLoop(
   trace: AgentTraceStep[],
   signal?: AbortSignal,
   onDelta?: (chunk: string) => void,
-  onStage?: (stage: 1 | 2 | 3, label: string) => void
+  onStage?: (stage: 1 | 2 | 3, label: string) => void,
+  streamOnly = false
 ): Promise<{ reply: string; modelUsed: string }> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY missing');
   const client = new GoogleGenAI({ apiKey });
+  const geminiModel = 'gemini-3.5-flash-lite';
   const functionDeclarations = AGENT_TOOL_DEFINITIONS.map((t) => ({
     name: t.name,
     description: t.description,
@@ -240,22 +237,44 @@ export async function runGeminiLoop(
     { role: 'user', parts: [{ text: userMessage }] },
   ];
 
+  if (streamOnly && onDelta) {
+    const t0 = Date.now();
+    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000);
+    const stream = await client.models.generateContentStream({
+      model: geminiModel,
+      contents: contents as never,
+      config: { systemInstruction: systemPrompt, temperature: 0.55, abortSignal: reqSignal },
+    });
+    let full = '', emitted = 0;
+    for await (const chunk of stream) {
+      if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; }
+      if (!chunk.text) continue;
+      full += chunk.text;
+      const clean = sanitizeAssistantReply(full);
+      if (clean.length > emitted) { onDelta(clean.slice(emitted)); emitted = clean.length; }
+    }
+    const finalReply = sanitizeAssistantReply(full) || 'Đã xử lý xong yêu cầu của bạn.';
+    if (finalReply.length > emitted) onDelta(finalReply.slice(emitted));
+    trace.push({ step: trace.length + 1, phase: 'llm', detail: `gemini (${geminiModel}) stream`, durationMs: Date.now() - t0 });
+    return { reply: finalReply, modelUsed: geminiModel };
+  }
+
   for (let round = 0; round < 3; round += 1) {
     if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; }
     const t0 = Date.now();
-    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(22_000)]) : AbortSignal.timeout(22_000);
+    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(18_000)]) : AbortSignal.timeout(18_000);
     const res = await client.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: geminiModel,
       contents: contents as never,
       config: { systemInstruction: systemPrompt, tools: [{ functionDeclarations }], temperature: 0.45, abortSignal: reqSignal },
     });
-    trace.push({ step: trace.length + 1, phase: 'llm', detail: `gemini (gemini-2.5-flash) round ${round + 1}`, durationMs: Date.now() - t0 });
+    trace.push({ step: trace.length + 1, phase: 'llm', detail: `gemini (${geminiModel}) round ${round + 1}`, durationMs: Date.now() - t0 });
 
     const calls = res.functionCalls ?? [];
     if (calls.length === 0) {
       const reply = sanitizeAssistantReply(res.text) || 'Đã xử lý xong yêu cầu của bạn.';
       onDelta?.(reply);
-      return { reply, modelUsed: 'gemini-2.5-flash' };
+      return { reply, modelUsed: geminiModel };
     }
     onStage?.(2, 'Đang thực thi công cụ lịch...');
     contents.push({ role: 'model', parts: calls.map((c) => ({ functionCall: { name: c.name, args: c.args } })) });
@@ -270,5 +289,5 @@ export async function runGeminiLoop(
   }
   const summary = ctx.executedActions.map((a) => a.summary).join(' ') || 'Đã hoàn tất xử lý.';
   onDelta?.(summary);
-  return { reply: summary, modelUsed: 'gemini-2.5-flash' };
+  return { reply: summary, modelUsed: geminiModel };
 }

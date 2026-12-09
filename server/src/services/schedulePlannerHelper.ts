@@ -13,7 +13,7 @@ export function parseBlockedRanges(note?: string | null): {
     if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
   }
   const cutoffRe =
-    /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)|(?:không|ngừng|nghỉ)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?/i;
+    /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|hạn chế)(?!\s*(?:[-–—~]|đến|tới))|(?:không|ngừng|hạn chế)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?(?!\s*(?:[-–—~]|đến|tới))/i;
   const cutoffMatch = note.match(cutoffRe);
   const ch = cutoffMatch?.[1] ?? cutoffMatch?.[3];
   const cm = cutoffMatch?.[2] ?? cutoffMatch?.[4];
@@ -75,6 +75,58 @@ export function findFreeTimeSlot(
     pos = hitOccupied ? jumpTo + gap : jumpTo;
   }
   return Math.min(23 * 60 + 45, pos);
+}
+
+export function getEnergyPeakWindow(
+  energyPeak: string | null | undefined,
+  startMin: number,
+  endMin: number
+): [number, number] {
+  const ranges: Record<string, [number, number]> = {
+    MORNING: [480, 720],
+    AFTERNOON: [780, 1050],
+    EVENING: [1050, 1320],
+    NIGHT_OWL: [1200, 1410],
+  };
+  const [rawS, rawE] = ranges[energyPeak || 'MORNING'] ?? ranges.MORNING;
+  const s = Math.max(startMin, rawS);
+  const e = Math.min(endMin, rawE);
+  return e > s + 30 ? [s, e] : [startMin, endMin];
+}
+
+export function inferTaskDuration(
+  title: string,
+  description: string | null | undefined,
+  defaultBlock: number,
+  explicitMin?: unknown
+): number {
+  const num = Number(explicitMin);
+  if (Number.isFinite(num) && num >= 15 && num <= 360) return Math.round(num);
+  const text = `${title} ${description ?? ''}`;
+  const rangeMatch = text.match(/(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/i);
+  if (rangeMatch) {
+    const dur = Number(rangeMatch[3]) * 60 + Number(rangeMatch[4] ?? 0) - (Number(rangeMatch[1]) * 60 + Number(rangeMatch[2] ?? 0));
+    if (dur >= 15 && dur <= 360) return dur;
+  }
+  const minMatch = text.match(/\b(\d{2,3})\s*(?:phút|mins?|p)\b/i);
+  if (minMatch) return Math.min(240, Math.max(15, Number(minMatch[1])));
+  return defaultBlock;
+}
+
+export function resolveEnergyCursor(
+  priority: string,
+  peakStart: number,
+  peakEnd: number,
+  startMin: number,
+  endMin: number,
+  block: number
+): number {
+  if (priority === 'HIGH') return peakStart;
+  if (priority === 'LOW') {
+    if (peakStart - startMin >= block) return startMin;
+    if (endMin - peakEnd >= block) return peakEnd;
+  }
+  return startMin;
 }
 
 export function computeAvailableMinutes(

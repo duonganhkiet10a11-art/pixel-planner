@@ -76,29 +76,43 @@ export async function runOfflineAgentFallback(
   }
 
   const wantsCreate = /^(tạo|thêm|lên|nhắc)\b/.test(lower);
-  const wantsSchedule = /chia lịch|tự\s*chia\s*(giờ|lịch)|chia\s*giờ|time.?block|sắp xếp|xếp lịch|tự động/.test(lower);
+  const wantsSchedule = /chia\s*(?:lại\s*)?(?:lịch|giờ)|tự\s*(?:động\s*)?(?:chia|xếp)\s*(?:lại\s*)?(?:giờ|lịch)|time.?block|sắp\s*xếp\s*(?:lại\s*)?lịch|xếp\s*(?:lại\s*)?lịch|dời\s*(?:lịch|các việc)/.test(lower);
   if (wantsCreate) {
     const countMatch = text.match(/\b(\d+)\s*(?:task|việc|công việc|mục|đầu việc)\b/i);
     const requestedCount = countMatch ? Math.min(6, Math.max(1, Number(countMatch[1]))) : 1;
+    const isTomorrow = /\b(ngày\s+mai|chiều\s+mai|sáng\s+mai|tối\s+mai|mai)\b/i.test(lower);
+    const [yy, mm, dd] = ctx.today.split('-').map(Number);
+    const dueDate = isTomorrow ? new Date(Date.UTC(yy, mm - 1, dd + 1)).toISOString().slice(0, 10) : ctx.today;
     const body = text
       .replace(/^(tạo|thêm|lên|nhắc)\b/i, '')
-      .replace(/\b(kèm|và)?\s*(tự\s*)?(chia\s*(giờ|lịch)|sắp\s*xếp\s*lịch|xếp\s*lịch)(?:\s*tự\s*động)?\b.*$/i, '')
+      .replace(/\b(kèm|và)?\s*(tự\s*)?(dời\s*các\s*việc.*|chia\s*(?:lại\s*)?(?:giờ|lịch)|sắp\s*xếp\s*(?:lại\s*)?lịch|xếp\s*(?:lại\s*)?lịch).*$/i, '')
       .replace(/\b(\d+\s*)?(các|những)?\s*(task|việc|công việc|lịch|đầu việc)\b/gi, '')
-      .replace(/\b(giúp mình|cho mình|giúp tôi|cho tôi|hôm nay)\b/gi, '')
+      .replace(/\b(giúp mình|cho mình|giúp tôi|cho tôi|hôm nay|ngày mai|chiều mai|sáng mai|tối mai|mai)\b/gi, '')
       .replace(/^[\s:,-]+/, '')
       .trim();
     const parts = body.split(/[,;\n]|(?:\s+và\s+)/i).map((s) => s.trim()).filter((s) => s.length >= 2);
     const fallbackSeeds = meta.vocabulary.slice(0, requestedCount).map((term, idx) => `${term} — Phiên #${idx + 1} (${meta.label})`);
     const rawTitles = parts.length > 0 ? parts : fallbackSeeds.length > 0 ? fallbackSeeds : [`Đầu việc ${meta.label}`];
     const items = rawTitles.map((p) => {
-      const m = p.match(/(\d{1,2})[:h](\d{2})?/);
-      const scheduledTime = m ? `${m[1].padStart(2, '0')}:${(m[2] ?? '00').padStart(2, '0')}` : undefined;
-      return { title: p.replace(/\s*(lúc|vào)?\s*\d{1,2}[:h]\d{0,2}\s*/gi, ' ').trim() || p, scheduledTime };
+      const range = p.match(/từ\s*(\d{1,2})[:h](\d{2})?\s*(?:đến|tới|-|–)\s*(\d{1,2})[:h](\d{2})?/i);
+      const single = p.match(/(\d{1,2})[:h](\d{2})?/i);
+      const durMatch = p.match(/\b(\d{2,3})\s*(?:phút|p)\b/i);
+      let h = range ? Number(range[1]) : single ? Number(single[1]) : -1;
+      const m = range ? Number(range[2] ?? 0) : single ? Number(single[2] ?? 0) : 0;
+      if (h >= 1 && h <= 11 && /\b(chiều|tối)\b/i.test(p)) h += 12;
+      const scheduledTime = h >= 0 && h <= 23 ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` : undefined;
+      const durationMinutes = range ? (Number(range[3]) * 60 + Number(range[4] ?? 0)) - (h * 60 + m) : durMatch ? Number(durMatch[1]) : undefined;
+      const cleanTitle = p
+        .replace(/\b(từ\s*)?\d{1,2}[:h]\d{0,2}\s*(?:(?:đến|tới|-|–)\s*\d{1,2}[:h]\d{0,2})?\b/gi, ' ')
+        .replace(/\b(lúc|vào|chiều|sáng|tối|\d{2,3}\s*(?:phút|p))\b/gi, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim() || p;
+      return { title: cleanTitle, scheduledTime, durationMinutes, dueDate, fixed: Boolean(range || /họp|meeting|hẹn|đột xuất/i.test(cleanTitle)) };
     });
     const act = await executeAgentTool('create_tasks', { tasks: items }, ctx);
     trace.push({ step: trace.length + 1, phase: 'fallback', detail: act.summary });
     if (wantsSchedule) {
-      const sched = await executeAgentTool('reschedule_tasks', { dueDate: ctx.today }, ctx);
+      const sched = await executeAgentTool('reschedule_tasks', { dueDate }, ctx);
       trace.push({ step: trace.length + 1, phase: 'fallback', detail: sched.summary });
       return `${act.summary}\n${sched.summary}`;
     }
@@ -126,7 +140,7 @@ export async function runOfflineAgentFallback(
     }
   }
 
-  if (/mệt|nên làm gì|bắt đầu từ|nên bắt đầu|quá tải|nản|chọn việc/.test(lower) && !wantsSchedule) {
+  if (/mệt|đuối|ngợp|stress|áp lực|uể oải|nên làm gì|bắt đầu từ|nên bắt đầu|quá tải|nản|chọn việc/.test(lower) && !wantsSchedule) {
     const aiName = profile.companionName?.trim() || 'Claude';
     const [selfPronoun, userPronoun] = (profile.userAddressing || `${aiName} – Bạn`)
       .split(/\s*[-–—]\s*/)

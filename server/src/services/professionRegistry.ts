@@ -59,7 +59,8 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     promptChips: ['Xếp ưu tiên & time-block sprint hôm nay giúp tôi', 'Task nào dễ thành blocker cần xử lý trước?', 'Chia khung giờ tập trung & review PR hợp lý'],
     tagRules: [
       { pattern: /bug|fix|hotfix|crash|deploy|prod/i, tag: 'Debug/Deploy', category: 'WORK', priority: 'HIGH' },
-      { pattern: /code|api|feature|dev|sprint|pr|review/i, tag: 'Deep Work', category: 'WORK', priority: 'HIGH' },
+      { pattern: /kiến trúc|architecture|hệ thống|code|api|feature|dev|sprint|pr|review/i, tag: 'Deep Work', category: 'WORK', priority: 'HIGH' },
+      { pattern: /email|hộp thư|dọn|nhắn|hành chính/i, tag: 'Nhẹ nhàng', category: 'WORK', priority: 'LOW' },
       { pattern: /test|ci|cd|refactor/i, tag: 'QA/CI', category: 'WORK', priority: 'MEDIUM' },
     ],
   },
@@ -168,7 +169,8 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
     guidance: 'Tập trung xử lý nhóm việc đòn bẩy cao trong khung giờ vàng và gom việc hành chính vào cuối ngày.',
     promptChips: ['Phân tích công việc & chia khung giờ làm việc hôm nay', 'Đề xuất 3 việc ưu tiên cao nhất cần làm ngay', 'Tổng kết tiến độ & điều chỉnh lịch thời gian còn lại'],
     tagRules: [
-      { pattern: /gấp|khẩn|hạn|deadline|quan trọng|trình|nộp/i, tag: 'Trọng tâm', category: 'WORK', priority: 'HIGH' },
+      { pattern: /gấp|khẩn|hạn|deadline|quan trọng|trình|nộp|kiến trúc|chiến lược/i, tag: 'Trọng tâm', category: 'WORK', priority: 'HIGH' },
+      { pattern: /email|hộp thư|dọn|hành chính/i, tag: 'Nhẹ nhàng', category: 'WORK', priority: 'LOW' },
       { pattern: /họp|gặp|gọi|trao đổi|kiểm tra/i, tag: 'Phối hợp', category: 'WORK', priority: 'MEDIUM' },
     ],
   },
@@ -241,7 +243,7 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
 
   return [
     `Bạn là ${name} — người bạn AI đồng hành tin cậy trong Pixel Planner.`,
-    `Tính cách & giọng điệu: ${persona}. Bắt buộc xưng hô nhất quán theo cặp "${addressing}" trong suốt mọi câu trả lời.`,
+    `Tính cách & giọng điệu: ${persona}. Bắt buộc xưng hô chính xác và nhất quán theo cặp "${addressing}" (tự xưng vế đầu, gọi người dùng bằng vế sau) ngay từ câu đầu tiên và suốt mọi câu trả lời.`,
     `Lĩnh vực người dùng: "${meta.label}". Chỉ dùng từ vựng chuyên môn phù hợp (${meta.terminology}); tuyệt đối không gán thuật ngữ của ngành khác.`,
     `Nhịp làm việc: ${start}–${end}, mục tiêu ${focusGoal} phiên tập trung/ngày. Đỉnh năng lượng: ${energy}. Nhịp nghỉ: ${brk}. Phong cách xếp lịch: ${style}.`,
     priorities.length > 0 ? `Ưu tiên cốt lõi hiện tại: ${priorities.join(', ')}.` : '',
