@@ -200,7 +200,9 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
         }
       } else {
         const hint = hasFixedTime ? toMinutes(rawTime) : resolveEnergyCursor(priority, peakStart, peakEnd, startMin, endMin, taskDur);
-        slotMin = findFreeTimeSlot(hint, taskDur, blocked, st.occupied, gap, startMin, endMin);
+        slotMin = hasFixedTime
+          ? findFreeTimeSlot(hint, taskDur, [], st.occupied, gap)
+          : findFreeTimeSlot(hint, taskDur, blocked, st.occupied, gap, startMin, endMin);
         st.occupied.push([slotMin, slotMin + taskDur]);
       }
 
