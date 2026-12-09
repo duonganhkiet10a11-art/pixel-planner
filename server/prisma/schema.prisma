@@ -43,7 +43,7 @@ model ChatMessage {
   content            String
   actionReceiptJson  String?
   attachmentMetaJson String?
-  vibe               String       @default("IT_CODER")
+  vibe               String       @default("CALM_FOCUS")
   triggerType        String       @default("CHAT")
   createdAt          DateTime     @default(now())
 }
@@ -72,7 +72,7 @@ model UserSetting {
   bgmVolume             Float   @default(0.3)
   currentBgmTrack       String  @default("bgm-coder-1")
   motivationEnabled     Boolean @default(true)
-  aiVibe                String  @default("IT_CODER")
+  aiVibe                String  @default("CALM_FOCUS")
   profession            String  @default("IT_DEV")
   customRoleTitle       String?
   companionName         String  @default("Claude")

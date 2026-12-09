@@ -3,6 +3,7 @@ import { ArrowDown, ArrowRight, FileDown, Layers, LogIn, Sparkles, UserCheck } f
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme, Profession } from '../../types/models';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
+import { PwaInstallControl } from '../dashboard/PwaInstallControl';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 import { CrossDevicePwaSection } from './CrossDevicePwaSection';
 import { InteractiveProfessionShowcase } from './InteractiveProfessionShowcase';
@@ -95,6 +96,8 @@ export function LandingShowcase({
                 );
               })}
             </div>
+
+            <PwaInstallControl />
 
             {canReturnToWorkspace ? (
               <ShimmerButton type="button" onClick={onEnterWorkspace} className="min-h-[44px] px-3.5 py-1.5 text-xs font-semibold sm:min-h-[40px]">

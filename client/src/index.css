@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+html {
+  scroll-padding-top: 5.5rem;
+}
+
 :root,
 [data-theme="PASTEL_CREAM"] {
   --bg-canvas: #faf8f5;

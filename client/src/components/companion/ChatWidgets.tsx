@@ -134,7 +134,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                       disabled={disabled}
                       onClick={() => { setEditingId(msg.id); setEditDraft(msg.content); }}
                       aria-label="Sửa và gửi lại"
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-[var(--text-muted)] opacity-80 transition-opacity hover:text-[var(--text-primary)] disabled:opacity-40 sm:opacity-0 sm:group-hover:opacity-100"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-muted)] opacity-80 transition-opacity hover:text-[var(--text-primary)] disabled:opacity-40 sm:min-h-[28px] sm:px-2 sm:opacity-0 sm:group-hover:opacity-100"
                     >
                       <Pencil className="h-3 w-3" />
                       <span>Sửa</span>
@@ -157,7 +157,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                 type="button"
                 onClick={() => handleCopy(msg.id, msg.content)}
                 aria-label="Sao chép câu trả lời"
-                className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] sm:min-h-[26px]"
+                className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] sm:min-h-[26px] sm:px-2"
               >
                 {copiedId === msg.id ? <><Check className="h-3 w-3 text-emerald-600" /><span className="text-emerald-600">Đã chép</span></> : <><Copy className="h-3 w-3" /><span>Sao chép</span></>}
               </button>
@@ -168,7 +168,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                   disabled={disabled}
                   onClick={() => onRegenerate(msg.id)}
                   aria-label="Tạo lại câu trả lời"
-                  className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[26px]"
+                  className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[26px] sm:px-2"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>Tạo lại</span>
@@ -195,7 +195,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               key={chip}
               type="button"
               onClick={() => onQuickPrompt(chip)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--accent-soft)]/70 px-3 py-1.5 text-left text-xs font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:min-h-[32px]"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--accent-soft)]/70 px-3 py-1.5 text-left text-xs font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:min-h-[32px]"
             >
               <Sparkles className="h-3 w-3 shrink-0" />
               <span className="break-words">{chip}</span>

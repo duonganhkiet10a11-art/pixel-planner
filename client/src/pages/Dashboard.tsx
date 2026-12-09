@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import Lenis from 'lenis';
 import { Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,6 +12,12 @@ import type { AgentReceipt, Task } from '../types/models';
 import { getVietnamToday } from '../utils/dateTime';
 import { soundManager } from '../utils/soundManager';
 import { DEFAULT_USER_SETTING, getProfessionOption } from '../utils/professionPrompts';
+import {
+  persistViewState,
+  readGuestEntered,
+  readInitialViewMode,
+  type WorkspaceViewMode,
+} from '../utils/workspaceViewState';
 import { AuthModal } from '../components/auth/AuthModal';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
 import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
@@ -61,12 +67,24 @@ export function Dashboard() {
   const [createDateModal, setCreateDateModal] = useState<string | null>(null);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [expandChatSignal, setExpandChatSignal] = useState(0);
-  const [viewMode, setViewMode] = useState<'auto' | 'landing' | 'workspace'>('auto');
-  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false);
+  const [viewMode, setViewMode] = useState<WorkspaceViewMode>(() => readInitialViewMode());
+  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(() => readGuestEntered());
   const [landingAuthOpen, setLandingAuthOpen] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
-  const showLanding = !isAuthInitializing && (viewMode === 'landing' || (viewMode === 'auto' && !user));
+  const showLanding = !isAuthInitializing && (viewMode === 'landing' || (viewMode === 'auto' && !user && !hasEnteredWorkspace));
   const canReturnToWorkspace = Boolean(user) || hasEnteredWorkspace;
+
+  const enterWorkspaceView = () => {
+    setHasEnteredWorkspace(true);
+    setViewMode('workspace');
+    persistViewState('workspace', true);
+  };
+
+  const openLandingView = () => {
+    setHasEnteredWorkspace(true);
+    setViewMode('landing');
+    persistViewState('landing', false);
+  };
 
   const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING);
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
@@ -129,15 +147,12 @@ export function Dashboard() {
     else setActiveTab('today');
   };
 
-  return (
-    <AnimatePresence mode="wait">
-      {isAuthInitializing && viewMode === 'auto' ? (
+  return isAuthInitializing && viewMode === 'auto' ? (
         <motion.div
           key="auth-splash"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22, ease: VIEW_EASE }}
+          transition={{ duration: 0.18, ease: VIEW_EASE }}
           className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4"
         >
           <div className="luxury-glass flex items-center gap-3 rounded-3xl px-5 py-3.5">
@@ -153,37 +168,29 @@ export function Dashboard() {
       ) : showLanding ? (
         <motion.div
           key="landing-view"
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.28, ease: VIEW_EASE }}
+          transition={{ duration: 0.2, ease: VIEW_EASE }}
         >
           <LandingShowcase
             canReturnToWorkspace={canReturnToWorkspace}
             activeTheme={activeSettings.theme}
             onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
             onOpenAuth={() => setLandingAuthOpen(true)}
-            onEnterWorkspace={() => {
-              setHasEnteredWorkspace(true);
-              setViewMode('workspace');
-            }}
+            onEnterWorkspace={enterWorkspaceView}
           />
           <AuthModal
             open={landingAuthOpen}
             onClose={() => setLandingAuthOpen(false)}
-            onContinueAsGuest={() => {
-              setHasEnteredWorkspace(true);
-              setViewMode('workspace');
-            }}
+            onContinueAsGuest={enterWorkspaceView}
           />
         </motion.div>
       ) : (
         <motion.div
           key="workspace-view"
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.28, ease: VIEW_EASE }}
+          transition={{ duration: 0.2, ease: VIEW_EASE }}
           className="flex min-h-dvh flex-col overflow-x-clip"
         >
           <LuxuryHeader
@@ -199,25 +206,20 @@ export function Dashboard() {
             professionLabel={professionMeta.shortLabel}
             workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
             onOpenOnboarding={() => setOnboardingOpen(true)}
-            onOpenLanding={() => {
-              setHasEnteredWorkspace(true);
-              setViewMode('landing');
-            }}
+            onOpenLanding={openLandingView}
           />
 
           <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-8">
             <IosInstallAndPushBanner />
 
-            <AnimatePresence mode="wait">
-              {activeTab === 'today' && (
-                <motion.main
-                  key="today-tab"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22, ease: VIEW_EASE }}
-                  className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:gap-5"
-                >
+            {activeTab === 'today' && (
+              <motion.main
+                key="today-tab"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16, ease: VIEW_EASE }}
+                className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:gap-5"
+              >
                   <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
                     <CompanionChatCard
                       vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
@@ -256,17 +258,16 @@ export function Dashboard() {
               )}
 
               {activeTab === 'calendar' && (
-                <motion.main key="calendar-tab" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: VIEW_EASE }}>
+                <motion.main key="calendar-tab" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
                   <CalendarView tasks={activeTasks} importantTasks={activeImportantTasks} onOpenCreateForDate={(d) => setCreateDateModal(d)} onToggleTask={handleToggleTask} onEditTask={setEditingTask} onDeleteTask={handleDeleteTask} />
                 </motion.main>
               )}
 
               {activeTab === 'settings' && (
-                <motion.main key="settings-tab" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.22, ease: VIEW_EASE }}>
+                <motion.main key="settings-tab" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
                   <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} />
                 </motion.main>
               )}
-            </AnimatePresence>
           </div>
 
           <MobileBottomDock activeTab={mobileDockTab} isAgentExecuting={isAgentExecuting} pendingCount={pendingToday} onSelect={handleDockSelect} />
@@ -279,7 +280,5 @@ export function Dashboard() {
             onDismiss={async () => { setOnboardingOpen(false); if (!activeSettings.onboardingCompleted) await handleUpdateSettings({ onboardingCompleted: true }); }}
           />
         </motion.div>
-      )}
-    </AnimatePresence>
-  );
+      );
 }

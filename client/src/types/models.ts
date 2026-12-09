@@ -1,7 +1,7 @@
 export type TaskCategory = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH';
 export type RepeatType = 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
-export type AIVibe = 'IT_CODER' | 'GYMER_BRO';
+export type AIVibe = 'CALM_FOCUS' | 'WARM_COACH';
 export type AIProvider = 'gemini' | 'freellmapi' | 'ollama';
 export type EnergyPeak = 'MORNING' | 'AFTERNOON' | 'EVENING' | 'NIGHT_OWL';
 export type BreakPreference = 'POMODORO_25_5' | 'DEEP_50_10' | 'FLEXIBLE';

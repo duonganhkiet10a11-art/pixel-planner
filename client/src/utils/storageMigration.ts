@@ -1,6 +1,6 @@
 const STORAGE_VERSION_KEY = 'pp_storage_version';
 const TARGET_STORAGE_VERSION = 'v3.2';
-const LEGACY_PATTERNS = [/aiVibe/i, /IT_CODER/, /GYMER_BRO/, /bgm-coder/];
+const LEGACY_PATTERNS = [/aiVibe/i, /^(?:IT|GYMER)_/, /bgm-coder/];
 
 /** Clears obsolete legacy preferences/cache keys once when upgrading to v3.2. */
 export function runStorageAndCacheMigration(): void {

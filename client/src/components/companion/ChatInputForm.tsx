@@ -152,7 +152,7 @@ export function ChatInputForm({
               ? `Hỏi về ${pendingAttachment.fileName} hoặc nhấn gửi...`
               : `Nhắn cho ${companionName} hoặc kéo thả .docx/.xlsx... (Ctrl+K)`
         }
-        className="max-h-[132px] min-h-[40px] w-full resize-none bg-transparent px-2 py-1.5 text-sm leading-[1.6] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
+        className="max-h-[132px] min-h-[44px] w-full resize-none bg-transparent px-2 py-2 text-sm leading-[1.6] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:py-1.5"
       />
       <div className="flex items-center justify-between gap-2 px-1 pt-1">
         <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-muted)]">

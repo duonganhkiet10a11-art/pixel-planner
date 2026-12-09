@@ -86,9 +86,11 @@ function buildProviderChain(
     chain.push({ provider: 'freellmapi', url: freellmUrl, model: primary });
     if (primary !== 'auto:fast') chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
     else chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:balanced' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
   } else if (aiProvider === 'ollama') {
     chain.push({ provider: 'ollama', url: ollamaUrl, model: localAiModel || 'llama3.1' });
     chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
   } else {
     if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
     chain.push({ provider: 'freellmapi', url: freellmUrl, model: complex ? 'auto:balanced' : 'auto:fast' });

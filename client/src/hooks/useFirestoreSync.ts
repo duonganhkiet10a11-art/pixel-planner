@@ -12,26 +12,20 @@ import { db } from '../config/firebase';
 import type { Task, UserSetting } from '../types/models';
 import { computeNextDueDate, getVietnamToday } from '../utils/dateTime';
 import {
+  buildCloudTaskRecord,
   drainOfflineQueue,
   enqueueOfflineMutation,
+  executeOfflineFirestoreOp,
   getOfflineQueueCount,
   mergeSettingsLww,
   mergeTasksLww,
   seedInitialTasksToFirestore,
   syncImportantMirrorDoc,
+  type NewCloudTaskInput,
   type SyncStatus,
 } from '../utils/syncMergeHelper';
 
-export interface CreateCloudTaskInput {
-  title: string;
-  description?: string | null;
-  category: Task['category'];
-  priority: Task['priority'];
-  dueDate: string;
-  dueTime?: string | null;
-  isImportantDay: boolean;
-  repeatType: Task['repeatType'];
-}
+export type CreateCloudTaskInput = NewCloudTaskInput;
 
 export function useFirestoreSync(
   uid: string | null,
@@ -135,33 +129,16 @@ export function useFirestoreSync(
   const createCloudTask = useCallback(
     async (payload: CreateCloudTaskInput) => {
       if (!uid || !db) return;
-      const now = new Date().toISOString();
-      const id = crypto.randomUUID();
-      const sameDay = cloudTasks.filter((t) => t.dueDate === payload.dueDate);
-      const maxOrder = sameDay.reduce(
-        (max, t) => Math.max(max, t.orderIndex),
-        -1
-      );
-      const nextTask: Task = {
-        id,
-        title: payload.title,
-        description: payload.description ?? null,
-        category: payload.category,
-        priority: payload.priority,
-        dueDate: payload.dueDate,
-        dueTime: payload.dueTime ?? null,
-        reminderAt: null,
-        isNotified: false,
-        isCompleted: false,
-        completedAt: null,
-        isImportantDay: payload.isImportantDay,
-        repeatType: payload.repeatType,
-        orderIndex: maxOrder + 1,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await setDoc(doc(db, 'users', uid, 'tasks', id), nextTask);
-      await syncImportantMirror(nextTask);
+      const nextTask = buildCloudTaskRecord(payload, cloudTasks);
+      setSyncStatus('syncing');
+      try {
+        await setDoc(doc(db, 'users', uid, 'tasks', nextTask.id), nextTask);
+        await syncImportantMirror(nextTask);
+        setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
+      } catch {
+        enqueueOfflineMutation('createTask', nextTask as unknown as Record<string, unknown>);
+        setSyncStatus('queued');
+      }
     },
     [cloudTasks, syncImportantMirror, uid]
   );
@@ -170,13 +147,18 @@ export function useFirestoreSync(
     async (id: string, patch: Partial<Task>) => {
       if (!uid || !db) return;
       const now = new Date().toISOString();
-      await updateDoc(doc(db, 'users', uid, 'tasks', id), {
-        ...patch,
-        updatedAt: now,
-      });
-      const existing = cloudTasks.find((t) => t.id === id);
-      if (existing) {
-        await syncImportantMirror({ ...existing, ...patch, updatedAt: now });
+      const stampedPatch = { ...patch, updatedAt: now };
+      setSyncStatus('syncing');
+      try {
+        await updateDoc(doc(db, 'users', uid, 'tasks', id), stampedPatch);
+        const existing = cloudTasks.find((t) => t.id === id);
+        if (existing) {
+          await syncImportantMirror({ ...existing, ...stampedPatch });
+        }
+        setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
+      } catch {
+        enqueueOfflineMutation('updateTask', { id, patch: stampedPatch });
+        setSyncStatus('queued');
       }
     },
     [cloudTasks, syncImportantMirror, uid]
@@ -223,8 +205,15 @@ export function useFirestoreSync(
   const deleteCloudTask = useCallback(
     async (id: string) => {
       if (!uid || !db) return;
-      await deleteDoc(doc(db, 'users', uid, 'tasks', id));
-      await deleteDoc(doc(db, 'users', uid, 'importantDates', id));
+      setSyncStatus('syncing');
+      try {
+        await deleteDoc(doc(db, 'users', uid, 'tasks', id));
+        await deleteDoc(doc(db, 'users', uid, 'importantDates', id));
+        setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
+      } catch {
+        enqueueOfflineMutation('deleteTask', { id });
+        setSyncStatus('queued');
+      }
     },
     [uid]
   );
@@ -269,11 +258,8 @@ export function useFirestoreSync(
     const flush = () => {
       if (getOfflineQueueCount() === 0) return;
       setSyncStatus('syncing');
-      void drainOfflineQueue(async (op) => {
-        if (op.kind === 'updateSettings') {
-          await setDoc(doc(firestore, 'users', uid, 'settings', 'main'), op.payload, { merge: true });
-        }
-      }).then((left) => setSyncStatus(left > 0 ? 'queued' : 'synced'));
+      void drainOfflineQueue((op) => executeOfflineFirestoreOp(firestore, uid, op))
+        .then((left) => setSyncStatus(left > 0 ? 'queued' : 'synced'));
     };
     flush();
     window.addEventListener('online', flush);

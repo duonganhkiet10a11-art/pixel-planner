@@ -1,5 +1,5 @@
-import type { Firestore } from 'firebase/firestore';
-import { deleteDoc, doc, setDoc, writeBatch } from 'firebase/firestore';
+import type { Firestore, UpdateData } from 'firebase/firestore';
+import { deleteDoc, doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import type { Task, UserSetting } from '../types/models';
 
 export type SyncStatus = 'synced' | 'syncing' | 'queued';
@@ -19,17 +19,20 @@ const tsVal = (iso?: string | null): number => {
   return Number.isNaN(parsed) ? 0 : parsed;
 };
 
-/** Last-Write-Wins task list merge keyed by id using updatedAt timestamps. */
+/** Last-Write-Wins task list merge keyed by id using updatedAt timestamps, honoring remote deletions. */
 export function mergeTasksLww(localList: Task[], remoteList: Task[]): Task[] {
-  const byId = new Map<string, Task>();
-  for (const item of localList) byId.set(item.id, item);
-  for (const remote of remoteList) {
-    const existing = byId.get(remote.id);
-    if (!existing || tsVal(remote.updatedAt) >= tsVal(existing.updatedAt)) {
-      byId.set(remote.id, remote);
+  const localById = new Map<string, Task>();
+  for (const item of localList) localById.set(item.id, item);
+
+  const merged: Task[] = remoteList.map((remote) => {
+    const existing = localById.get(remote.id);
+    if (existing && tsVal(existing.updatedAt) > tsVal(remote.updatedAt)) {
+      return existing;
     }
-  }
-  return Array.from(byId.values()).sort((a, b) => {
+    return remote;
+  });
+
+  return merged.sort((a, b) => {
     if (a.orderIndex !== b.orderIndex) return a.orderIndex - b.orderIndex;
     return a.createdAt.localeCompare(b.createdAt);
   });
@@ -139,4 +142,64 @@ export async function drainOfflineQueue(
   }
   writeQueue(remaining);
   return remaining.length;
+}
+
+export interface NewCloudTaskInput {
+  title: string;
+  description?: string | null;
+  category: Task['category'];
+  priority: Task['priority'];
+  dueDate: string;
+  dueTime?: string | null;
+  isImportantDay: boolean;
+  repeatType: Task['repeatType'];
+}
+
+export function buildCloudTaskRecord(payload: NewCloudTaskInput, existingTasks: Task[]): Task {
+  const now = new Date().toISOString();
+  const maxOrder = existingTasks
+    .filter((t) => t.dueDate === payload.dueDate)
+    .reduce((max, t) => Math.max(max, t.orderIndex), -1);
+  return {
+    id: crypto.randomUUID(),
+    title: payload.title,
+    description: payload.description ?? null,
+    category: payload.category,
+    priority: payload.priority,
+    dueDate: payload.dueDate,
+    dueTime: payload.dueTime ?? null,
+    reminderAt: null,
+    isNotified: false,
+    isCompleted: false,
+    completedAt: null,
+    isImportantDay: payload.isImportantDay,
+    repeatType: payload.repeatType,
+    orderIndex: maxOrder + 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export async function executeOfflineFirestoreOp(
+  firestore: Firestore,
+  uid: string,
+  op: OfflineMutation
+): Promise<void> {
+  if (op.kind === 'updateSettings') {
+    await setDoc(doc(firestore, 'users', uid, 'settings', 'main'), op.payload, { merge: true });
+  } else if (op.kind === 'createTask') {
+    const task = op.payload as unknown as Task;
+    await setDoc(doc(firestore, 'users', uid, 'tasks', task.id), task);
+    await syncImportantMirrorDoc(firestore, uid, task);
+  } else if (op.kind === 'updateTask') {
+    const id = String(op.payload.id ?? '');
+    const patch = (op.payload.patch as UpdateData<Task>) ?? {};
+    if (id) await updateDoc(doc(firestore, 'users', uid, 'tasks', id), patch);
+  } else if (op.kind === 'deleteTask') {
+    const id = String(op.payload.id ?? '');
+    if (id) {
+      await deleteDoc(doc(firestore, 'users', uid, 'tasks', id));
+      await deleteDoc(doc(firestore, 'users', uid, 'importantDates', id));
+    }
+  }
 }

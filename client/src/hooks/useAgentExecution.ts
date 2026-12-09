@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting } from '../types/models';
+import { consumeAgentSseStream } from '../utils/agentSseClient';
 
 export type AgentStage = 0 | 1 | 2 | 3;
 
@@ -146,45 +147,22 @@ export function useAgentExecution({
 
         let returnedSessionId = activeSessionId;
         if (res.ok && res.body) {
-          const reader = res.body.getReader();
-          const decoder = new TextDecoder();
-          let buf = '';
-          let eventName = 'message';
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buf += decoder.decode(value, { stream: true });
-            const lines = buf.split('\n');
-            buf = lines.pop() ?? '';
-            for (const line of lines) {
-              const trimmed = line.trim();
-              if (trimmed.startsWith('event:')) { eventName = trimmed.slice(6).trim(); continue; }
-              if (!trimmed.startsWith('data:')) continue;
-              try {
-                const payload = JSON.parse(trimmed.slice(5).trim()) as Record<string, unknown>;
-                if (eventName === 'status' && typeof payload.stage === 'number') {
-                  setAgentStage(payload.stage as AgentStage);
-                } else if (eventName === 'delta' && typeof payload.delta === 'string') {
-                  setStreamingText((prev) => prev + payload.delta);
-                } else if (eventName === 'done') {
-                  returnedSessionId = (payload.sessionId as string | undefined) ?? activeSessionId;
-                  if (Array.isArray(payload.followUpChips)) {
-                    setFollowUpChips(payload.followUpChips.map(String).slice(0, 2));
-                  }
-                  recordReceipt(
-                    requestId,
-                    (payload.executedActions as ExecutedAction[]) ?? [],
-                    (payload.agentTrace as AgentTraceStep[]) ?? [],
-                    payload.undoSnapshotId as string | null | undefined,
-                    payload.providerUsed as string | undefined,
-                    payload.modelUsed as string | undefined
-                  );
-                }
-              } catch {
-                // ignore malformed SSE chunks
-              }
-            }
-          }
+          await consumeAgentSseStream(res, {
+            onStage: (stage) => setAgentStage(stage),
+            onDelta: (delta) => setStreamingText((prev) => prev + delta),
+            onDone: (payload) => {
+              returnedSessionId = payload.sessionId ?? activeSessionId;
+              if (payload.followUpChips) setFollowUpChips(payload.followUpChips);
+              recordReceipt(
+                requestId,
+                payload.executedActions,
+                payload.agentTrace,
+                payload.undoSnapshotId,
+                payload.providerUsed,
+                payload.modelUsed
+              );
+            },
+          });
         }
         setAgentStage(3);
         await syncNow();
@@ -227,6 +205,11 @@ export function useAgentExecution({
   const handleAbortAgent = useCallback(async () => {
     const reqId = requestIdRef.current;
     abortCtrlRef.current?.abort();
+    abortCtrlRef.current = null;
+    requestIdRef.current = null;
+    setAgentStage(0);
+    setStreamingText('');
+    setIsAgentExecuting(false);
     if (reqId) {
       await apiFetch('/api/ai/abort', {
         method: 'POST',
@@ -286,7 +269,7 @@ export function useAgentExecution({
     setLatestReceipt,
     providerStatus,
     refreshProviderStatus,
-    handleSendMessage: (msg: string, attachment?: ParsedAttachment | null) => handleSendMessage(msg, false, { attachment }),
+    handleSendMessage: (msg: string, attachment?: ParsedAttachment | null) => handleSendMessage(msg, activeTasks.length > 0, { attachment }),
     handleRegenerateMessage,
     handleEditAndResend,
     handleAiScheduleToday,

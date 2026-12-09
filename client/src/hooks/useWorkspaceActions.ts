@@ -65,7 +65,7 @@ export function useWorkspaceActions({
     (remainingCount?: number) => {
       onCelebrate();
       if (remainingCount === 0) soundManager.playAllClear();
-      else if (activeSettings.aiVibe === 'GYMER_BRO') soundManager.playGymFlex();
+      else if (activeSettings.aiVibe === 'WARM_COACH') soundManager.playGymFlex();
       else soundManager.playTaskDone();
     },
     [activeSettings.aiVibe, onCelebrate]

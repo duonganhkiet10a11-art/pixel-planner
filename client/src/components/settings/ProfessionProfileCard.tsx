@@ -114,7 +114,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
                 key={goal}
                 type="button"
                 onClick={() => togglePriority(goal)}
-                className={`min-h-[38px] rounded-full border px-3 text-xs font-medium transition-colors ${
+                className={`min-h-[44px] rounded-full border px-3 text-xs font-medium transition-colors sm:min-h-[36px] ${
                   active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
                 }`}
               >

@@ -57,7 +57,7 @@ export function LuxuryHeader({
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
           </div>
-          <span className="font-display shrink-0 whitespace-nowrap text-sm font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
+          <span className="font-display shrink-0 whitespace-nowrap text-[13px] font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
             Pixel Planner
           </span>
 
@@ -187,7 +187,7 @@ export function LuxuryHeader({
                   ? 'Đang đồng bộ dữ liệu...'
                   : 'Dữ liệu đã đồng bộ'
             }
-            className="ceramic-surface flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9"
+            className="ceramic-surface flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9 sm:gap-1.5 sm:px-2.5"
           >
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${

@@ -46,7 +46,7 @@ export function ImportantCountdownCard({
           <button
             type="button"
             onClick={onOpenCalendar}
-            className="inline-flex min-h-[36px] items-center justify-end text-xs font-medium text-[var(--accent-primary)] hover:underline sm:min-h-0"
+            className="inline-flex min-h-[44px] items-center justify-end px-2 text-xs font-medium text-[var(--accent-primary)] hover:underline sm:min-h-[32px]"
           >
             Xem lịch
           </button>

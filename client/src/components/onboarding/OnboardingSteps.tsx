@@ -209,14 +209,14 @@ export function OnboardingStepContent({
       <div>
         <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">Mục tiêu ưu tiên hiện tại (chọn nhiều)</label>
         <div className="flex flex-wrap gap-2">
-          {PRIORITY_GOAL_PRESETS.map((goal) => {
+          {Array.from(new Set([...PRIORITY_GOAL_PRESETS, ...form.topPriorities])).map((goal) => {
             const active = form.topPriorities.includes(goal);
             return (
               <button
                 key={goal}
                 type="button"
                 onClick={() => togglePriority(goal)}
-                className={`min-h-[40px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[38px] ${
                   active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
                 }`}
               >
@@ -231,6 +231,12 @@ export function OnboardingStepContent({
             maxLength={60}
             value={customPriority}
             onChange={(e) => setCustomPriority(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addCustomPriority();
+              }
+            }}
             placeholder="Thêm mục tiêu riêng..."
             className="min-h-[44px] min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
           />

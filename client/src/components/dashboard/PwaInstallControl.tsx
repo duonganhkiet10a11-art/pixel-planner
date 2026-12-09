@@ -65,17 +65,19 @@ export function PwaInstallControl() {
 
   if (isStandalone) return null;
 
-  const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      setDeferredPrompt(null);
-      if (outcome === 'accepted') {
-        setCtx((prev) => ({ ...prev, isStandalone: true }));
-      }
-      return;
-    }
+  const handleInstallClick = () => {
     setShowGuideModal(true);
+  };
+
+  const handleNativePrompt = async () => {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+    if (outcome === 'accepted') {
+      setShowGuideModal(false);
+      setCtx((prev) => ({ ...prev, isStandalone: true }));
+    }
   };
 
   const handleCopyUrl = async () => {
@@ -148,6 +150,17 @@ export function PwaInstallControl() {
                 </button>
               </div>
 
+              {deferredPrompt && (
+                <button
+                  type="button"
+                  onClick={() => void handleNativePrompt()}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-contrast)] shadow-xs transition-opacity hover:opacity-90"
+                >
+                  <Download className="h-4 w-4" strokeWidth={1.7} />
+                  <span>Cài đặt nhanh lên thiết bị này</span>
+                </button>
+              )}
+
               <div className="space-y-2.5">
                 <div className="ceramic-surface flex items-start gap-3 rounded-2xl p-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
@@ -180,9 +193,9 @@ export function PwaInstallControl() {
                     </div>
                     <div className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
                       <div className="font-semibold text-[var(--text-primary)]">
-                        Trên Chrome / Edge Máy tính
+                        Trên Windows (Chrome / Edge) &amp; Android
                       </div>
-                      Bấm biểu tượng cài đặt ở góc phải thanh địa chỉ URL để ghim ra Desktop / Start Menu.
+                      Windows: bấm biểu tượng cài đặt ở góc phải thanh URL để ghim Desktop. Android: mở menu ⋮ trên Chrome → chọn <span className="font-semibold">Cài đặt ứng dụng</span>.
                     </div>
                   </div>
                 )}

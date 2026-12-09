@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, FileDown, Sparkles, X } from 'lucide-react';
@@ -46,24 +46,28 @@ export function OnboardingWizard({
     dailyBriefingNote: initialSettings.dailyBriefingNote ?? '',
   });
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (!open) return;
-    setStep(1);
-    setForm({
-      companionName: initialSettings.companionName || 'Claude',
-      companionPersona: initialSettings.companionPersona || 'Điềm tĩnh chuẩn Claude',
-      userAddressing: initialSettings.userAddressing || 'Mình – Bạn',
-      profession: initialSettings.profession,
-      customRoleTitle: initialSettings.customRoleTitle ?? '',
-      topPriorities: initialSettings.topPriorities ?? ['Tăng hiệu suất công việc'],
-      energyPeak: initialSettings.energyPeak || 'MORNING',
-      breakPreference: initialSettings.breakPreference || 'DEEP_50_10',
-      planningStyle: initialSettings.planningStyle || 'STRICT_TIMEBLOCK',
-      workStartHour: initialSettings.workStartHour,
-      workEndHour: initialSettings.workEndHour,
-      dailyFocusGoal: initialSettings.dailyFocusGoal,
-      dailyBriefingNote: initialSettings.dailyBriefingNote ?? '',
-    });
+    if (open && !wasOpenRef.current) {
+      setStep(1);
+      setForm({
+        companionName: initialSettings.companionName || 'Claude',
+        companionPersona: initialSettings.companionPersona || 'Điềm tĩnh chuẩn Claude',
+        userAddressing: initialSettings.userAddressing || 'Mình – Bạn',
+        profession: initialSettings.profession,
+        customRoleTitle: initialSettings.customRoleTitle ?? '',
+        topPriorities: initialSettings.topPriorities ?? ['Tăng hiệu suất công việc'],
+        energyPeak: initialSettings.energyPeak || 'MORNING',
+        breakPreference: initialSettings.breakPreference || 'DEEP_50_10',
+        planningStyle: initialSettings.planningStyle || 'STRICT_TIMEBLOCK',
+        workStartHour: initialSettings.workStartHour,
+        workEndHour: initialSettings.workEndHour,
+        dailyFocusGoal: initialSettings.dailyFocusGoal,
+        dailyBriefingNote: initialSettings.dailyBriefingNote ?? '',
+      });
+    }
+    wasOpenRef.current = open;
   }, [open, initialSettings]);
 
   if (!open || typeof document === 'undefined') return null;
@@ -199,6 +203,7 @@ export function OnboardingWizard({
               {step < 4 ? (
                 <ShimmerButton
                   type="button"
+                  magnetic={false}
                   onClick={() => setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s))}
                   className="min-h-[44px] px-5 text-xs sm:min-h-[38px]"
                 >
@@ -208,6 +213,7 @@ export function OnboardingWizard({
               ) : (
                 <ShimmerButton
                   type="button"
+                  magnetic={false}
                   disabled={saving}
                   onClick={() => void handleFinish()}
                   className="min-h-[44px] px-5 text-xs sm:min-h-[38px]"

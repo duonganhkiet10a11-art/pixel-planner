@@ -74,12 +74,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAuthInitializing(false);
       return;
     }
+    let settled = false;
+    const safetyTimer = window.setTimeout(() => {
+      if (!settled) setIsAuthInitializing(false);
+    }, 4000);
     void setPersistence(auth, browserLocalPersistence).catch(() => {});
-    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setIsAuthInitializing(false);
-    });
-    return unsubscribe;
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (nextUser) => {
+        settled = true;
+        window.clearTimeout(safetyTimer);
+        setUser(nextUser);
+        setIsAuthInitializing(false);
+      },
+      () => {
+        settled = true;
+        window.clearTimeout(safetyTimer);
+        setIsAuthInitializing(false);
+      }
+    );
+    return () => {
+      window.clearTimeout(safetyTimer);
+      unsubscribe();
+    };
   }, []);
 
   const requireAuth = useCallback(() => {

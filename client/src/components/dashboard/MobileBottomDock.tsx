@@ -34,19 +34,19 @@ export function MobileBottomDock({
               key={id}
               type="button"
               onClick={() => onSelect(id)}
-              className={`relative flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-2xl px-2 py-1.5 text-xs font-semibold transition-all duration-200 ${
+              className={`relative flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-2xl px-1.5 py-1.5 text-[11px] font-semibold transition-all duration-200 sm:text-xs ${
                 active
                   ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--text-primary)]'
               }`}
             >
               <Icon className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-              <span className="truncate">{label}</span>
+              <span className="whitespace-nowrap">{label}</span>
               {id === 'ai' && isAgentExecuting && (
                 <span className="h-2 w-2 shrink-0 animate-ping rounded-full bg-emerald-300" />
               )}
               {id === 'schedule' && pendingCount > 0 && !active && (
-                <span className="font-mono-num rounded-full bg-[var(--accent-soft)] px-1.5 py-0.2 text-[10px] font-bold text-[var(--accent-primary)]">
+                <span className="font-mono-num absolute -top-1 right-1.5 rounded-full bg-[var(--accent-primary)] px-1.5 py-0.2 text-[10px] font-bold leading-tight text-[var(--accent-contrast)] shadow-xs">
                   {pendingCount}
                 </span>
               )}

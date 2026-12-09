@@ -225,7 +225,7 @@ export function CompanionChatCard({
                 <button
                   type="button"
                   onClick={() => setShowChipsOverride(true)}
-                  className="inline-flex min-h-[28px] items-center gap-1 rounded-full px-2 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] sm:min-h-[28px] sm:px-2"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Gợi ý lệnh nhanh</span>

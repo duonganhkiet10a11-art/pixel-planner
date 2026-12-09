@@ -65,15 +65,19 @@ export async function runOfflineAgentFallback(
   const wantsCreate = /^(tạo|thêm|lên|nhắc)\b/.test(lower);
   const wantsSchedule = /chia lịch|tự\s*chia\s*(giờ|lịch)|chia\s*giờ|time.?block|sắp xếp|xếp lịch|tự động/.test(lower);
   if (wantsCreate) {
+    const countMatch = text.match(/\b(\d+)\s*(?:task|việc|công việc|mục|đầu việc)\b/i);
+    const requestedCount = countMatch ? Math.min(6, Math.max(1, Number(countMatch[1]))) : 1;
     const body = text
       .replace(/^(tạo|thêm|lên|nhắc)\b/i, '')
-      .replace(/\b(và\s+)?(tự\s*)?(chia\s*(giờ|lịch)|sắp\s*xếp\s*lịch)\b.*$/i, '')
-      .replace(/\b(\d+\s*)?(các|những)?\s*(task|việc|công việc|lịch)\b/gi, '')
-      .replace(/\b(giúp tôi|cho tôi|hôm nay)\b/gi, '')
+      .replace(/\b(kèm|và)?\s*(tự\s*)?(chia\s*(giờ|lịch)|sắp\s*xếp\s*lịch|xếp\s*lịch)(?:\s*tự\s*động)?\b.*$/i, '')
+      .replace(/\b(\d+\s*)?(các|những)?\s*(task|việc|công việc|lịch|đầu việc)\b/gi, '')
+      .replace(/\b(giúp mình|cho mình|giúp tôi|cho tôi|hôm nay)\b/gi, '')
       .replace(/^[\s:,-]+/, '')
       .trim();
     const parts = body.split(/[,;\n]|(?:\s+và\s+)/i).map((s) => s.trim()).filter((s) => s.length >= 2);
-    const items = (parts.length > 0 ? parts : [body || `Đầu việc ${meta.label}`]).map((p) => {
+    const fallbackSeeds = meta.vocabulary.slice(0, requestedCount).map((term, idx) => `${term} — Phiên #${idx + 1} (${meta.label})`);
+    const rawTitles = parts.length > 0 ? parts : fallbackSeeds.length > 0 ? fallbackSeeds : [`Đầu việc ${meta.label}`];
+    const items = rawTitles.map((p) => {
       const m = p.match(/(\d{1,2})[:h](\d{2})?/);
       const scheduledTime = m ? `${m[1].padStart(2, '0')}:${(m[2] ?? '00').padStart(2, '0')}` : undefined;
       return { title: p.replace(/\s*(lúc|vào)?\s*\d{1,2}[:h]\d{0,2}\s*/gi, ' ').trim() || p, scheduledTime };
@@ -113,6 +117,20 @@ export async function runOfflineAgentFallback(
           : '',
       ].filter(Boolean).join('\n');
     }
+  }
+
+  if (/bảng|markdown|mẹo|bí quyết|tập trung|gợi ý/.test(lower) && !wantsSchedule) {
+    const aiName = profile.companionName?.trim() || 'Claude';
+    return [
+      `### Gợi ý tập trung từ **${aiName}** (${meta.label})`,
+      '| Khung nhịp | Nguyên tắc thực chiến | Mục tiêu áp dụng |',
+      '| :--- | :--- | :--- |',
+      `| **Giờ vàng (${profile.energyPeak || 'MORNING'})** | **Ưu tiên 1 việc tác động cao nhất** trước khi mở tin nhắn | Giữ mạch sâu |`,
+      `| **Nhịp nghỉ (${profile.breakPreference || 'DEEP_50_10'})** | **Nghỉ ngắn chủ động** giữa các phiên làm việc | Tránh hụt sức cuối ngày |`,
+      `| **Ràng buộc cá nhân** | **Tuân thủ khung nghỉ** (${profile.dailyBriefingNote?.trim() || 'tôn trọng giờ nghỉ trưa'}) | Cân bằng bền vững |`,
+      `\n- **Bắt đầu nhỏ 5 phút:** Chọn ngay 1 đầu việc **${meta.vocabulary[0] ?? 'trọng tâm'}** để tạo đà.`,
+      `- **Chống phân mảnh:** Gom email và trao đổi nhanh vào một khung cố định cuối buổi.`,
+    ].join('\n');
   }
 
   const pending = todayTasks.filter((t) => !t.isCompleted);

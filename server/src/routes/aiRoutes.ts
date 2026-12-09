@@ -76,7 +76,7 @@ async function executeChatTurn(
     prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } }),
     ensureDefaultChatSession(parsed.sessionId),
   ]);
-  const activeVibe = parsed.vibe ?? (setting.aiVibe === 'GYMER_BRO' ? 'GYMER_BRO' : 'IT_CODER');
+  const activeVibe = parsed.vibe ?? (setting.aiVibe === 'WARM_COACH' ? 'WARM_COACH' : 'CALM_FOCUS');
 
   if (parsed.replaceFromMessageId) {
     const anchor = await prisma.chatMessage.findUnique({ where: { id: parsed.replaceFromMessageId } });

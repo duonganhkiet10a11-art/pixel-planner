@@ -109,7 +109,7 @@ export function InteractiveProfessionShowcase({
           </h2>
         </div>
 
-        <div className="ceramic-surface flex items-center gap-1.5 rounded-full p-1">
+        <div className="ceramic-surface inline-flex flex-wrap items-center gap-1.5 rounded-full p-1">
           <span className="pl-2.5 text-[11px] font-semibold text-[var(--text-muted)]">Tên AI:</span>
           {DEMO_COMPANIONS.map((name) => {
             const active = aiName === name;
@@ -117,8 +117,9 @@ export function InteractiveProfessionShowcase({
               <button
                 key={name}
                 type="button"
+                aria-pressed={active}
                 onClick={() => handleSelectAi(name)}
-                className={`min-h-[44px] rounded-full px-3.5 text-xs font-semibold transition-all sm:min-h-[34px] ${
+                className={`min-h-[44px] min-w-[52px] rounded-full px-3.5 text-xs font-semibold transition-all ${
                   active
                     ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

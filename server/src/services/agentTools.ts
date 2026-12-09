@@ -100,14 +100,21 @@ function matchesTaskSemantic(task: Task, ids?: string[], titles?: string[], quer
 function parseBlockedRanges(note?: string | null): { blocked: Array<[number, number]>; hardCutoff?: number } {
   const blocked: Array<[number, number]> = [];
   if (!note) return { blocked };
-  const rangeRe = /(\d{1,2})[h:](\d{2})?\s*[-–đến]+\s*(\d{1,2})[h:](\d{2})?/gi;
+  const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
   for (const m of note.matchAll(rangeRe)) {
     const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
     const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
-    if (e > s) blocked.push([s, e]);
+    if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
   }
-  const cutoffMatch = note.match(/sau\s+(\d{1,2})[h:](\d{2})?\s+(?:không|ngừng|nghỉ)/i);
-  const hardCutoff = cutoffMatch ? Number(cutoffMatch[1]) * 60 + Number(cutoffMatch[2] ?? 0) : undefined;
+  const cutoffRe = /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)|(?:không|ngừng|nghỉ)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?/i;
+  const cutoffMatch = note.match(cutoffRe);
+  const ch = cutoffMatch?.[1] ?? cutoffMatch?.[3];
+  const cm = cutoffMatch?.[2] ?? cutoffMatch?.[4];
+  const hardCutoff = ch ? Number(ch) * 60 + Number(cm ?? 0) : undefined;
+  if (hardCutoff !== undefined && hardCutoff >= 0 && hardCutoff < 24 * 60) {
+    blocked.push([hardCutoff, 24 * 60]);
+  }
+  blocked.sort((a, b) => a[0] - b[0]);
   return { blocked, hardCutoff };
 }
 
@@ -120,12 +127,29 @@ function resolveCadence(profile: UserProfileContext, defaultBlock: number, defau
   return { block, gap };
 }
 
-function nextAvailableCursor(cursor: number, block: number, endMin: number, blocked: Array<[number, number]>): number {
-  let pos = cursor;
-  for (const [bStart, bEnd] of blocked.sort((a, b) => a[0] - b[0])) {
-    if (pos < bEnd && pos + block > bStart) pos = bEnd;
+function overlapsRange(pos: number, dur: number, ranges: Array<[number, number]>): number | null {
+  for (const [rStart, rEnd] of ranges) {
+    if (pos < rEnd && pos + dur > rStart) return rEnd;
   }
-  return Math.min(endMin - 10, pos);
+  return null;
+}
+
+function findFreeTimeSlot(
+  cursor: number,
+  block: number,
+  blocked: Array<[number, number]>,
+  occupied: Array<[number, number]> = [],
+  gap = 10
+): number {
+  let pos = Math.max(0, cursor);
+  const combined = [...blocked, ...occupied].sort((a, b) => a[0] - b[0]);
+  for (let guard = 0; guard < 64; guard += 1) {
+    const jumpTo = overlapsRange(pos, block, combined);
+    if (jumpTo === null) break;
+    const hitOccupied = occupied.some(([, e]) => e === jumpTo);
+    pos = hitOccupied ? jumpTo + gap : jumpTo;
+  }
+  return Math.min(23 * 60 + 45, pos);
 }
 
 async function ensureSnapshot(ctx: AgentExecutionContext, label: string): Promise<void> {
@@ -170,7 +194,7 @@ export async function runTimeBlockSchedule(
   const slots: Array<{ id: string; title: string; dueTime: string }> = [];
   await prisma.$transaction(async (tx) => {
     for (let i = 0; i < toSchedule.length; i += 1) {
-      cursor = nextAvailableCursor(cursor, block, endMin, blocked);
+      cursor = findFreeTimeSlot(cursor, block, blocked, [], gap);
       const dueTime = fromMinutes(cursor);
       await tx.task.update({ where: { id: toSchedule[i].id }, data: { dueTime, reminderAt: buildVietnamReminderDate(targetDate, dueTime), orderIndex: i } });
       slots.push({ id: toSchedule[i].id, title: toSchedule[i].title, dueTime });
@@ -198,13 +222,20 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
 
     const meta = getProfessionMeta(ctx.profile);
     const startMin = toMinutes(ctx.profile.workStartHour || meta.defaultWorkStartHour);
-    const endMin = Math.max(startMin + 60, toMinutes(ctx.profile.workEndHour || meta.defaultWorkEndHour));
     const { blocked } = parseBlockedRanges(ctx.profile.dailyBriefingNote);
     const { block, gap } = resolveCadence(ctx.profile, meta.defaultBlockMinutes, meta.defaultBreakMinutes);
-    const existing = await prisma.task.findMany({ where: { dueDate: ctx.today } });
-    const occupied = new Set(existing.map((t) => t.dueTime).filter(Boolean) as string[]);
-    let nextSlot = startMin;
-    let maxOrder = existing.reduce((m, t) => Math.max(m, t.orderIndex), -1);
+    const dateState = new Map<string, { occupied: Array<[number, number]>; maxOrder: number; cursor: number }>();
+    const getDateState = async (d: string) => {
+      const cached = dateState.get(d);
+      if (cached) return cached;
+      const existing = await prisma.task.findMany({ where: { dueDate: d } });
+      const occupied: Array<[number, number]> = existing
+        .filter((t) => isValidTime(t.dueTime))
+        .map((t) => { const s = toMinutes(t.dueTime!); return [s, s + Math.min(block, 30)] as [number, number]; });
+      const st = { occupied, maxOrder: existing.reduce((m, t) => Math.max(m, t.orderIndex), -1), cursor: startMin };
+      dateState.set(d, st);
+      return st;
+    };
 
     const createdIds: string[] = [];
     const createdTitles: string[] = [];
@@ -213,20 +244,19 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       if (!title) continue;
       const inferred = inferProfessionTaskMeta(title, ctx.profile);
       const dueDate = typeof item.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : ctx.today;
-      let dueTime = isValidTime(String(item.scheduledTime ?? item.dueTime ?? '')) ? String(item.scheduledTime ?? item.dueTime) : null;
-      if (!dueTime) {
-        nextSlot = nextAvailableCursor(nextSlot, block, endMin, blocked);
-        while (occupied.has(fromMinutes(nextSlot)) && nextSlot + block <= endMin) nextSlot = nextAvailableCursor(nextSlot + block + gap, block, endMin, blocked);
-        dueTime = fromMinutes(Math.min(endMin - 15, nextSlot));
-        occupied.add(dueTime);
-        nextSlot += block + gap;
-      }
+      const st = await getDateState(dueDate);
+      const rawTime = String(item.scheduledTime ?? item.dueTime ?? '').trim();
+      const desiredStart = isValidTime(rawTime) ? toMinutes(rawTime) : st.cursor;
+      const slotMin = findFreeTimeSlot(desiredStart, Math.min(block, 30), blocked, st.occupied, gap);
+      const dueTime = fromMinutes(slotMin);
+      st.occupied.push([slotMin, slotMin + Math.min(block, 30)]);
+      st.cursor = slotMin + block + gap;
       const labels = Array.isArray(item.labels) && item.labels.length > 0 ? item.labels.map(String) : inferred.labels;
       const description = typeof item.description === 'string' && item.description.trim() ? `${item.description.trim()} [${labels.join(' · ')}]` : `[${labels.join(' · ')}]`;
       const category = (['WORK', 'STUDY', 'HEALTH', 'PERSONAL'].includes(String(item.category)) ? String(item.category) : inferred.category) as TaskCategoryType;
       const priority = (['LOW', 'MEDIUM', 'HIGH'].includes(String(item.priority)) ? String(item.priority) : inferred.priority) as TaskPriorityType;
-      maxOrder += 1;
-      const task = await prisma.task.create({ data: { title, description, category, priority, dueDate, dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), orderIndex: maxOrder } });
+      st.maxOrder += 1;
+      const task = await prisma.task.create({ data: { title, description, category, priority, dueDate, dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), orderIndex: st.maxOrder } });
       createdIds.push(task.id);
       createdTitles.push(`${task.title} (${dueTime})`);
     }

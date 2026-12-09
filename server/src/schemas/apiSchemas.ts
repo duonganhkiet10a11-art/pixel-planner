@@ -3,7 +3,10 @@ import { z } from 'zod';
 export const CategoryEnum = z.enum(['WORK', 'STUDY', 'HEALTH', 'PERSONAL']);
 export const PriorityEnum = z.enum(['LOW', 'MEDIUM', 'HIGH']);
 export const RepeatTypeEnum = z.enum(['NONE', 'DAILY', 'WEEKLY', 'MONTHLY']);
-export const AIVibeEnum = z.enum(['IT_CODER', 'GYMER_BRO']);
+export const AIVibeEnum = z.preprocess(
+  (v) => (typeof v === 'string' ? (/GYM|WARM/i.test(v) ? 'WARM_COACH' : 'CALM_FOCUS') : v),
+  z.enum(['CALM_FOCUS', 'WARM_COACH'])
+);
 export const ProfessionEnum = z.enum([
   'IT_DEV',
   'BUSINESS_BA',
@@ -214,7 +217,7 @@ export const backupImportSchema = z.object({
         id: z.string().optional(),
         role: z.enum(['user', 'assistant']),
         content: z.string(),
-        vibe: AIVibeEnum.default('IT_CODER'),
+        vibe: AIVibeEnum.default('CALM_FOCUS'),
         triggerType: z.string().default('CHAT'),
         createdAt: z.string().optional(),
       })

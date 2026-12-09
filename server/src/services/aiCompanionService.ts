@@ -17,7 +17,7 @@ function getGeminiClient(): GoogleGenAI | null {
 }
 
 function normalizeVibe(vibe?: string): AIVibe {
-  return vibe === 'GYMER_BRO' ? 'GYMER_BRO' : 'IT_CODER';
+  return vibe === 'WARM_COACH' ? 'WARM_COACH' : 'CALM_FOCUS';
 }
 
 function parseAddressingParts(profile?: UserProfileContext): { self: string; user: string } {

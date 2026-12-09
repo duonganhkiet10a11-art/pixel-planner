@@ -118,7 +118,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
               if (next) soundManager.playTaskDone({ force: true });
               void onUpdate({ sfxEnabled: next });
             }}
-            className={`h-9 w-14 rounded-full p-1.5 transition-colors ${
+            className={`h-11 w-16 shrink-0 rounded-full p-2 transition-colors sm:h-9 sm:w-14 sm:p-1.5 ${
               settings.sfxEnabled
                 ? 'bg-[var(--accent-primary)]'
                 : 'bg-[var(--border-strong)]'
@@ -126,7 +126,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
             aria-label="Bật tắt SFX"
           >
             <span
-              className={`block h-6 w-6 rounded-full bg-white shadow transition-transform ${
+              className={`block h-7 w-7 rounded-full bg-white shadow transition-transform sm:h-6 sm:w-6 ${
                 settings.sfxEnabled ? 'translate-x-5' : 'translate-x-0'
               }`}
             />

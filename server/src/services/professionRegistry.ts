@@ -175,8 +175,8 @@ export const PROFESSION_PROFILES: Record<Profession, ProfessionMeta> = {
 };
 
 export const VIBE_TONES: Record<string, string> = {
-  IT_CODER: 'Điềm tĩnh, súc tích, thấu hiểu ngữ cảnh.',
-  GYMER_BRO: 'Ấm áp, tích cực, khích lệ nhịp nhàng.',
+  CALM_FOCUS: 'Điềm tĩnh, súc tích, thấu hiểu ngữ cảnh.',
+  WARM_COACH: 'Ấm áp, tích cực, khích lệ nhịp nhàng.',
 };
 
 export function parseTopPriorities(raw?: string | string[] | null): string[] {
@@ -279,8 +279,15 @@ export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: 
   }
   const weight: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
   const sorted = [...pendingTasks].sort((a, b) => (weight[b.priority] ?? 1) - (weight[a.priority] ?? 1));
+  const note = profile?.dailyBriefingNote || '';
+  const breakMatch = note.match(/(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/i);
+  const bStart = breakMatch ? Number(breakMatch[1]) * 60 + Number(breakMatch[2] ?? 0) : -1;
+  const bEnd = breakMatch ? Number(breakMatch[3]) * 60 + Number(breakMatch[4] ?? 0) : -1;
   let cursor = startMin;
   const lines = sorted.slice(0, profile?.dailyFocusGoal || 4).map((t, i) => {
+    if (!t.dueTime && bStart >= 0 && bEnd > bStart && cursor < bEnd && cursor + meta.defaultBlockMinutes > bStart) {
+      cursor = bEnd;
+    }
     const s = t.dueTime || fromMinutes(cursor);
     const e = fromMinutes(toMinutes(s) + meta.defaultBlockMinutes);
     if (!t.dueTime) cursor = Math.min(endMin, toMinutes(s) + meta.defaultBlockMinutes + meta.defaultBreakMinutes);

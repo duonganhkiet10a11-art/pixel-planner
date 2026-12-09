@@ -113,7 +113,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
                 key={p.id}
                 type="button"
                 onClick={() => { setPersonaDraft(p.id); void onUpdate({ companionPersona: p.id }); }}
-                className={`min-h-[36px] rounded-full border px-3 text-[11px] font-medium transition-colors ${
+                className={`min-h-[44px] rounded-full border px-3 text-[11px] font-medium transition-colors sm:min-h-[34px] ${
                   personaDraft === p.id ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
                 }`}
               >

@@ -12,15 +12,18 @@ import type { UserProfileContext } from './professionRegistry';
 /** Removes leaked <think> / CoT preambles so only clean Vietnamese reaches the user. */
 export function sanitizeAssistantReply(raw?: string | null): string {
   const cleaned = (raw ?? '')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/<think>[\s\S]*$/gi, '')
-    .replace(/^(?:Here(?:'s| is) a )?Thinking Process:[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
-    .replace(/^(?:Let's\s+(?:draft|write|respond|answer)\s*:?\s*\n+)/i, '')
+    .replace(/<(?:think|thought|thinking)>[\s\S]*?<\/(?:think|thought|thinking)>/gi, '')
+    .replace(/<(?:think|thought|thinking)>[\s\S]*$/gi, '')
+    .replace(/^(?:\*\*|)?(?:Here(?:'s| is) a )?(?:Thinking Process|Reasoning):(?:\*\*|)?[\s\S]*?(?=\n{2,}[^\d\s*-])/i, '')
+    .replace(/^(?:Let's\s+(?:draft|write|respond|answer|think)\s*:?\s*\n+)/i, '')
     .trim();
-  if (/^(?:Here(?:'s| is) a )?Thinking Process:/i.test(cleaned)) {
+  if (/^Safety:\s*(?:Safe|Unsafe)\b/i.test(cleaned)) {
+    return '';
+  }
+  if (/^(?:\*\*|)?(?:Here(?:'s| is) a )?(?:Thinking Process|Reasoning):/i.test(cleaned)) {
     const paragraphs = cleaned
       .split(/\n{2,}/)
-      .filter((p) => !/^\d+\.|^[\s*-]|Thinking Process:/i.test(p.trim()));
+      .filter((p) => !/^\d+\.|^[\s*-]|Thinking Process:|Reasoning:/i.test(p.trim()));
     return paragraphs.join('\n\n').trim() || '';
   }
   return cleaned;
@@ -164,10 +167,11 @@ export async function runGeminiLoop(
   for (let round = 0; round < 3; round += 1) {
     if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; }
     const t0 = Date.now();
+    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(22_000)]) : AbortSignal.timeout(22_000);
     const res = await client.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: contents as never,
-      config: { systemInstruction: systemPrompt, tools: [{ functionDeclarations }], temperature: 0.45, abortSignal: signal },
+      config: { systemInstruction: systemPrompt, tools: [{ functionDeclarations }], temperature: 0.45, abortSignal: reqSignal },
     });
     trace.push({ step: trace.length + 1, phase: 'llm', detail: `gemini (gemini-2.5-flash) round ${round + 1}`, durationMs: Date.now() - t0 });
 
