@@ -143,7 +143,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
       </div>
 
       {/* AI Provider & Endpoint */}
-      <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 md:grid-cols-2">
         <div>
           <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">AI Provider</label>
           <LuxurySelect

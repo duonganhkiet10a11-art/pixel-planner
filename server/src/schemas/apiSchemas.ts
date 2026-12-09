@@ -136,6 +136,7 @@ export const updateSettingsSchema = z.object({
   currentBgmTrack: z.string().trim().min(1).max(100).optional(),
   motivationEnabled: z.boolean().optional(),
   aiVibe: AIVibeEnum.optional(),
+  displayName: z.string().trim().max(80).optional(),
   profession: ProfessionEnum.optional(),
   customRoleTitle: z.string().trim().max(80).nullable().optional(),
   companionName: z.string().trim().min(1).max(40).optional(),

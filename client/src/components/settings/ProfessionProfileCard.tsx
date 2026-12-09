@@ -145,7 +145,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
       </div>
 
       {/* Energy Peak, Break Preference & Planning Style */}
-      <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 md:grid-cols-2">
         <div>
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Sun className="h-3.5 w-3.5 text-[var(--accent-primary)]" />

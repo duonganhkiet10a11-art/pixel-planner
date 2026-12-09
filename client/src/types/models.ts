@@ -85,6 +85,7 @@ export interface UserSetting {
   currentBgmTrack: string;
   motivationEnabled: boolean;
   aiVibe: AIVibe;
+  displayName?: string;
   profession: Profession;
   customRoleTitle: string | null;
   companionName: string;
@@ -190,4 +191,22 @@ export interface AiProviderStatusMap {
   gemini: { connected: boolean };
   freellmapi: { connected: boolean; url?: string };
   ollama: { connected: boolean };
+}
+
+export interface AuthSessionItem {
+  id: string;
+  deviceLabel: string;
+  browserInfo: string;
+  sessionVersion: number;
+  isCurrent: boolean;
+  lastSeenAt: string;
+  createdAt: string;
+}
+
+export interface AccountSecurityStatus {
+  accountKey: string;
+  twoFactorEnabled: boolean;
+  remainingBackupCodes: number;
+  sessionVersion: number;
+  sessions: AuthSessionItem[];
 }

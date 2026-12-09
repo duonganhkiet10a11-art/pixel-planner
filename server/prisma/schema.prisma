@@ -73,6 +73,7 @@ model UserSetting {
   currentBgmTrack       String  @default("bgm-coder-1")
   motivationEnabled     Boolean @default(true)
   aiVibe                String  @default("CALM_FOCUS")
+  displayName           String  @default("")
   profession            String  @default("IT_DEV")
   customRoleTitle       String?
   companionName         String  @default("Claude")
@@ -135,4 +136,24 @@ model FeedbackReport {
   message   String
   source    String   @default("web")
   createdAt DateTime @default(now())
+}
+
+model AccountSecurity {
+  accountKey        String   @id
+  twoFactorEnabled  Boolean  @default(false)
+  totpSecretEnc     String?
+  pendingTotpSecret String?
+  backupCodeHashes  String   @default("[]")
+  sessionVersion    Int      @default(1)
+  updatedAt         DateTime @updatedAt
+}
+
+model AuthSessionRecord {
+  id             String   @id @default(uuid())
+  accountKey     String
+  sessionVersion Int      @default(1)
+  deviceLabel    String
+  browserInfo    String
+  lastSeenAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
 }

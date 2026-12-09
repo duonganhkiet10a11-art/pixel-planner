@@ -20,6 +20,7 @@ import {
   type WorkspaceViewMode,
 } from '../utils/workspaceViewState';
 import { AuthModal } from '../components/auth/AuthModal';
+import { TwoFactorGateModal } from '../components/auth/TwoFactorGateModal';
 import { AppFooter } from '../components/common/AppFooter';
 import { DashboardModals } from '../components/DashboardModals';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
@@ -268,7 +269,7 @@ export function Dashboard() {
           </div>
 
           <AppFooter variant="workspace" />
-
+          <TwoFactorGateModal />
           <MobileBottomDock activeTab={mobileDockTab} isAgentExecuting={isAgentExecuting} pendingCount={pendingToday} onSelect={handleDockSelect} />
           <DashboardModals
             today={today} activeSettings={activeSettings} activeTasks={activeTasks}

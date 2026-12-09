@@ -20,6 +20,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
+import { apiFetch } from '../lib/api';
 import { identifyAnalyticsUser, resetAnalyticsUser } from '../utils/analytics';
 
 interface AuthContextValue {
@@ -27,6 +28,8 @@ interface AuthContextValue {
   loading: boolean;
   isAuthInitializing: boolean;
   isConfigured: boolean;
+  twoFactorPending: boolean;
+  verifyLoginTwoFactor: (code: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (
@@ -69,6 +72,8 @@ export function mapFirebaseAuthError(err: unknown): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthInitializing, setIsAuthInitializing] = useState<boolean>(isFirebaseConfigured);
+  const [twoFactorPending, setTwoFactorPending] = useState(false);
+  const [sessionVer, setSessionVer] = useState<number>(1);
 
   useEffect(() => {
     if (!auth) {
@@ -89,7 +94,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsAuthInitializing(false);
         if (nextUser) {
           identifyAnalyticsUser(nextUser.uid, { email: nextUser.email, displayName: nextUser.displayName });
+          void apiFetch('/api/account/status')
+            .then((r) => (r.ok ? r.json() : null))
+            .then((st: { twoFactorEnabled?: boolean; sessionVersion?: number } | null) => {
+              if (!st) return;
+              const ver = st.sessionVersion || 1;
+              setSessionVer(ver);
+              const verifiedKey = `pp_2fa_ok_${nextUser.uid}_v${ver}`;
+              const alreadyOk = window.sessionStorage.getItem(verifiedKey) === '1';
+              setTwoFactorPending(Boolean(st.twoFactorEnabled && !alreadyOk));
+            })
+            .catch(() => {});
         } else {
+          setTwoFactorPending(false);
           resetAnalyticsUser();
         }
       },
@@ -157,9 +174,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    setTwoFactorPending(false);
     if (!auth) return;
     await signOut(auth);
   }, []);
+
+  const verifyLoginTwoFactor = useCallback(
+    async (code: string) => {
+      const res = await apiFetch('/api/account/2fa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { verified?: boolean; error?: string };
+      if (!res.ok || !data.verified) {
+        throw new Error(data.error || 'Mã xác thực 2FA không đúng.');
+      }
+      if (user) {
+        window.sessionStorage.setItem(`pp_2fa_ok_${user.uid}_v${sessionVer}`, '1');
+      }
+      setTwoFactorPending(false);
+    },
+    [sessionVer, user]
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -167,6 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: isAuthInitializing,
       isAuthInitializing,
       isConfigured: isFirebaseConfigured,
+      twoFactorPending,
+      verifyLoginTwoFactor,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
@@ -176,6 +215,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       isAuthInitializing,
+      twoFactorPending,
+      verifyLoginTwoFactor,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,

@@ -32,6 +32,7 @@ export const DEFAULT_USER_SETTING: UserSetting = {
   currentBgmTrack: 'none',
   motivationEnabled: true,
   aiVibe: 'CALM_FOCUS',
+  displayName: '',
   profession: 'IT_DEV',
   customRoleTitle: null,
   companionName: 'Claude',

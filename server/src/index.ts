@@ -24,6 +24,7 @@ import { chatSessionRouter } from './routes/chatSessionRoutes';
 import { fileParseRouter } from './routes/fileParseRoutes';
 import { localAiRouter } from './routes/localAiRoutes';
 import { feedbackRouter } from './routes/feedbackRoutes';
+import { accountSecurityRouter } from './routes/accountSecurityRoutes';
 
 dotenv.config();
 initVapid();
@@ -92,6 +93,7 @@ app.use('/api/guide', guideRouter);
 app.use('/api/chat', chatSessionRouter);
 app.use('/api/chat', uploadLimiter, fileParseRouter);
 app.use('/api/feedback', feedbackLimiter, feedbackRouter);
+app.use('/api/account', apiLimiter, accountSecurityRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   const candidates = [
