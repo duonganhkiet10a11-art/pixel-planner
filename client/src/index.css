@@ -214,6 +214,18 @@ html {
     font-variant-numeric: tabular-nums;
   }
 
+  .font-editorial {
+    font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.02em;
+  }
+
+  .editorial-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E8E2D9;
+    border-radius: 1.5rem;
+    box-shadow: 0 12px 32px -8px rgba(31, 27, 24, 0.06);
+  }
+
   button:focus-visible,
   a:focus-visible,
   [role="button"]:focus-visible {
