@@ -8,7 +8,7 @@ import {
   TASK_PRIORITY_OPTIONS,
   TASK_REPEAT_OPTIONS,
 } from '../../utils/taskSelectOptions';
-import { LuxurySelect, ShimmerButton } from '../ui';
+import { LuxuryButton, LuxurySelect } from '../ui';
 
 interface QuickAddTaskBarProps {
   defaultDate: string;
@@ -125,39 +125,41 @@ export function QuickAddTaskBar({
           placeholder="Thêm việc mới..."
           className="min-h-[44px] min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:min-h-0"
         />
-        <button
-          type="button"
+        <LuxuryButton
+          variant="ghost"
+          size="icon"
           onClick={() => setExpanded((prev) => !prev)}
           aria-label="Mở rộng tùy chọn công việc"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
+          aria-expanded={expanded}
         >
           <ChevronDown
             className={`h-4 w-4 transition-transform duration-200 ${
               expanded ? 'rotate-180' : ''
             }`}
           />
-        </button>
-        <ShimmerButton
+        </LuxuryButton>
+        <LuxuryButton
           type="submit"
+          variant="primary"
+          size="sm"
           disabled={!title.trim() || submitting}
-          className="min-h-[44px] shrink-0 px-3 py-2 text-xs sm:min-h-0 sm:px-3.5"
+          leftIcon={<Plus className="h-4 w-4" />}
         >
-          <Plus className="h-4 w-4" />
-          <span>Thêm</span>
-        </ShimmerButton>
+          Thêm
+        </LuxuryButton>
       </div>
 
       {/* Profession Quick Task Templates */}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          Mẫu:
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">
+          Mẫu nhanh:
         </span>
         {professionMeta.quickTemplates.map((tpl) => (
           <button
             key={tpl.title}
             type="button"
             onClick={() => applyTemplate(tpl)}
-            className="min-h-[44px] rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1 text-left text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[34px]"
+            className="tactile-btn tactile-btn-secondary min-h-[44px] whitespace-nowrap rounded-full px-3 py-1 text-left text-xs font-medium active:scale-[0.98] sm:min-h-[34px]"
           >
             + {tpl.title}
           </button>
@@ -228,19 +230,20 @@ export function QuickAddTaskBar({
               <div className="col-span-2 flex items-end sm:col-span-1">
                 <button
                   type="button"
+                  aria-pressed={isImportantDay}
                   onClick={() => setIsImportantDay((v) => !v)}
-                  className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all sm:min-h-0 ${
+                  className={`tactile-btn flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold active:scale-[0.98] sm:min-h-[36px] ${
                     isImportantDay
-                      ? 'border-amber-400/50 bg-amber-400/15 text-amber-700'
-                      : 'border-[var(--border-hairline)] bg-[var(--surface-glass)] text-[var(--text-secondary)]'
+                      ? 'border-amber-400/55 bg-amber-400/15 text-amber-800'
+                      : 'tactile-btn-secondary'
                   }`}
                 >
                   <Star
-                    className={`h-3.5 w-3.5 ${
+                    className={`h-3.5 w-3.5 shrink-0 ${
                       isImportantDay ? 'fill-amber-400 text-amber-500' : ''
                     }`}
                   />
-                  Quan trọng
+                  <span>Quan trọng</span>
                 </button>
               </div>
             </div>

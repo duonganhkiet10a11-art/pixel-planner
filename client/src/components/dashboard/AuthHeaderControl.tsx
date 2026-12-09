@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { AuthModal } from '../auth/AuthModal';
+import { LuxuryButton } from '../ui';
 
 export function AuthHeaderControl() {
   const { user, loading, logout } = useAuth();
@@ -9,7 +10,7 @@ export function AuthHeaderControl() {
 
   if (loading) {
     return (
-      <div className="ceramic-surface h-7 w-16 animate-pulse rounded-full sm:h-9 sm:w-20" />
+      <div className="ceramic-surface h-11 w-11 animate-pulse rounded-full sm:h-9 sm:w-20" />
     );
   }
 
@@ -21,48 +22,50 @@ export function AuthHeaderControl() {
     const initial = displayName.charAt(0).toUpperCase();
 
     return (
-      <div className="ceramic-surface flex h-7 shrink-0 items-center gap-1 rounded-full pl-1 pr-1.5 sm:h-9 sm:gap-2 sm:pl-1.5 sm:pr-2.5">
+      <div className="ceramic-surface flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full pl-1.5 pr-1.5 sm:min-h-[36px] sm:gap-2 sm:pl-1.5 sm:pr-2">
         {user.photoURL ? (
           <img
             src={user.photoURL}
             alt={displayName}
             referrerPolicy="no-referrer"
-            className="h-5 w-5 shrink-0 rounded-full object-cover sm:h-6 sm:w-6"
+            className="h-6 w-6 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[10px] font-bold text-[var(--accent-contrast)] sm:h-6 sm:w-6 sm:text-xs">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[11px] font-bold text-[var(--accent-contrast)]">
             {initial}
           </span>
         )}
         <span className="hidden max-w-[96px] truncate text-xs font-medium text-[var(--text-primary)] sm:inline">
           {displayName}
         </span>
-        <button
-          type="button"
+        <LuxuryButton
+          variant="danger"
+          size="sm"
           onClick={() => void logout()}
           aria-label="Đăng xuất"
           title="Đăng xuất"
-          className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-rose-600 sm:h-7 sm:px-2"
+          className="!min-h-[44px] !min-w-[44px] !rounded-full !px-2 !text-[11px] sm:!min-h-[28px] sm:!min-w-0"
+          leftIcon={<LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />}
         >
-          <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
           <span className="hidden md:inline">Đăng xuất</span>
-        </button>
+        </LuxuryButton>
       </div>
     );
   }
 
   return (
     <>
-      <button
-        type="button"
+      <LuxuryButton
+        variant="secondary"
+        size="sm"
         onClick={() => setModalOpen(true)}
         aria-label="Đăng nhập"
         title="Đăng nhập & Đồng bộ"
-        className="ceramic-surface inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3 sm:text-xs"
+        className="!min-w-[44px] !rounded-full !px-2.5 sm:!min-w-0 sm:!px-3.5"
+        leftIcon={<LogIn className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={1.7} />}
       >
-        <LogIn className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={1.6} />
         <span className="hidden sm:inline">Đăng nhập</span>
-      </button>
+      </LuxuryButton>
 
       <AuthModal open={modalOpen} onClose={() => setModalOpen(false)} />
     </>

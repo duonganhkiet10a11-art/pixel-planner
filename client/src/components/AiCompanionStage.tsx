@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { AIProvider, AiProviderStatusMap, Profession } from '../types/models';
 import { AI_PROVIDER_OPTIONS } from '../utils/taskSelectOptions';
-import { LuxurySelect } from './ui';
+import { LuxuryButton, LuxurySelect } from './ui';
 
 const ROLE_ICONS: Record<Profession, typeof Sparkles> = {
   IT_DEV: Laptop,
@@ -86,20 +86,21 @@ export function AiCompanionStage({
   return (
     <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
       {/* Left: History Toggle + Claude Identity + Role Badge + Customize */}
-      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-        <button
-          type="button"
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+        <LuxuryButton
+          variant="secondary"
+          size="sm"
           onClick={onToggleHistory}
           title="Lịch sử hội thoại (Ctrl+Shift+O để tạo mới)"
           aria-label="Mở lịch sử hội thoại"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[34px] sm:min-w-0"
+          className="!min-w-[44px] !px-2.5 sm:!min-w-0 sm:!px-3"
+          leftIcon={<History className="h-3.5 w-3.5" strokeWidth={1.7} />}
         >
-          <History className="h-3.5 w-3.5" strokeWidth={1.6} />
           <span className="hidden md:inline">Lịch sử</span>
-        </button>
+        </LuxuryButton>
 
         <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-          <RoleIcon className="h-4 w-4" strokeWidth={1.6} />
+          <RoleIcon className="h-4 w-4" strokeWidth={1.7} />
           <span
             title={liveStatus}
             className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-elevated)] ${
@@ -123,17 +124,18 @@ export function AiCompanionStage({
           )}
         </div>
 
-        <button
-          type="button"
+        <LuxuryButton
+          variant="secondary"
+          size="sm"
           disabled={isAiThinking}
           onClick={onOpenStudio}
           title="Tùy chỉnh Người bạn AI & Ngữ cảnh"
           aria-label="Tùy chỉnh Người bạn AI"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[34px] sm:min-w-0"
+          className="!min-w-[44px] !px-2.5 sm:!min-w-0 sm:!px-3"
+          leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />}
         >
-          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} />
           <span className="hidden xl:inline">Tùy chỉnh</span>
-        </button>
+        </LuxuryButton>
       </div>
 
       {/* Right: LuxurySelect Model Switcher + Reset Conversation */}
@@ -151,17 +153,18 @@ export function AiCompanionStage({
         </div>
 
         {hasMessages && onClearMessages && (
-          <button
-            type="button"
+          <LuxuryButton
+            variant="ghost"
+            size="sm"
             disabled={isAiThinking}
             onClick={onClearMessages}
             title="Làm mới hội thoại hiện tại"
             aria-label="Làm mới hội thoại"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:min-h-[34px] sm:min-w-0"
+            className="!min-w-[44px] !px-2.5 sm:!min-w-0 sm:!px-3"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />}
           >
-            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.6} />
             <span className="hidden xl:inline">Làm mới</span>
-          </button>
+          </LuxuryButton>
         )}
       </div>
     </div>

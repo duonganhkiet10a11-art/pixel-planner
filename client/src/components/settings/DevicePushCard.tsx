@@ -242,9 +242,9 @@ export function DevicePushCard() {
                   type="button"
                   onClick={() => void handleRemoveDevice(dev.id)}
                   aria-label="Xóa thiết bị"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 sm:h-7 sm:w-7"
+                  className="tactile-btn tactile-btn-danger flex h-11 w-11 shrink-0 items-center justify-center rounded-xl active:scale-[0.98] sm:h-8 sm:w-8"
                 >
-                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
                 </button>
               </div>
             ))}

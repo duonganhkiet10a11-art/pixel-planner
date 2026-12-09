@@ -4,7 +4,7 @@ import { Dashboard } from './pages/Dashboard';
 function App() {
   return (
     <AuthProvider>
-      <div className="min-h-dvh w-full max-w-full overflow-x-hidden">
+      <div className="min-h-dvh w-full max-w-full overflow-x-clip">
         <Dashboard />
       </div>
     </AuthProvider>

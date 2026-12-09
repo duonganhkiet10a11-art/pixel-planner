@@ -3,6 +3,7 @@ import { BookOpen, Briefcase, CalendarDays, Compass, SlidersHorizontal, Sparkles
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
+import { LuxuryButton } from '../ui';
 import { AuthHeaderControl } from './AuthHeaderControl';
 import { PwaInstallControl } from './PwaInstallControl';
 
@@ -62,27 +63,29 @@ export function LuxuryHeader({
           </span>
 
           {professionLabel && onOpenOnboarding && (
-            <button
-              type="button"
+            <LuxuryButton
+              variant="secondary"
+              size="sm"
               onClick={onOpenOnboarding}
               title="Đổi vai trò nghề nghiệp & khung giờ"
-              className="ceramic-surface hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
+              className="hidden !min-h-[34px] !rounded-full !px-3 !text-[11px] xl:inline-flex"
+              leftIcon={<Briefcase className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.7} />}
             >
-              <Briefcase className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.6} />
               <span className="max-w-[96px] truncate">{professionLabel}</span>
-            </button>
+            </LuxuryButton>
           )}
 
           {onOpenLanding && (
-            <button
-              type="button"
+            <LuxuryButton
+              variant="ghost"
+              size="sm"
               onClick={onOpenLanding}
               title="Xem trang giới thiệu"
-              className="ceramic-surface hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-primary)] xl:inline-flex"
+              className="hidden !min-h-[34px] !rounded-full !px-3 !text-[11px] xl:inline-flex"
+              leftIcon={<BookOpen className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.7} />}
             >
-              <BookOpen className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.6} />
-              <span>Giới thiệu</span>
-            </button>
+              Giới thiệu
+            </LuxuryButton>
           )}
         </div>
 
@@ -151,33 +154,33 @@ export function LuxuryHeader({
             })}
           </div>
 
-          <button
-            type="button"
+          <LuxuryButton
+            variant={activeTab === 'calendar' ? 'primary' : 'secondary'}
+            size="icon"
             onClick={() => onChangeTab(activeTab === 'calendar' ? 'today' : 'calendar')}
             aria-label="Mở Lịch & Ngày quan trọng"
             title="Lịch & Ngày quan trọng"
-            className={`ceramic-surface flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors sm:h-9 sm:w-9 lg:hidden ${
-              activeTab === 'calendar' ? 'border-[var(--accent-primary)] text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]'
-            }`}
+            className="!rounded-full lg:hidden"
           >
-            <CalendarDays className="h-4 w-4" strokeWidth={1.6} />
-          </button>
+            <CalendarDays className="h-4 w-4" strokeWidth={1.7} />
+          </LuxuryButton>
 
           <AuthHeaderControl />
           <PwaInstallControl />
 
-          <button
-            type="button"
+          <LuxuryButton
+            variant="ghost"
+            size="icon"
             onClick={() => {
               void soundManager.unlockAudioContext();
               onToggleSfx();
             }}
             aria-label="Bật tắt âm thanh SFX"
             title={sfxEnabled ? 'Tắt âm thanh SFX' : 'Bật âm thanh SFX'}
-            className="ceramic-surface hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] sm:flex"
+            className="hidden !rounded-full sm:inline-flex"
           >
-            {sfxEnabled ? <Volume2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.6} /> : <VolumeX className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.6} />}
-          </button>
+            {sfxEnabled ? <Volume2 className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.7} /> : <VolumeX className="h-4 w-4 text-[var(--text-muted)]" strokeWidth={1.7} />}
+          </LuxuryButton>
 
           <div
             title={
@@ -187,7 +190,7 @@ export function LuxuryHeader({
                   ? 'Đang đồng bộ dữ liệu...'
                   : 'Dữ liệu đã đồng bộ'
             }
-            className="ceramic-surface flex h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-medium text-[var(--text-secondary)] sm:h-9 sm:gap-1.5 sm:px-2.5"
+            className="ceramic-surface flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-[var(--text-secondary)] sm:min-h-[36px] sm:px-3"
           >
             <span
               className={`h-2 w-2 shrink-0 rounded-full ${
@@ -196,7 +199,7 @@ export function LuxuryHeader({
                   : syncStatus === 'syncing'
                     ? 'animate-ping bg-[var(--accent-primary)]'
                     : isConnected
-                      ? 'animate-pulse bg-emerald-500'
+                      ? 'bg-emerald-500'
                       : 'bg-emerald-500'
               }`}
             />

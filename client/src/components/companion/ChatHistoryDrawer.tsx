@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, MessageSquarePlus, MessagesSquare, Pencil, Search, Trash2, X } from 'lucide-react';
 import type { ChatSession } from '../../types/models';
+import { LuxuryButton } from '../ui';
 
 export interface ChatHistoryDrawerProps {
   openDesktop: boolean;
@@ -60,29 +61,31 @@ export function ChatHistoryDrawer({
           <span>Lịch sử hội thoại</span>
         </div>
         {isMobile && (
-          <button
-            type="button"
+          <LuxuryButton
+            variant="ghost"
+            size="icon"
             onClick={onCloseMobile}
             aria-label="Đóng lịch sử"
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"
+            className="!rounded-full"
           >
             <X className="h-4 w-4" />
-          </button>
+          </LuxuryButton>
         )}
       </div>
 
-      <button
-        type="button"
+      <LuxuryButton
+        variant="secondary"
+        size="sm"
+        fullWidth
         disabled={disabled}
         onClick={() => {
           void onCreateSession();
           if (isMobile) onCloseMobile();
         }}
-        className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] px-3 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:opacity-50 sm:min-h-[36px]"
+        leftIcon={<MessageSquarePlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
       >
-        <MessageSquarePlus className="h-3.5 w-3.5" />
-        <span>Cuộc trò chuyện mới</span>
-      </button>
+        Cuộc trò chuyện mới
+      </LuxuryButton>
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
@@ -162,7 +165,7 @@ export function ChatHistoryDrawer({
                           setDraftTitle(s.title);
                         }}
                         aria-label={`Đổi tên ${s.title}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] sm:h-7 sm:w-7"
+                        className="tactile-btn tactile-btn-ghost flex h-10 w-10 items-center justify-center rounded-lg sm:h-7 sm:w-7"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -171,7 +174,7 @@ export function ChatHistoryDrawer({
                         disabled={disabled}
                         onClick={() => void onDeleteSession(s.id)}
                         aria-label={`Xóa ${s.title}`}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-rose-500 sm:h-7 sm:w-7"
+                        className="tactile-btn tactile-btn-danger flex h-10 w-10 items-center justify-center rounded-lg sm:h-7 sm:w-7"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

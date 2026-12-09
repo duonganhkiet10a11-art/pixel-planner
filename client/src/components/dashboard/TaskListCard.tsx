@@ -16,7 +16,7 @@ import {
 import { motion } from 'framer-motion';
 import { Sparkles, Star, Wand2 } from 'lucide-react';
 import type { Profession, RepeatType, Task, TaskCategory, TaskPriority } from '../../types/models';
-import { BentoCard, SpotlightBadge } from '../ui';
+import { BentoCard, LuxuryButton, SpotlightBadge } from '../ui';
 import { QuickAddTaskBar } from './QuickAddTaskBar';
 import { SortableTaskRow } from './SortableTaskRow';
 
@@ -137,7 +137,7 @@ export const TaskListCard = memo(function TaskListCard({
           <div
             role="group"
             aria-label="Chế độ hiển thị danh sách"
-            className="inline-flex shrink-0 items-center rounded-xl bg-[#F3EFEA] p-0.5 text-[11px] font-medium"
+            className="inline-flex shrink-0 items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-0.5 text-xs font-medium"
           >
             {(
               [
@@ -150,10 +150,11 @@ export const TaskListCard = memo(function TaskListCard({
                 <button
                   key={item.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setDensity(item.id)}
-                  className={`min-h-[44px] whitespace-nowrap rounded-lg px-3 py-0.5 transition-colors sm:min-h-[34px] ${
+                  className={`tactile-btn min-h-[44px] shrink-0 whitespace-nowrap rounded-lg px-3 py-1 active:scale-[0.98] sm:min-h-[34px] ${
                     active
-                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xs'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -164,15 +165,15 @@ export const TaskListCard = memo(function TaskListCard({
           </div>
 
           {onAiSchedule && (
-            <button
-              type="button"
-              disabled={schedulingAi}
+            <LuxuryButton
+              variant="secondary"
+              size="sm"
+              loading={schedulingAi}
               onClick={() => void onAiSchedule()}
-              className="inline-flex min-h-[44px] max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[36px]"
+              leftIcon={<Wand2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.7} />}
             >
-              <Wand2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-              <span>{schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch hôm nay'}</span>
-            </button>
+              {schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch'}
+            </LuxuryButton>
           )}
 
           {futureTasksCount > 0 && (
@@ -193,15 +194,16 @@ export const TaskListCard = memo(function TaskListCard({
       />
 
       {/* Sliding Filter Tabs */}
-      <div className="relative flex flex-wrap items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/65 p-1 sm:gap-1.5">
+      <div className="relative grid grid-cols-2 items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
         {FILTER_TABS.map((tab) => {
           const active = filter === tab.id;
           return (
             <button
               key={tab.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setFilter(tab.id)}
-              className={`relative min-h-[44px] flex-1 whitespace-nowrap rounded-xl px-2 py-1 text-[11px] font-semibold transition-colors duration-150 sm:min-h-[34px] sm:flex-initial sm:px-3 sm:text-xs ${
+              className={`tactile-btn relative min-h-[44px] whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold active:scale-[0.98] sm:min-h-[36px] sm:px-3.5 ${
                 active
                   ? 'text-[var(--accent-contrast)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -214,9 +216,9 @@ export const TaskListCard = memo(function TaskListCard({
                   className="absolute inset-0 rounded-xl bg-[var(--accent-primary)] shadow-xs"
                 />
               )}
-              <span className="relative z-10 inline-flex items-center gap-1.5">
-                {tab.hasStar && <Star className="h-3 w-3" strokeWidth={1.6} />}
-                {tab.label}
+              <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                {tab.hasStar && <Star className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />}
+                <span>{tab.label}</span>
               </span>
             </button>
           );

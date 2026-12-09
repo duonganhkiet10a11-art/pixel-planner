@@ -183,7 +183,7 @@ function DayTaskRow({
           type="button"
           onClick={() => onEdit(task)}
           aria-label={`Sửa ${task.title}`}
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] sm:h-7 sm:w-7"
+          className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl hover:text-[var(--accent-primary)] active:scale-[0.98] sm:h-8 sm:w-8"
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
@@ -191,7 +191,7 @@ function DayTaskRow({
           type="button"
           onClick={() => void onDelete(task.id)}
           aria-label={`Xóa ${task.title}`}
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-rose-500/10 hover:text-rose-500 sm:h-7 sm:w-7"
+          className="tactile-btn tactile-btn-danger flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] sm:h-8 sm:w-8"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

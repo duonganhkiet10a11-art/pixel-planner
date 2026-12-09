@@ -17,7 +17,7 @@ import { AiCompanionStage } from './AiCompanionStage';
 import { AgentActionReceipt, AgentStepperBanner } from './companion/AgentConsoleBar';
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
-import { BentoCard } from './ui';
+import { BentoCard, LuxuryButton } from './ui';
 
 interface CompanionChatCardProps {
   vibe?: AIVibe;
@@ -136,8 +136,9 @@ export function CompanionChatCard({
   };
 
   return (
-    <BentoCard
+      <BentoCard
       hoverable={false}
+      spotlight={false}
       padding="none"
       {...dragHandlers}
       className="relative flex min-h-[520px] min-w-0 max-w-full flex-col gap-3 overflow-hidden p-3.5 sm:p-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[600px]"
@@ -214,7 +215,7 @@ export function CompanionChatCard({
                     type="button"
                     disabled={isAgentExecuting}
                     onClick={() => void sendText(chip)}
-                    className="min-h-[44px] shrink-0 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85 px-3 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[32px]"
+                    className="tactile-btn tactile-btn-secondary min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px]"
                   >
                     {chip}
                   </button>
@@ -222,14 +223,14 @@ export function CompanionChatCard({
               </div>
             ) : (
               <div className="flex justify-end">
-                <button
-                  type="button"
+                <LuxuryButton
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setShowChipsOverride(true)}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--accent-primary)] sm:min-h-[28px] sm:px-2"
+                  leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
                 >
-                  <Sparkles className="h-3 w-3" />
-                  <span>Gợi ý lệnh nhanh</span>
-                </button>
+                  Gợi ý lệnh nhanh
+                </LuxuryButton>
               </div>
             )}
 

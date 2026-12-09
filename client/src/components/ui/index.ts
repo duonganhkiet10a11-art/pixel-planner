@@ -1,5 +1,11 @@
 export { BentoCard } from './BentoCard';
 export type { BentoCardProps } from './BentoCard';
+export { LuxuryButton } from './LuxuryButton';
+export type {
+  LuxuryButtonProps,
+  LuxuryButtonSize,
+  LuxuryButtonVariant,
+} from './LuxuryButton';
 export { ShimmerButton, MagneticButton } from './ShimmerButton';
 export type { ShimmerButtonProps } from './ShimmerButton';
 export { AnimatedCheckbox } from './AnimatedCheckbox';

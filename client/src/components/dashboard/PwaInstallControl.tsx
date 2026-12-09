@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy, Download, MonitorDown, PlusSquare, Share, X } from 'lucide-react';
+import { LuxuryButton } from '../ui';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -93,16 +94,17 @@ export function PwaInstallControl() {
 
   return (
     <>
-      <button
-        type="button"
+      <LuxuryButton
+        variant="secondary"
+        size="sm"
         onClick={() => void handleInstallClick()}
         aria-label="Tải App về máy"
         title="Cài đặt Pixel Planner như ứng dụng"
-        className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[var(--accent-primary)]/35 bg-[var(--accent-soft)] text-[11px] font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:h-9 sm:w-auto sm:gap-1.5 sm:px-3 sm:text-xs"
+        className="!min-w-[44px] !rounded-full !px-2.5 sm:!min-w-0 sm:!px-3.5"
+        leftIcon={<Download className="h-4 w-4 shrink-0 text-[var(--accent-primary)] sm:h-3.5 sm:w-3.5" strokeWidth={1.7} />}
       >
-        <Download className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" strokeWidth={1.6} />
         <span className="hidden sm:inline">Tải App</span>
-      </button>
+      </LuxuryButton>
 
       {showGuideModal &&
         typeof document !== 'undefined' &&
@@ -140,25 +142,27 @@ export function PwaInstallControl() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
+                <LuxuryButton
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setShowGuideModal(false)}
                   aria-label="Đóng hướng dẫn tải app"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]"
+                  className="!rounded-full"
                 >
-                  <X className="h-4 w-4" strokeWidth={1.6} />
-                </button>
+                  <X className="h-4 w-4" strokeWidth={1.7} />
+                </LuxuryButton>
               </div>
 
               {deferredPrompt && (
-                <button
-                  type="button"
+                <LuxuryButton
+                  variant="primary"
+                  size="lg"
+                  fullWidth
                   onClick={() => void handleNativePrompt()}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-contrast)] shadow-xs transition-opacity hover:opacity-90"
+                  leftIcon={<Download className="h-4 w-4" strokeWidth={1.8} />}
                 >
-                  <Download className="h-4 w-4" strokeWidth={1.7} />
-                  <span>Cài đặt nhanh lên thiết bị này</span>
-                </button>
+                  Cài đặt nhanh lên thiết bị này
+                </LuxuryButton>
               )}
 
               <div className="space-y-2.5">
@@ -205,23 +209,20 @@ export function PwaInstallControl() {
                 <div className="min-w-0 flex-1 truncate rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 font-mono-num text-xs text-[var(--text-secondary)]">
                   {typeof window !== 'undefined' ? window.location.origin : ''}
                 </div>
-                <button
-                  type="button"
+                <LuxuryButton
+                  variant="primary"
+                  size="md"
                   onClick={() => void handleCopyUrl()}
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--accent-contrast)] transition-opacity hover:opacity-90"
+                  leftIcon={
+                    copied ? (
+                      <Check className="h-3.5 w-3.5" strokeWidth={1.9} />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" strokeWidth={1.7} />
+                    )
+                  }
                 >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      <span>Đã chép</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      <span>Copy link</span>
-                    </>
-                  )}
-                </button>
+                  {copied ? 'Đã chép' : 'Copy link'}
+                </LuxuryButton>
               </div>
             </div>
           </div>,

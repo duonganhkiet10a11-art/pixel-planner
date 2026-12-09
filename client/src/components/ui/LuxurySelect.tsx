@@ -203,10 +203,10 @@ export function LuxurySelect<T extends string = string>({
         aria-label={ariaLabel ?? label ?? selected?.label ?? placeholder}
         onClick={() => !disabled && setOpen((v) => !v)}
         onKeyDown={handleTriggerKeyDown}
-        className={`flex w-full items-center justify-between gap-2 border border-[var(--border-hairline)] bg-[var(--surface-elevated)] text-left text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent-primary)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 ${
+        className={`tactile-btn tactile-btn-secondary flex w-full items-center justify-between gap-2 text-left focus:outline-none disabled:cursor-not-allowed disabled:opacity-55 active:scale-[0.99] ${
           size === 'sm'
-            ? 'min-h-[44px] rounded-xl px-2.5 py-1.5 text-xs sm:min-h-[36px]'
-            : 'min-h-[44px] rounded-2xl px-3 py-2 text-xs sm:text-sm'
+            ? 'min-h-[44px] rounded-xl px-3 py-1.5 text-xs sm:min-h-[36px]'
+            : 'min-h-[44px] rounded-xl px-3.5 py-2 text-xs sm:min-h-[40px] sm:text-[13px]'
         } ${className}`}
       >
         <span className="flex min-w-0 items-center gap-2">

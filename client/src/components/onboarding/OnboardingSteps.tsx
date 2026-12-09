@@ -96,9 +96,12 @@ export function OnboardingStepContent({
               <button
                 key={n}
                 type="button"
+                aria-pressed={form.companionName === n}
                 onClick={() => onPatch({ companionName: n })}
-                className={`min-h-[38px] rounded-full border px-3 text-xs font-medium transition-colors ${
-                  form.companionName === n ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
+                className={`tactile-btn min-h-[44px] whitespace-nowrap rounded-full border px-3.5 text-xs font-medium active:scale-[0.98] sm:min-h-[36px] ${
+                  form.companionName === n
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                    : 'tactile-btn-secondary'
                 }`}
               >
                 {n}
@@ -215,9 +218,10 @@ export function OnboardingStepContent({
               <button
                 key={goal}
                 type="button"
+                aria-pressed={active}
                 onClick={() => togglePriority(goal)}
-                className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors sm:min-h-[38px] ${
-                  active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
+                className={`tactile-btn min-h-[44px] whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium active:scale-[0.98] sm:min-h-[36px] ${
+                  active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'tactile-btn-secondary'
                 }`}
               >
                 {active ? '✓ ' : '+ '}{goal}
@@ -243,10 +247,10 @@ export function OnboardingStepContent({
           <button
             type="button"
             onClick={addCustomPriority}
-            className="ceramic-surface inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-2xl px-3.5 text-xs font-semibold text-[var(--text-primary)]"
+            className="tactile-btn tactile-btn-secondary inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 text-xs font-semibold active:scale-[0.98] sm:min-h-[40px]"
           >
             <Plus className="h-3.5 w-3.5" />
-            Thêm
+            <span>Thêm</span>
           </button>
         </div>
       </div>

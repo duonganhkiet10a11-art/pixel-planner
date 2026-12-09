@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Lock, Paperclip, Send, Square } from 'lucide-react';
 import type { ParsedAttachment } from '../../types/models';
-import { ShimmerButton } from '../ui';
+import { LuxuryButton } from '../ui';
 import { AttachmentChip } from './AttachmentChip';
 
 export function ChatInputForm({
@@ -157,16 +157,16 @@ export function ChatInputForm({
       <div className="flex items-center justify-between gap-2 px-1 pt-1">
         <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
           {onPickFile && (
-            <button
-              type="button"
+            <LuxuryButton
+              variant="secondary"
+              size="icon"
               disabled={disabled || isParsingFile}
               onClick={() => fileInputRef.current?.click()}
               title="Đính kèm Word (.docx) hoặc Excel/CSV (.xlsx, .xls, .csv)"
               aria-label="Đính kèm tệp Word hoặc Excel"
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-soft)]/70 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[38px] sm:min-w-[38px]"
             >
               <Paperclip className="h-4 w-4" strokeWidth={1.7} />
-            </button>
+            </LuxuryButton>
           )}
           {disabled ? (
             <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)]">
@@ -179,23 +179,26 @@ export function ChatInputForm({
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {disabled && onAbort ? (
-            <button
-              type="button"
+            <LuxuryButton
+              variant="danger"
+              dangerProminent
+              size="sm"
               onClick={onAbort}
-              className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-500 hover:text-white sm:min-h-[38px]"
+              leftIcon={<Square className="h-3 w-3 fill-current" />}
             >
-              <Square className="h-3 w-3 fill-current" />
-              <span>Dừng</span>
-            </button>
+              Dừng
+            </LuxuryButton>
           ) : (
-            <ShimmerButton
+            <LuxuryButton
               type="submit"
+              variant="primary"
+              size="sm"
               disabled={!canSubmit}
-              className="min-h-[44px] min-w-[44px] rounded-xl px-3.5 text-xs sm:min-h-[38px]"
+              className="!min-w-[44px] sm:!min-w-[40px]"
               aria-label="Gửi lệnh cho AI Agent"
             >
               <Send className="h-3.5 w-3.5" />
-            </ShimmerButton>
+            </LuxuryButton>
           )}
         </div>
       </div>

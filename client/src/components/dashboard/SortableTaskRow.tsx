@@ -163,7 +163,7 @@ export function SortableTaskRow({
             onClick={task.description ? () => setExpanded((v) => !v) : undefined}
             className={`min-w-0 flex-1 ${
               isCompact
-                ? 'flex flex-col gap-1 md:flex-row md:items-center md:justify-between md:gap-3'
+                ? 'flex flex-col gap-1.5 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-3'
                 : ''
             } ${task.description ? 'cursor-pointer' : ''}`}
           >
@@ -173,26 +173,19 @@ export function SortableTaskRow({
                 title={`Ưu tiên: ${task.priority}`}
               />
               <span
-                className={`relative inline-block min-w-0 max-w-full ${
+                className={`min-w-0 max-w-full ${
                   isCompact && !expanded ? 'line-clamp-2' : 'break-words'
                 }`}
               >
                 <span
                   className={`break-words text-sm font-medium leading-[1.6] transition-colors duration-300 ${
                     task.isCompleted
-                      ? 'text-[var(--text-muted)]'
+                      ? 'text-[var(--text-muted)] line-through decoration-[1.5px]'
                       : 'text-[var(--text-primary)]'
                   }`}
                 >
                   {task.title}
                 </span>
-                {/* Left-to-right animated strikethrough synchronized with checkbox */}
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute left-0 top-1/2 h-[1.5px] w-full -translate-y-1/2 origin-left rounded-full bg-[var(--text-muted)] transition-transform duration-300 ease-out ${
-                    task.isCompleted ? 'scale-x-100' : 'scale-x-0'
-                  }`}
-                />
               </span>
               {task.isImportantDay && (
                 <Star
@@ -212,17 +205,17 @@ export function SortableTaskRow({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label={`Tùy chọn cho ${task.title}`}
               aria-expanded={mobileMenuOpen}
-              className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] md:hidden"
+              className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] md:hidden"
             >
-              <MoreHorizontal className="h-4 w-4" strokeWidth={1.6} />
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} />
             </button>
 
             <div
               className={`${
                 mobileMenuOpen
-                  ? 'absolute right-0 top-10 z-20 flex rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-strong)] p-1 shadow-lg backdrop-blur-xl'
+                  ? 'absolute right-0 top-11 z-20 flex rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-strong)] p-1 shadow-lg backdrop-blur-xl'
                   : 'hidden'
-              } items-center gap-0.5 transition-all duration-200 md:static md:z-auto md:flex md:translate-x-1 md:border-0 md:bg-transparent md:p-0 md:opacity-0 md:shadow-none md:backdrop-blur-none md:group-hover:translate-x-0 md:group-hover:opacity-100 md:focus-within:translate-x-0 md:focus-within:opacity-100`}
+              } items-center gap-1 transition-all duration-200 md:static md:z-auto md:flex md:translate-x-1 md:border-0 md:bg-transparent md:p-0 md:opacity-0 md:shadow-none md:backdrop-blur-none md:group-hover:translate-x-0 md:group-hover:opacity-100 md:focus-within:translate-x-0 md:focus-within:opacity-100`}
             >
               <button
                 type="button"
@@ -236,13 +229,13 @@ export function SortableTaskRow({
                     : `Ghim ngày quan trọng ${task.title}`
                 }
                 title={task.isImportantDay ? 'Bỏ ghim quan trọng' : 'Ghim ngày quan trọng'}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-amber-400/15 hover:text-amber-600 sm:h-7 sm:w-7"
+                className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] sm:h-8 sm:w-8"
               >
                 <Star
                   className={`h-3.5 w-3.5 ${
                     task.isImportantDay ? 'fill-amber-400 text-amber-500' : ''
                   }`}
-                  strokeWidth={1.6}
+                  strokeWidth={1.7}
                 />
               </button>
               <button
@@ -252,9 +245,9 @@ export function SortableTaskRow({
                   onEdit(task);
                 }}
                 aria-label={`Sửa ${task.title}`}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] sm:h-7 sm:w-7"
+                className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl hover:text-[var(--accent-primary)] active:scale-[0.98] sm:h-8 sm:w-8"
               >
-                <Pencil className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
               </button>
               <button
                 type="button"
@@ -263,9 +256,9 @@ export function SortableTaskRow({
                   onDelete(task.id);
                 }}
                 aria-label={`Xóa ${task.title}`}
-                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 sm:h-7 sm:w-7"
+                className="tactile-btn tactile-btn-danger flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] sm:h-8 sm:w-8"
               >
-                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
               </button>
             </div>
           </div>
@@ -276,13 +269,17 @@ export function SortableTaskRow({
             type="button"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
-            className={`mt-1 flex min-h-[44px] w-full items-center text-left text-xs transition-colors sm:block sm:min-h-0 ${
-              expanded
-                ? 'whitespace-pre-wrap break-words leading-relaxed text-[var(--text-secondary)]'
-                : 'truncate text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
-            }`}
+            className="mt-1 flex min-h-[44px] w-full min-w-0 items-center text-left text-xs transition-colors sm:block sm:min-h-0"
           >
-            {task.description}
+            <span
+              className={
+                expanded
+                  ? 'block w-full whitespace-pre-wrap break-words leading-relaxed text-[var(--text-secondary)]'
+                  : 'block w-full truncate text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+              }
+            >
+              {task.description}
+            </span>
           </button>
         )}
 

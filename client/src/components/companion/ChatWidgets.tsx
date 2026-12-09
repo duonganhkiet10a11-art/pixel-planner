@@ -103,7 +103,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-xl px-3 text-xs font-medium text-[var(--text-muted)] hover:bg-[#F3EFEA]"
+                      className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-xl px-3 text-xs font-medium sm:min-h-[36px]"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>Hủy</span>
@@ -111,7 +111,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                     <button
                       type="button"
                       onClick={() => commitEdit(msg.id)}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--accent-contrast)]"
+                      className="tactile-btn tactile-btn-primary inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold sm:min-h-[36px]"
                     >
                       <Send className="h-3 w-3" />
                       <span>Lưu &amp; Gửi lại</span>
@@ -134,7 +134,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                       disabled={disabled}
                       onClick={() => { setEditingId(msg.id); setEditDraft(msg.content); }}
                       aria-label="Sửa và gửi lại"
-                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-muted)] opacity-80 transition-opacity hover:text-[var(--text-primary)] disabled:opacity-40 sm:min-h-[28px] sm:px-2 sm:opacity-0 sm:group-hover:opacity-100"
+                      className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium opacity-80 disabled:opacity-40 sm:min-h-[32px] sm:px-2 sm:opacity-0 sm:group-hover:opacity-100"
                     >
                       <Pencil className="h-3 w-3" />
                       <span>Sửa</span>
@@ -148,16 +148,16 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
-            <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[#F3EFEA]/65 px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
+            <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
               <MarkdownMessage content={msg.content} />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-70 sm:group-hover:opacity-100">
+            <div className="flex flex-wrap items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-75 sm:group-hover:opacity-100">
               <button
                 type="button"
                 onClick={() => handleCopy(msg.id, msg.content)}
                 aria-label="Sao chép câu trả lời"
-                className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] sm:min-h-[26px] sm:px-2"
+                className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium sm:min-h-[32px] sm:px-2"
               >
                 {copiedId === msg.id ? <><Check className="h-3 w-3 text-emerald-600" /><span className="text-emerald-600">Đã chép</span></> : <><Copy className="h-3 w-3" /><span>Sao chép</span></>}
               </button>
@@ -168,7 +168,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                   disabled={disabled}
                   onClick={() => onRegenerate(msg.id)}
                   aria-label="Tạo lại câu trả lời"
-                  className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[26px] sm:px-2"
+                  className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium hover:text-[var(--accent-primary)] disabled:opacity-45 sm:min-h-[32px] sm:px-2"
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>Tạo lại</span>
@@ -181,7 +181,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 
       {streamingText && (
         <div className="flex flex-col items-start gap-1">
-          <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[#F3EFEA]/65 px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
+          <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
             <MarkdownMessage content={streamingText} />
             <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-[var(--accent-primary)] align-middle" />
           </div>
@@ -195,9 +195,9 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               key={chip}
               type="button"
               onClick={() => onQuickPrompt(chip)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/25 bg-[var(--accent-soft)]/70 px-3 py-1.5 text-left text-xs font-medium text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] sm:min-h-[32px]"
+              className="tactile-btn tactile-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-left text-xs font-medium active:scale-[0.98] sm:min-h-[36px]"
             >
-              <Sparkles className="h-3 w-3 shrink-0" />
+              <Sparkles className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
               <span className="break-words">{chip}</span>
             </button>
           ))}

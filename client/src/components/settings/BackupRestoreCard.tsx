@@ -140,7 +140,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
             type="button"
             disabled={busy}
             onClick={() => void handleSnapshot()}
-            className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[var(--accent-primary)] hover:underline sm:min-h-0"
+            className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center rounded-xl px-3 text-xs font-semibold text-[var(--accent-primary)] sm:min-h-[34px]"
           >
             Backup ngay
           </button>

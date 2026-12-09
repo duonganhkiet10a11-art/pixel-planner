@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, FileDown, Sparkles, X } from 'lucide-react';
 import type { UserSetting } from '../../types/models';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
-import { ShimmerButton } from '../ui';
+import { LuxuryButton } from '../ui';
 import { OnboardingStepContent, type OnboardingFormState } from './OnboardingSteps';
 
 interface OnboardingWizardProps {
@@ -128,15 +128,16 @@ export function OnboardingWizard({
                 </h2>
               </div>
             </div>
-            <button
-              type="button"
+            <LuxuryButton
+              variant="ghost"
+              size="icon"
               disabled={saving}
               onClick={() => void onDismiss()}
               aria-label="Đóng thiết lập"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)] sm:h-9 sm:w-9"
+              className="!rounded-full"
             >
-              <X className="h-4 w-4" strokeWidth={1.6} />
-            </button>
+              <X className="h-4 w-4" strokeWidth={1.7} />
+            </LuxuryButton>
           </div>
 
           <div className="mt-3 grid shrink-0 grid-cols-4 gap-1.5" aria-hidden="true">
@@ -165,62 +166,61 @@ export function OnboardingWizard({
           </div>
 
           <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
-            <button
-              type="button"
+            <LuxuryButton
+              variant="ghost"
+              size="sm"
               disabled={saving}
               onClick={() => void onDismiss()}
-              className="min-h-[44px] rounded-xl px-2 text-xs font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] sm:min-h-[36px]"
             >
               Bỏ qua với mặc định thông minh
-            </button>
+            </LuxuryButton>
 
             <div className="flex flex-wrap items-center gap-2">
               {step > 1 && (
-                <button
-                  type="button"
+                <LuxuryButton
+                  variant="secondary"
+                  size="md"
                   disabled={saving}
                   onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s))}
-                  className="ceramic-surface inline-flex min-h-[44px] items-center gap-1 rounded-2xl px-4 text-xs font-semibold text-[var(--text-primary)] sm:min-h-[38px]"
+                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" />
                   Quay lại
-                </button>
+                </LuxuryButton>
               )}
               {step === 4 && (
-                <button
-                  type="button"
-                  disabled={saving || downloadingDocx}
+                <LuxuryButton
+                  variant="secondary"
+                  size="md"
+                  disabled={saving}
+                  loading={downloadingDocx}
                   onClick={() => {
                     setDownloadingDocx(true);
                     void downloadPersonalizedDocxGuide(form).finally(() => setDownloadingDocx(false));
                   }}
-                  className="ceramic-surface inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-primary)] disabled:opacity-60 sm:min-h-[38px]"
+                  leftIcon={<FileDown className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
                 >
-                  <FileDown className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  <span>{downloadingDocx ? 'Đang tạo...' : 'Tải Cẩm nang cá nhân (.docx)'}</span>
-                </button>
+                  {downloadingDocx ? 'Đang tạo...' : 'Tải Cẩm nang cá nhân (.docx)'}
+                </LuxuryButton>
               )}
               {step < 4 ? (
-                <ShimmerButton
-                  type="button"
-                  magnetic={false}
+                <LuxuryButton
+                  variant="primary"
+                  size="md"
                   onClick={() => setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s))}
-                  className="min-h-[44px] px-5 text-xs sm:min-h-[38px]"
+                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
                 >
                   Tiếp tục
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </ShimmerButton>
+                </LuxuryButton>
               ) : (
-                <ShimmerButton
-                  type="button"
-                  magnetic={false}
-                  disabled={saving}
+                <LuxuryButton
+                  variant="primary"
+                  size="md"
+                  loading={saving}
                   onClick={() => void handleFinish()}
-                  className="min-h-[44px] px-5 text-xs sm:min-h-[38px]"
+                  leftIcon={<Check className="h-3.5 w-3.5" />}
                 >
-                  <Check className="h-3.5 w-3.5" />
                   {saving ? 'Đang lưu...' : 'Hoàn tất thiết lập'}
-                </ShimmerButton>
+                </LuxuryButton>
               )}
             </div>
           </div>

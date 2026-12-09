@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/tactile-buttons.css";
 
 html {
   scroll-padding-top: 5.5rem;
@@ -13,15 +14,26 @@ html {
   --surface-glass-strong: rgba(255, 255, 255, 0.96);
   --surface-elevated: #ffffff;
   --surface-subtle: #f3efea;
-  --border-hairline: rgba(168, 128, 102, 0.14);
-  --border-strong: rgba(168, 128, 102, 0.24);
+  --border-hairline: rgba(168, 128, 102, 0.16);
+  --border-strong: rgba(168, 128, 102, 0.28);
   --text-primary: #1f1d1a;
   --text-secondary: #5c574f;
-  --text-muted: #787167;
-  --accent-primary: #d46b47;
+  --text-muted: #756e64;
+  --accent-primary: #c95d39;
   --accent-secondary: #f2ae92;
-  --accent-soft: rgba(212, 107, 71, 0.12);
+  --accent-soft: rgba(201, 93, 57, 0.11);
   --accent-contrast: #ffffff;
+  --danger-fg: #be2d45;
+  --danger-bg: rgba(190, 45, 69, 0.09);
+  --danger-border: rgba(190, 45, 69, 0.34);
+  --btn-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-btn-primary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px 0 rgba(31, 29, 26, 0.14),
+    0 8px 20px -6px rgba(201, 93, 57, 0.42);
+  --shadow-btn-secondary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.82),
+    0 1px 2px 0 rgba(31, 29, 26, 0.06);
   --shadow-ambient:
     0 20px 48px -18px rgba(176, 104, 72, 0.14),
     0 4px 16px -4px rgba(176, 104, 72, 0.07);
@@ -31,18 +43,23 @@ html {
   --bg-canvas: #f3f7f1;
   --bg-mesh-1: rgba(188, 219, 184, 0.44);
   --bg-mesh-2: rgba(235, 224, 203, 0.5);
-  --surface-glass: rgba(250, 253, 249, 0.86);
-  --surface-glass-strong: rgba(250, 253, 249, 0.94);
-  --surface-elevated: rgba(255, 255, 255, 0.86);
-  --border-hairline: rgba(94, 132, 100, 0.16);
-  --border-strong: rgba(94, 132, 100, 0.28);
+  --surface-glass: rgba(250, 253, 249, 0.88);
+  --surface-glass-strong: rgba(250, 253, 249, 0.96);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #e9efe6;
+  --border-hairline: rgba(94, 132, 100, 0.18);
+  --border-strong: rgba(94, 132, 100, 0.3);
   --text-primary: #1a251d;
   --text-secondary: #435347;
-  --text-muted: #637568;
-  --accent-primary: #4f875e;
+  --text-muted: #5f7064;
+  --accent-primary: #3f784e;
   --accent-secondary: #9dc6a7;
-  --accent-soft: rgba(79, 135, 94, 0.12);
+  --accent-soft: rgba(63, 120, 78, 0.11);
   --accent-contrast: #ffffff;
+  --shadow-btn-primary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px 0 rgba(26, 37, 29, 0.14),
+    0 8px 20px -6px rgba(63, 120, 78, 0.4);
   --shadow-ambient:
     0 20px 48px -18px rgba(62, 110, 74, 0.14),
     0 4px 16px -4px rgba(62, 110, 74, 0.07);
@@ -52,18 +69,23 @@ html {
   --bg-canvas: #fdf4f7;
   --bg-mesh-1: rgba(250, 205, 218, 0.45);
   --bg-mesh-2: rgba(253, 223, 212, 0.48);
-  --surface-glass: rgba(255, 250, 252, 0.86);
-  --surface-glass-strong: rgba(255, 250, 252, 0.94);
-  --surface-elevated: rgba(255, 255, 255, 0.86);
-  --border-hairline: rgba(186, 108, 129, 0.16);
-  --border-strong: rgba(186, 108, 129, 0.28);
+  --surface-glass: rgba(255, 250, 252, 0.88);
+  --surface-glass-strong: rgba(255, 250, 252, 0.96);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f7eaee;
+  --border-hairline: rgba(186, 108, 129, 0.18);
+  --border-strong: rgba(186, 108, 129, 0.3);
   --text-primary: #261a1f;
   --text-secondary: #59444c;
-  --text-muted: #7a616a;
-  --accent-primary: #ce5b78;
+  --text-muted: #755d66;
+  --accent-primary: #bf4c6a;
   --accent-secondary: #f2a9bb;
-  --accent-soft: rgba(206, 91, 120, 0.12);
+  --accent-soft: rgba(191, 76, 106, 0.11);
   --accent-contrast: #ffffff;
+  --shadow-btn-primary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px 0 rgba(38, 26, 31, 0.14),
+    0 8px 20px -6px rgba(191, 76, 106, 0.4);
   --shadow-ambient:
     0 20px 48px -18px rgba(176, 76, 106, 0.14),
     0 4px 16px -4px rgba(176, 76, 106, 0.07);
@@ -73,18 +95,23 @@ html {
   --bg-canvas: #f2f8fc;
   --bg-mesh-1: rgba(184, 223, 247, 0.46);
   --bg-mesh-2: rgba(196, 237, 229, 0.48);
-  --surface-glass: rgba(249, 253, 255, 0.86);
-  --surface-glass-strong: rgba(249, 253, 255, 0.94);
-  --surface-elevated: rgba(255, 255, 255, 0.86);
-  --border-hairline: rgba(84, 140, 184, 0.16);
-  --border-strong: rgba(84, 140, 184, 0.28);
+  --surface-glass: rgba(249, 253, 255, 0.88);
+  --surface-glass-strong: rgba(249, 253, 255, 0.96);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #e7f1f8;
+  --border-hairline: rgba(84, 140, 184, 0.18);
+  --border-strong: rgba(84, 140, 184, 0.3);
   --text-primary: #16232e;
   --text-secondary: #3f5160;
-  --text-muted: #5e7384;
-  --accent-primary: #3e85be;
+  --text-muted: #586d7e;
+  --accent-primary: #2e76b0;
   --accent-secondary: #8fc4e6;
-  --accent-soft: rgba(62, 133, 190, 0.12);
+  --accent-soft: rgba(46, 118, 176, 0.11);
   --accent-contrast: #ffffff;
+  --shadow-btn-primary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px 0 rgba(22, 35, 46, 0.14),
+    0 8px 20px -6px rgba(46, 118, 176, 0.4);
   --shadow-ambient:
     0 20px 48px -18px rgba(56, 118, 168, 0.14),
     0 4px 16px -4px rgba(56, 118, 168, 0.07);
@@ -94,18 +121,23 @@ html {
   --bg-canvas: #f6f4fc;
   --bg-mesh-1: rgba(215, 202, 249, 0.46);
   --bg-mesh-2: rgba(235, 214, 245, 0.48);
-  --surface-glass: rgba(252, 250, 255, 0.86);
-  --surface-glass-strong: rgba(252, 250, 255, 0.94);
-  --surface-elevated: rgba(255, 255, 255, 0.86);
-  --border-hairline: rgba(126, 104, 194, 0.16);
-  --border-strong: rgba(126, 104, 194, 0.28);
+  --surface-glass: rgba(252, 250, 255, 0.88);
+  --surface-glass-strong: rgba(252, 250, 255, 0.96);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #ece8f7;
+  --border-hairline: rgba(126, 104, 194, 0.18);
+  --border-strong: rgba(126, 104, 194, 0.3);
   --text-primary: #1e192d;
   --text-secondary: #4a4362;
-  --text-muted: #6b6285;
-  --accent-primary: #735bc4;
+  --text-muted: #665d80;
+  --accent-primary: #664db8;
   --accent-secondary: #b6a6eb;
-  --accent-soft: rgba(115, 91, 196, 0.12);
+  --accent-soft: rgba(102, 77, 184, 0.11);
   --accent-contrast: #ffffff;
+  --shadow-btn-primary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px 0 rgba(30, 25, 45, 0.14),
+    0 8px 20px -6px rgba(102, 77, 184, 0.4);
   --shadow-ambient:
     0 20px 48px -18px rgba(102, 80, 178, 0.14),
     0 4px 16px -4px rgba(102, 80, 178, 0.07);
@@ -120,8 +152,7 @@ html {
     max-width: 100vw;
     overflow-x: hidden;
     overflow-x: clip;
-    transition: background-color 420ms cubic-bezier(0.22, 1, 0.36, 1),
-      color 300ms ease;
+    transition: background-color 420ms var(--btn-ease), color 300ms ease;
   }
 
   body {
@@ -140,18 +171,16 @@ html {
     line-height: 1.6;
   }
 
-  /* Tactile Fine Paper SVG noise texture */
   body::before {
     content: '';
     position: fixed;
     inset: 0;
     z-index: 0;
     pointer-events: none;
-    opacity: 0.025;
+    opacity: 0.024;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   }
 
-  /* Prevent iOS Safari auto-zoom on form controls */
   @media (max-width: 767px) {
     input,
     textarea,
@@ -169,81 +198,89 @@ html {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
   }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
 }
 
 .editorial-label {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--text-muted);
 }
 
-/* Tactile Frosted Ceramic with dual luminous rim + tinted ambient shadow */
 .luxury-glass {
   background: var(--surface-glass);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-hairline);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.72),
     var(--shadow-ambient);
-  transition: background-color 360ms ease, border-color 360ms ease,
-    box-shadow 360ms ease;
+  transition: background-color 360ms ease, border-color 360ms ease, box-shadow 360ms ease;
 }
 
 .ceramic-surface {
   background: var(--surface-elevated);
   border: 1px solid var(--border-hairline);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow-btn-secondary);
 }
 
 @keyframes shimmer-sweep {
-  0% {
-    transform: translateX(-120%) skewX(-18deg);
-  }
-  100% {
-    transform: translateX(220%) skewX(-18deg);
-  }
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
 }
 
 .shimmer-sweep {
   animation: shimmer-sweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.scrollbar-none::-webkit-scrollbar {
+.scrollbar-none::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 
-.scrollbar-none {
+.scrollbar-none,
+.no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
 @keyframes agent-mutated-glow {
   0% {
-    box-shadow: 0 0 0 0 rgba(212, 107, 71, 0.45);
+    box-shadow: 0 0 0 0 rgba(201, 93, 57, 0.45);
     background-color: var(--accent-soft);
   }
   70% {
-    box-shadow: 0 0 0 6px rgba(212, 107, 71, 0);
+    box-shadow: 0 0 0 6px rgba(201, 93, 57, 0);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(212, 107, 71, 0);
+    box-shadow: 0 0 0 0 rgba(201, 93, 57, 0);
   }
 }
 
 .agent-mutated-row {
-  animation: agent-mutated-glow 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: agent-mutated-glow 1.8s var(--btn-ease);
   background-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);
   box-shadow: inset 3px 0 0 0 var(--accent-primary);
 }
 
 .luxury-view-transition {
   transition:
-    opacity 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 320ms var(--btn-ease),
+    transform 320ms var(--btn-ease);
 }
 
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

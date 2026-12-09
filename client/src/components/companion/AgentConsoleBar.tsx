@@ -1,6 +1,7 @@
 import { CheckCircle2, Cloud, Cpu, Loader2, RotateCcw, Route, Square } from 'lucide-react';
 import type { AgentStage } from '../../hooks/useWorkspaceActions';
 import type { AIProvider, AgentReceipt, AiProviderStatusMap } from '../../types/models';
+import { LuxuryButton } from '../ui';
 
 const PROVIDERS: { id: AIProvider; label: string; shortLabel: string; Icon: typeof Cloud }[] = [
   { id: 'freellmapi', label: 'FreeLLMAPI Router', shortLabel: 'FreeLLMAPI', Icon: Route },
@@ -92,14 +93,15 @@ export function AgentStepperBanner({
             );
           })}
         </div>
-        <button
-          type="button"
+        <LuxuryButton
+          variant="danger"
+          dangerProminent
+          size="sm"
           onClick={onAbort}
-          className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-rose-400/50 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-500 hover:text-white sm:min-h-[32px]"
+          leftIcon={<Square className="h-3 w-3 fill-current" />}
         >
-          <Square className="h-3 w-3 fill-current" />
-          <span>Dừng (Abort)</span>
-        </button>
+          Dừng (Abort)
+        </LuxuryButton>
       </div>
     </div>
   );
@@ -138,15 +140,15 @@ export function AgentActionReceipt({
           </ul>
         </div>
         {receipt.undoAvailable && (
-          <button
-            type="button"
+          <LuxuryButton
+            variant="secondary"
+            size="sm"
             disabled={disabled}
             onClick={onUndo}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)] disabled:opacity-50 sm:min-h-[34px]"
+            leftIcon={<RotateCcw className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Hoàn tác (Undo)</span>
-          </button>
+            Hoàn tác
+          </LuxuryButton>
         )}
       </div>
     </div>
