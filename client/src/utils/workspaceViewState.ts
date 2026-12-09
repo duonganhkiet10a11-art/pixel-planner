@@ -13,8 +13,12 @@ export function readGuestEntered(): boolean {
 
 export function readInitialViewMode(): WorkspaceViewMode {
   try {
-    const saved = typeof window !== 'undefined' ? window.sessionStorage.getItem(VIEW_MODE_SESSION_KEY) : null;
-    if (saved === 'landing' || saved === 'workspace') return saved;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('showcase') === '1' || params.get('view') === 'landing') return 'landing';
+      const saved = window.sessionStorage.getItem(VIEW_MODE_SESSION_KEY);
+      if (saved === 'landing' || saved === 'workspace') return saved;
+    }
   } catch {
     // ignore storage restriction
   }

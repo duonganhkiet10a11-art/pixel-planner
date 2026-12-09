@@ -262,7 +262,7 @@ export function Dashboard() {
 
               {activeTab === 'settings' && (
                 <motion.main key="settings-tab" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
-                  <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} />
+                  <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} onOpenLanding={openLandingView} />
                 </motion.main>
               )}
           </div>

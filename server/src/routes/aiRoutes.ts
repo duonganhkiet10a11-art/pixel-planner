@@ -258,6 +258,21 @@ aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) 
     const result = await restoreLatestSnapshot();
     const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'undo', detail: result.restored ? `Restored ${result.snapshotId}` : 'No snapshot' }];
     if (result.restored) {
+      const latestWithReceipt = await prisma.chatMessage.findFirst({
+        where: { role: 'assistant', actionReceiptJson: { not: null } },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (latestWithReceipt?.actionReceiptJson) {
+        try {
+          const parsed = JSON.parse(latestWithReceipt.actionReceiptJson) as Record<string, unknown>;
+          await prisma.chatMessage.update({
+            where: { id: latestWithReceipt.id },
+            data: { actionReceiptJson: JSON.stringify({ ...parsed, undoAvailable: false }) },
+          });
+        } catch {
+          // keep original JSON if malformed
+        }
+      }
       emitTasksMutated({
         action: 'undo',
         executedActions: [{ tool: 'undo', summary: `Đã khôi phục ${result.restoredCount} công việc (${result.actionLabel}).`, affectedTaskIds: result.tasks.map((t) => t.id) }],

@@ -64,6 +64,17 @@ export async function runOfflineAgentFallback(
     return act.summary;
   }
 
+  if (attachment?.context?.trim()) {
+    const docName = attachment.fileName || 'tài liệu đính kèm';
+    const extracted = extractItemsFromAttachment(attachment.context);
+    const wantsImport = /xếp|thêm|tạo|đưa vào lịch|lên lịch|trong file|từ file|tài liệu/i.test(lower);
+    if (wantsImport && extracted.length > 0) {
+      const act = await executeAgentTool('create_tasks', { tasks: extracted }, ctx);
+      trace.push({ step: trace.length + 1, phase: 'fallback', detail: `attachment:${act.summary}` });
+      return `Đã trích xuất **${extracted.length} đầu việc** từ **${docName}** và đưa vào lịch hôm nay:\n${extracted.map((t, i) => `${i + 1}. **${t.title}**${t.scheduledTime ? ` (${t.scheduledTime})` : ''}`).join('\n')}`;
+    }
+  }
+
   const wantsCreate = /^(tạo|thêm|lên|nhắc)\b/.test(lower);
   const wantsSchedule = /chia lịch|tự\s*chia\s*(giờ|lịch)|chia\s*giờ|time.?block|sắp xếp|xếp lịch|tự động/.test(lower);
   if (wantsCreate) {
@@ -103,12 +114,6 @@ export async function runOfflineAgentFallback(
   if (attachment?.context?.trim()) {
     const docName = attachment.fileName || 'tài liệu đính kèm';
     const extracted = extractItemsFromAttachment(attachment.context);
-    const wantsImport = /xếp|thêm|tạo|đưa vào lịch|lên lịch/i.test(lower);
-    if (wantsImport && extracted.length > 0) {
-      const act = await executeAgentTool('create_tasks', { tasks: extracted }, ctx);
-      trace.push({ step: trace.length + 1, phase: 'fallback', detail: `attachment:${act.summary}` });
-      return `Đã trích xuất **${extracted.length} đầu việc** từ **${docName}** và đưa vào lịch hôm nay:\n${extracted.map((t, i) => `${i + 1}. **${t.title}**${t.scheduledTime ? ` (${t.scheduledTime})` : ''}`).join('\n')}`;
-    }
     const previewLines = attachment.context.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('[...')).slice(0, 6);
     if (previewLines.length > 0) {
       return [
