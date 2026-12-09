@@ -14,7 +14,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { motion } from 'framer-motion';
-import { Sparkles, Star } from 'lucide-react';
+import { Plus, Sparkles, Star } from 'lucide-react';
 import type {
   BreakPreference,
   EnergyPeak,
@@ -281,6 +281,18 @@ export const TaskListCard = memo(function TaskListCard({
             </DndContext>
           )}
         </>
+      )}
+
+      {onQuickCreateDate && (
+        <button
+          type="button"
+          data-attr="quick-add-timeblock"
+          onClick={() => onQuickCreateDate(defaultDate)}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D9CFC2] bg-[#FAF8F5] text-xs font-semibold text-[#6E655F] transition-colors hover:border-[#D96B43] hover:text-[#D96B43]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Thêm khung thời gian</span>
+        </button>
       )}
     </BentoCard>
   );

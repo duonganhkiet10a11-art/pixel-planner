@@ -29,7 +29,8 @@ import { IosInstallAndPushBanner } from '../components/IosInstallAndPushBanner';
 import { ClockProgressCard } from '../components/dashboard/ClockProgressCard';
 import { ImportantCountdownCard } from '../components/dashboard/ImportantCountdownCard';
 import { LuxuryHeader, type DashboardTab } from '../components/dashboard/LuxuryHeader';
-import { MobileBottomDock, type MobileDockTab } from '../components/dashboard/MobileBottomDock';
+import { type MobileDockTab } from '../components/dashboard/MobileBottomDock';
+import { MobileFloatingAiBar, MobileModePillBar } from '../components/dashboard/MobileWorkspaceNav';
 import { TaskListCard } from '../components/dashboard/TaskListCard';
 import type { ScheduleViewMode } from '../components/dashboard/TaskListToolbar';
 
@@ -50,8 +51,8 @@ export function Dashboard() {
 
   const { user, isAuthInitializing } = useAuth();
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
-  const [scheduleViewMode, setScheduleViewMode] = useState<ScheduleViewMode>('list');
-  const [mobileDockTab, setMobileDockTab] = useState<MobileDockTab>('ai');
+  const [scheduleViewMode, setScheduleViewMode] = useState<ScheduleViewMode>('timeline');
+  const [mobileDockTab, setMobileDockTab] = useState<MobileDockTab>('schedule');
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [taskInputTyping, setTaskInputTyping] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -120,7 +121,6 @@ export function Dashboard() {
 
   const todayTasks = useMemo(() => activeTasks.filter((t) => t.dueDate === today), [activeTasks, today]);
   const completedToday = todayTasks.filter((t) => t.isCompleted).length;
-  const pendingToday = todayTasks.length - completedToday;
 
   const handleHeaderTabChange = (tab: DashboardTab) => {
     setActiveTab(tab);
@@ -193,7 +193,8 @@ export function Dashboard() {
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
-          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-4 pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-6">
+          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-24 pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-6">
+            <MobileModePillBar activeTab={mobileDockTab} onSelect={handleDockSelect} />
             <IosInstallAndPushBanner />
 
             {activeTab === 'today' && (
@@ -268,7 +269,12 @@ export function Dashboard() {
 
           <AppFooter variant="workspace" />
           <TwoFactorGateModal />
-          <MobileBottomDock activeTab={mobileDockTab} isAgentExecuting={isAgentExecuting} pendingCount={pendingToday} onSelect={handleDockSelect} />
+          <MobileFloatingAiBar
+            visible={activeTab === 'today' && mobileDockTab === 'schedule'}
+            busy={isAgentExecuting}
+            onSend={(text) => handleSendMessage(text, null)}
+            onOpenAiTab={() => handleDockSelect('ai')}
+          />
           <DashboardModals
             today={today} activeSettings={activeSettings} activeTasks={activeTasks}
             editingTask={editingTask} createDateModal={createDateModal}

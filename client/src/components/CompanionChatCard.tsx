@@ -1,17 +1,10 @@
 import { useState } from 'react';
-import { Sparkles, UploadCloud } from 'lucide-react';
+import { Cloud, Sparkles, UploadCloud, User } from 'lucide-react';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
 import type {
-  AIProvider,
-  AIVibe,
-  AgentReceipt,
-  AiProviderStatusMap,
-  ChatMessage,
-  ChatSession,
-  ParsedAttachment,
-  Profession,
+  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ParsedAttachment, Profession,
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
@@ -185,10 +178,13 @@ export function CompanionChatCard({
       />
 
       {onSelectCompanion && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
-          <span className="editorial-label">AI Companion Studio</span>
-          <div className="flex items-center gap-1.5" role="group" aria-label="Chọn người bạn AI">
-            {(['An', 'Claude', 'Mây'] as const).map((name) => {
+        <div className="space-y-2 border-b border-[var(--border-hairline)] pb-3">
+          <div>
+            <h2 className="font-editorial text-xl font-semibold text-[#1F1B18] sm:text-2xl">AI Companion Studio</h2>
+            <p className="text-xs text-[#6E655F]">Biến ý tưởng thành kế hoạch, nhẹ nhàng và thông minh hơn mỗi ngày.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn người bạn AI">
+            {([{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const).map(({ name, Icon }) => {
               const active = displayName.toLowerCase() === name.toLowerCase();
               return (
                 <button
@@ -197,11 +193,12 @@ export function CompanionChatCard({
                   disabled={isAgentExecuting}
                   data-attr={`companion-switch-${name.toLowerCase()}`}
                   onClick={() => onSelectCompanion(name)}
-                  className={`tactile-btn min-h-[44px] rounded-full px-3 text-xs font-semibold sm:min-h-[32px] ${
-                    active ? 'tactile-btn-primary' : 'tactile-btn-secondary'
+                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:min-h-[34px] ${
+                    active ? 'bg-[#D96B43] text-white shadow-xs' : 'border border-[#E8E2D9] bg-[#FAF8F5] text-[#1F1B18] hover:border-[#D96B43]/50'
                   }`}
                 >
-                  {name}
+                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                  <span>{name}</span>
                 </button>
               );
             })}

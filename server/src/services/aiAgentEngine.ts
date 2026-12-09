@@ -84,7 +84,7 @@ function buildAgentInstruction(
   const sections = [
     buildDynamicSystemPrompt(vibe, profile),
     'Công cụ lịch: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed. Gọi tool khi user yêu cầu thao tác lịch; không gọi tool nếu chỉ hỏi đáp/tâm sự. Khi thêm cuộc họp/hẹn giờ cố định (vd 14:00–16:00), truyền scheduledTime, durationMinutes và fixed=true để tự dời các việc bị trùng. Nếu ngày quá tải, cảnh báo rõ và đề xuất dời bớt sang ngày mai.',
-    'Tuyệt đối không xuất thinking process hay tiếng Anh; đi thẳng vào trọng tâm bằng tiếng Việt tự nhiên, đúng xưng hô.',
+    'Khi trả lời hoặc đề xuất kế hoạch, trình bày súc tích bằng tiếng Việt tự nhiên, đúng xưng hô; nếu đề xuất danh sách việc kèm giờ, viết rõ mục "### Kế hoạch đề xuất" với từng dòng "- HH:mm Tên việc" để giao diện hiển thị thẻ Áp dụng lịch & Action Receipt. Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay tiếng Anh.',
     `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Tối đa ${tasks.length} việc:\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {

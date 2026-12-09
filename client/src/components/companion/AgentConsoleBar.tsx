@@ -118,37 +118,35 @@ export function AgentActionReceipt({
 }) {
   if (!receipt || receipt.executedActions.length === 0) return null;
   return (
-    <div className="rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-elevated)]/90 p-3 text-xs shadow-xs transition-all duration-300">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--text-primary)]">
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-            <span>Biên lai thao tác Agent</span>
-            {receipt.providerUsed && (
-              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-primary)]">
-                {receipt.providerUsed}
-                {receipt.modelUsed ? ` · ${receipt.modelUsed}` : ''}
-              </span>
-            )}
+    <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.08] px-3.5 py-2.5 text-xs shadow-2xs transition-all duration-300">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#1F1B18]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>Action Receipt</span>
+            <span className="font-normal text-[#6E655F]">·</span>
+            <span className="truncate font-medium text-[#1F1B18]">
+              {receipt.executedActions.map((a) => a.summary).join(' ')}
+            </span>
           </div>
-          <ul className="space-y-0.5 text-[11px] text-[var(--text-secondary)]">
-            {receipt.executedActions.map((act, i) => (
-              <li key={`${act.tool}-${i}`} className="leading-snug">
-                • {act.summary}
-              </li>
-            ))}
-          </ul>
+          {receipt.providerUsed && (
+            <div className="font-mono-num pl-5 text-[10px] text-[#6E655F]">
+              {receipt.providerUsed}
+              {receipt.modelUsed ? ` · ${receipt.modelUsed}` : ''}
+            </div>
+          )}
         </div>
         {receipt.undoAvailable && (
-          <LuxuryButton
-            variant="secondary"
-            size="sm"
+          <button
+            type="button"
             disabled={disabled}
+            data-attr="agent-undo-btn"
             onClick={onUndo}
-            leftIcon={<RotateCcw className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
+            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[#D96B43] transition-colors hover:bg-white/80 disabled:opacity-45"
           >
-            Hoàn tác
-          </LuxuryButton>
+            <RotateCcw className="h-3.5 w-3.5" />
+            <span>Hoàn tác (Undo)</span>
+          </button>
         )}
       </div>
     </div>

@@ -8,20 +8,20 @@ html {
 :root,
 [data-theme="PASTEL_CREAM"] {
   --bg-canvas: #faf8f5;
-  --bg-mesh-1: rgba(247, 206, 182, 0.34);
-  --bg-mesh-2: rgba(242, 224, 204, 0.42);
-  --surface-glass: rgba(255, 255, 255, 0.88);
+  --bg-mesh-1: rgba(247, 206, 182, 0.24);
+  --bg-mesh-2: rgba(242, 224, 204, 0.30);
+  --surface-glass: rgba(255, 255, 255, 0.90);
   --surface-glass-strong: rgba(255, 255, 255, 0.96);
   --surface-elevated: #ffffff;
-  --surface-subtle: #f3efea;
-  --border-hairline: rgba(168, 128, 102, 0.16);
-  --border-strong: rgba(168, 128, 102, 0.28);
-  --text-primary: #1f1d1a;
-  --text-secondary: #5c574f;
-  --text-muted: #756e64;
-  --accent-primary: #c95d39;
+  --surface-subtle: #f3ece4;
+  --border-hairline: #e8e2d9;
+  --border-strong: #d9cfc2;
+  --text-primary: #1f1b18;
+  --text-secondary: #5c544e;
+  --text-muted: #6e655f;
+  --accent-primary: #d96b43;
   --accent-secondary: #f2ae92;
-  --accent-soft: rgba(201, 93, 57, 0.11);
+  --accent-soft: rgba(217, 107, 67, 0.12);
   --accent-contrast: #ffffff;
   --danger-fg: #be2d45;
   --danger-bg: rgba(190, 45, 69, 0.09);
@@ -224,6 +224,10 @@ html {
     border: 1px solid #E8E2D9;
     border-radius: 1.5rem;
     box-shadow: 0 12px 32px -8px rgba(31, 27, 24, 0.06);
+  }
+
+  .rest-hatched-bg {
+    background-image: repeating-linear-gradient(135deg, #f3efe9 0px, #f3efe9 8px, #faf8f5 8px, #faf8f5 16px);
   }
 
   button:focus-visible,

@@ -241,9 +241,15 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
   const end = profile?.workEndHour || meta.defaultWorkEndHour;
   const focusGoal = profile?.dailyFocusGoal || 4;
 
+  const personaStyle = /mây/i.test(name)
+    ? 'Giọng điệu nhẹ nhàng, ấm áp, động viên tinh tế và giữ nhịp thoáng không áp lực.'
+    : /an/i.test(name)
+      ? 'Giọng điệu điềm tĩnh, tinh tế, súc tích và tôn trọng khoảng lặng tập trung.'
+      : 'Giọng điệu sắc sảo, mạch lạc, logic thực chiến nhưng vẫn gần gũi.';
+
   return [
     `Bạn là ${name} — người bạn AI đồng hành tin cậy trong Pixel Planner.`,
-    `Tính cách & giọng điệu: ${persona}. Bắt buộc xưng hô chính xác và nhất quán theo cặp "${addressing}" (tự xưng vế đầu, gọi người dùng bằng vế sau) ngay từ câu đầu tiên và suốt mọi câu trả lời.`,
+    `Tính cách & giọng điệu: ${persona}. ${personaStyle} Bắt buộc xưng hô chính xác và nhất quán theo cặp "${addressing}" (tự xưng vế đầu, gọi người dùng bằng vế sau) ngay từ câu đầu tiên và suốt mọi câu trả lời.`,
     `Lĩnh vực người dùng: "${meta.label}". Chỉ dùng từ vựng chuyên môn phù hợp (${meta.terminology}); tuyệt đối không gán thuật ngữ của ngành khác.`,
     `Nhịp làm việc: ${start}–${end}, mục tiêu ${focusGoal} phiên tập trung/ngày. Đỉnh năng lượng: ${energy}. Nhịp nghỉ: ${brk}. Phong cách xếp lịch: ${style}.`,
     priorities.length > 0 ? `Ưu tiên cốt lõi hiện tại: ${priorities.join(', ')}.` : '',
@@ -253,21 +259,13 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
   ].filter(Boolean).join(' ');
 }
 
-export const toMinutes = (hhmm: string): number => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return Number.isNaN(h) || Number.isNaN(m) ? 540 : h * 60 + m;
-};
-
-export const fromMinutes = (total: number): string => {
-  const clamped = Math.max(0, Math.min(23 * 60 + 55, total));
-  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`;
-};
+export const toMinutes = (hhmm: string): number => { const [h, m] = hhmm.split(':').map(Number); return Number.isNaN(h) || Number.isNaN(m) ? 540 : h * 60 + m; };
+export const fromMinutes = (total: number): string => { const c = Math.max(0, Math.min(23 * 60 + 55, total)); return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`; };
 
 export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: number, totalCount: number, profile?: UserProfileContext): string {
   const meta = getProfessionMeta(profile);
   const name = profile?.companionName?.trim() || 'Claude';
-  const start = profile?.workStartHour || meta.defaultWorkStartHour;
-  const startMin = toMinutes(start);
+  const startMin = toMinutes(profile?.workStartHour || meta.defaultWorkStartHour);
   const endMin = Math.max(startMin + 90, toMinutes(profile?.workEndHour || meta.defaultWorkEndHour));
   if (pendingTasks.length === 0) {
     const slot1 = fromMinutes(startMin);
@@ -287,9 +285,7 @@ export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: 
   const bEnd = breakMatch ? Number(breakMatch[3]) * 60 + Number(breakMatch[4] ?? 0) : -1;
   let cursor = startMin;
   const lines = sorted.slice(0, profile?.dailyFocusGoal || 4).map((t, i) => {
-    if (!t.dueTime && bStart >= 0 && bEnd > bStart && cursor < bEnd && cursor + meta.defaultBlockMinutes > bStart) {
-      cursor = bEnd;
-    }
+    if (!t.dueTime && bStart >= 0 && bEnd > bStart && cursor < bEnd && cursor + meta.defaultBlockMinutes > bStart) cursor = bEnd;
     const s = t.dueTime || fromMinutes(cursor);
     const e = fromMinutes(toMinutes(s) + meta.defaultBlockMinutes);
     if (!t.dueTime) cursor = Math.min(endMin, toMinutes(s) + meta.defaultBlockMinutes + meta.defaultBreakMinutes);

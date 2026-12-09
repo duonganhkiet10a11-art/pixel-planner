@@ -1,5 +1,5 @@
-import { AlertTriangle, Coffee, Play, Sparkles } from 'lucide-react';
-import type { BreakPreference, EnergyPeak, Task } from '../../types/models';
+import { AlertTriangle, Coffee, Play, Sun, Utensils } from 'lucide-react';
+import type { BreakPreference, EnergyPeak, Task, TaskCategory } from '../../types/models';
 import {
   detectTimeConflicts,
   getCadenceMinutes,
@@ -7,7 +7,7 @@ import {
   parseMinutes,
   parseRestWindows,
 } from '../../utils/timeScheduleUtils';
-import { AnimatedCheckbox, LuxuryButton } from '../ui';
+import { AnimatedCheckbox } from '../ui';
 
 interface TimeBlockTimelineProps {
   tasks: Task[];
@@ -19,7 +19,21 @@ interface TimeBlockTimelineProps {
   onFocusTask: (task: Task) => void;
 }
 
-const HOURS = Array.from({ length: 18 }, (_, i) => i + 6); // 06:00 -> 23:00
+const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 06:00 -> 22:00
+
+const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string; label: string }> = {
+  WORK: { card: 'border-[#BFDBFE] bg-[#EFF6FF]', badge: 'bg-white/80 text-[#1E40AF]', label: 'Công việc' },
+  STUDY: { card: 'border-[#DDD6FE] bg-[#F5F3FF]', badge: 'bg-white/80 text-[#5B21B6]', label: 'Học tập' },
+  HEALTH: { card: 'border-[#A7F3D0] bg-[#ECFDF5]', badge: 'bg-white/80 text-[#065F46]', label: 'Sức khỏe' },
+  PERSONAL: { card: 'border-[#FECDD3] bg-[#FFF1F2]', badge: 'bg-white/80 text-[#9F1239]', label: 'Cá nhân' },
+};
+
+const fmtRange = (start: string, durMin: number) => {
+  const m = parseMinutes(start);
+  if (m === null) return start;
+  const end = Math.min(23 * 60 + 55, m + durMin);
+  return `${start} – ${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+};
 
 export function TimeBlockTimeline({
   tasks,
@@ -34,20 +48,20 @@ export function TimeBlockTimeline({
   const restWindows = parseRestWindows(dailyBriefingNote);
   const { focus } = getCadenceMinutes(breakPreference);
   const conflicts = detectTimeConflicts(tasks, Math.min(focus, 30));
-
   const unscheduled = tasks.filter((t) => parseMinutes(t.dueTime) === null);
+  const firstGoldenHour = Math.floor(golden.start / 60);
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent-primary)]">
-          <Sparkles className="h-3 w-3" />
+      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F2D59B] bg-[#FDF3DF] px-3 py-1 font-semibold text-[#8A5A10]">
+          <Sun className="h-3.5 w-3.5 text-[#D9821E]" />
           {golden.label}
         </span>
         {restWindows.map((rw, idx) => (
           <span
             key={idx}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)] px-2.5 py-0.5 font-medium text-[var(--text-secondary)]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E2D9] bg-[#FAF8F5] px-3 py-1 font-medium text-[#6E655F]"
           >
             <Coffee className="h-3 w-3" />
             {rw.label}
@@ -56,9 +70,9 @@ export function TimeBlockTimeline({
       </div>
 
       {unscheduled.length > 0 && (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/60 p-3">
-          <div className="mb-2 text-[11px] font-semibold text-[var(--text-secondary)]">
-            Chưa gán giờ ({unscheduled.length} việc)
+        <div className="rounded-2xl border border-dashed border-[#D9CFC2] bg-[#FAF8F5] p-3">
+          <div className="mb-2 text-[11px] font-semibold text-[#6E655F]">
+            Chưa gán giờ ({unscheduled.length} việc — bấm để chọn giờ)
           </div>
           <div className="flex flex-wrap gap-1.5">
             {unscheduled.map((t) => (
@@ -66,7 +80,7 @@ export function TimeBlockTimeline({
                 key={t.id}
                 type="button"
                 onClick={() => onEdit(t)}
-                className="tactile-btn tactile-btn-secondary min-h-[36px] rounded-xl px-2.5 py-1 text-xs font-medium"
+                className="min-h-[36px] cursor-pointer rounded-xl border border-[#E8E2D9] bg-white px-3 py-1 text-xs font-medium text-[#1F1B18] hover:border-[#D96B43]"
               >
                 {t.title}
               </button>
@@ -75,7 +89,7 @@ export function TimeBlockTimeline({
         </div>
       )}
 
-      <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/85">
+      <div className="divide-y divide-[#EFE9E1] overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white">
         {HOURS.map((hour) => {
           const slotStart = hour * 60;
           const slotEnd = slotStart + 60;
@@ -91,68 +105,77 @@ export function TimeBlockTimeline({
           return (
             <div
               key={hour}
-              className={`flex min-h-[52px] items-stretch gap-3 px-3 py-2 ${
+              className={`flex min-h-[58px] items-stretch gap-3 px-3.5 py-2 ${
                 restHit
-                  ? 'bg-[var(--surface-subtle)]/90'
+                  ? 'rest-hatched-bg'
                   : isGolden
-                    ? 'bg-[var(--accent-soft)]/35'
+                    ? 'border-l-2 border-l-[#E9A93B] bg-[#FDF7E8]/75'
                     : ''
               }`}
             >
               <div className="w-12 shrink-0 pt-1">
-                <span className="font-mono-num text-xs font-semibold text-[var(--text-muted)]">
+                <span className="font-mono-num text-xs font-medium text-[#6E655F]">
                   {String(hour).padStart(2, '0')}:00
                 </span>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-2">
+                {isGolden && hour === firstGoldenHour && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F2D59B] bg-[#FDF3DF]/90 px-3 py-1.5 text-[11px] text-[#8A5A10]">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Sun className="h-3.5 w-3.5 text-[#D9821E]" />
+                      Khung giờ vàng · Thời điểm hiệu suất cao nhất
+                    </span>
+                    <span className="hidden text-[10px] opacity-85 sm:inline">Ưu tiên việc quan trọng</span>
+                  </div>
+                )}
+
                 {hourTasks.length === 0 ? (
-                  <div className="flex h-full min-h-[32px] items-center text-[11px] text-[var(--text-muted)]">
-                    {restHit ? (
-                      <span className="inline-flex items-center gap-1 italic opacity-80">
-                        <Coffee className="h-3 w-3" />
+                  restHit ? (
+                    <div className="flex items-center justify-between gap-2 py-1 text-xs text-[#6E655F]">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Utensils className="h-3.5 w-3.5" />
                         {restHit.label}
                       </span>
-                    ) : isGolden ? (
-                      <span className="opacity-55">Khung giờ vàng còn trống</span>
-                    ) : null}
-                  </div>
+                      <span className="hidden text-[11px] italic sm:inline">Nghỉ ngơi, nạp lại năng lượng</span>
+                    </div>
+                  ) : null
                 ) : (
                   hourTasks.map((task) => {
                     const hasConflict = conflicts.has(task.id);
+                    const style = CATEGORY_STYLES[task.category] ?? CATEGORY_STYLES.WORK;
                     return (
                       <div
                         key={task.id}
-                        className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 ${
-                          hasConflict
-                            ? 'border-amber-400/60 bg-amber-50/70'
-                            : 'border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-2xs'
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 shadow-2xs ${
+                          hasConflict ? 'border-amber-400 bg-amber-50' : style.card
                         }`}
                       >
-                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <AnimatedCheckbox
                             checked={task.isCompleted}
                             label={`Hoàn thành ${task.title}`}
                             onChange={() => onToggle(task)}
                           />
-                          <button
-                            type="button"
-                            onClick={() => onEdit(task)}
-                            className="min-w-0 flex-1 text-left"
-                          >
-                            <div
-                              className={`truncate text-xs font-semibold ${
-                                task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'
-                              }`}
-                            >
+                          <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 cursor-pointer text-left">
+                            <div className="font-mono-num text-[11px] font-medium text-[#6E655F]">
+                              {fmtRange(task.dueTime ?? '09:00', focus)}
+                            </div>
+                            <div className={`truncate text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[#6E655F]' : 'text-[#1F1B18]'}`}>
                               {task.title}
                             </div>
-                            <div className="font-mono-num flex items-center gap-2 text-[10px] text-[var(--text-muted)]">
-                              <span>{task.dueTime}</span>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
+                                {style.label}
+                              </span>
+                              {task.priority === 'HIGH' && (
+                                <span className="rounded-full bg-[#F5EAE2] px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">
+                                  Quan trọng
+                                </span>
+                              )}
                               {hasConflict && (
-                                <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700">
-                                  <AlertTriangle className="h-2.5 w-2.5" />
-                                  Trùng giờ
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  <AlertTriangle className="h-2.5 w-2.5" /> Trùng giờ
                                 </span>
                               )}
                             </div>
@@ -160,16 +183,15 @@ export function TimeBlockTimeline({
                         </div>
 
                         {!task.isCompleted && (
-                          <LuxuryButton
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => onFocusTask(task)}
+                          <button
+                            type="button"
                             data-attr="timeline-focus-start"
-                            className="!min-h-[36px] !px-2.5 !text-[11px]"
-                            leftIcon={<Play className="h-3 w-3 text-[var(--accent-primary)]" />}
+                            onClick={() => onFocusTask(task)}
+                            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B43] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#C55B34]"
                           >
-                            Tập trung
-                          </LuxuryButton>
+                            <Play className="h-3 w-3 fill-current" />
+                            <span>Tập trung</span>
+                          </button>
                         )}
                       </div>
                     );

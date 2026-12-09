@@ -122,26 +122,41 @@ export function ResearchSourceBar({
       )}
 
       {planTasks.length > 0 && onBatchAddTasks && (
-        <div className="flex flex-wrap items-center gap-2">
-          <LuxuryButton
-            variant={added ? 'ghost' : 'secondary'}
-            size="sm"
-            loading={adding}
-            disabled={disabled || added}
-            data-attr="research-add-all-tasks"
-            onClick={() => void handleAddAll()}
-            leftIcon={
-              added ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-              ) : (
-                <CalendarPlus className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              )
-            }
-          >
-            {added
-              ? `Đã thêm ${planTasks.length} việc vào lịch`
-              : `Thêm tất cả vào lịch (${planTasks.length} việc)`}
-          </LuxuryButton>
+        <div className="rounded-2xl border border-[#E8E2D9] bg-white p-3.5 shadow-2xs">
+          <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[#1F1B18]">
+            <Check className="h-4 w-4 rounded-full bg-emerald-600 p-0.5 text-white" />
+            <span>Kế hoạch đề xuất ({planTasks.length} đầu việc)</span>
+          </div>
+          <ul className="space-y-1.5 text-xs">
+            {planTasks.slice(0, 6).map((pt, idx) => {
+              const dotColors = ['bg-[#3B82F6]', 'bg-[#8B5CF6]', 'bg-[#10B981]', 'bg-[#EC4899]'];
+              return (
+                <li key={`${pt.title}-${idx}`} className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2 text-[#1F1B18]">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${dotColors[idx % dotColors.length]}`} />
+                    <span className="truncate font-medium">{pt.title}</span>
+                  </span>
+                  {pt.scheduledTime && (
+                    <span className="font-mono-num shrink-0 text-[11px] text-[#6E655F]">{pt.scheduledTime}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <LuxuryButton
+              variant={added ? 'ghost' : 'primary'}
+              size="sm"
+              loading={adding}
+              disabled={disabled || added}
+              data-attr="research-add-all-tasks"
+              onClick={() => void handleAddAll()}
+              className="flex-1 sm:flex-none"
+              leftIcon={added ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <CalendarPlus className="h-3.5 w-3.5" />}
+            >
+              {added ? `Đã áp dụng ${planTasks.length} việc` : 'Áp dụng lịch'}
+            </LuxuryButton>
+          </div>
         </div>
       )}
     </div>

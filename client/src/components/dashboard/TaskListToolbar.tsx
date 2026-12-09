@@ -40,7 +40,7 @@ export function TaskListToolbar({
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="font-display truncate text-base font-bold leading-snug text-[var(--text-primary)] sm:text-lg">
+          <h2 className="font-editorial truncate text-xl font-semibold leading-snug text-[#1F1B18] sm:text-2xl">
             Kế hoạch hôm nay
           </h2>
           <SpotlightBadge tone="accent" className="font-mono-num shrink-0 whitespace-nowrap">
