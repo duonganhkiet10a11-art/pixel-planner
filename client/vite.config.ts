@@ -7,13 +7,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const pkgPath = path.resolve(__dirname, 'package.json');
 const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string };
-const APP_VERSION = pkg.version || '1.0.1';
+const APP_VERSION = pkg.version || '1.0.2';
 const BUILD_TIME = new Date().toISOString();
 
 const RELEASE_HIGHLIGHTS = [
-  'Ghim cố định thanh nhập chat và tự động focus sau mỗi phản hồi',
-  'Gỡ bỏ giới hạn 4 việc/ngày — tự do thêm và dời nhiều công việc hơn',
-  'Tự động kiểm tra và cập nhật phiên bản mới trên Web, Desktop & Mobile',
+  'Bổ sung Modal Pháp lý chuẩn VN & Quốc tế (Điều khoản, Bảo mật 11 quyền, Liên hệ DPO)',
+  'Đồng bộ biến màu toàn cục tức thì & ghim cố định thanh nhập chat trên mọi màn hình',
+  'Đóng gói chuẩn đa nền tảng v1.0.2 cho Windows (.exe), Android (.apk) & iOS',
 ];
 
 function emitVersionJsonPlugin(): Plugin {

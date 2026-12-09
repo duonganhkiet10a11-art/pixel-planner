@@ -8,15 +8,14 @@ const LegalInfoModal = lazy(() =>
 );
 
 const FOOTER_LINKS: { id: LegalModalTab; label: string; attr: string }[] = [
-  { id: 'about', label: 'Giới thiệu', attr: 'footer-about' },
-  { id: 'privacy', label: 'Quyền riêng tư', attr: 'footer-privacy' },
-  { id: 'terms', label: 'Điều khoản sử dụng', attr: 'footer-terms' },
-  { id: 'feedback', label: 'Góp ý, báo lỗi', attr: 'footer-feedback' },
+  { id: 'terms', label: 'Điều khoản', attr: 'footer-terms' },
+  { id: 'privacy', label: 'Chính sách bảo mật', attr: 'footer-privacy' },
+  { id: 'contact', label: 'Liên hệ', attr: 'footer-contact' },
 ];
 
 export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'workspace' }) {
   const [modalOpen, setModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<LegalModalTab>('about');
+  const [activeTab, setActiveTab] = useState<LegalModalTab>('terms');
 
   const openTab = (tab: LegalModalTab) => {
     setActiveTab(tab);
@@ -30,13 +29,13 @@ export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'work
 
   return (
     <div className={spacingClass}>
-      <footer className="flex flex-col gap-3 border-t border-[#E8E2D9] pt-5 md:flex-row md:items-center md:justify-between">
+      <footer className="flex flex-col gap-3 border-t border-[var(--border-hairline)] pt-5 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 items-center gap-2.5">
           <BrandLogo size="xs" />
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             <strong className="font-semibold text-[var(--text-primary)]">Pixel Planner</strong>
             <span className="mx-1.5 text-[var(--text-muted)]">·</span>
-            <span>© 2026 Pixel Planner — Trợ lý Lịch trình &amp; AI Cá nhân</span>
+            <span>© 2026 Pixel Planner. Local-First by design.</span>
           </p>
         </div>
 

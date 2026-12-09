@@ -184,7 +184,7 @@ export function LandingDownloadFooter({
               Chính sách bảo mật
             </button>
             <span aria-hidden="true" className="text-[#D9CFC2]">|</span>
-            <button type="button" data-attr="footer-feedback" onClick={() => openLegal('feedback')} className="min-h-[36px] cursor-pointer hover:text-[#1F1B18]">
+            <button type="button" data-attr="footer-contact" onClick={() => openLegal('contact')} className="min-h-[36px] cursor-pointer hover:text-[#1F1B18]">
               Liên hệ
             </button>
           </nav>

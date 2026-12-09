@@ -87,8 +87,8 @@ const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 40, message: 'Bạn
 const uploadLimiter = createRateLimiter({ windowMs: 60_000, max: 20, message: 'Giới hạn tải tệp tối đa 20 lần/phút.' });
 const feedbackLimiter = createRateLimiter({ windowMs: 60_000, max: 10, message: 'Bạn gửi góp ý quá nhanh, vui lòng đợi 1 phút.' });
 
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ status: 'ok', timestamp: new Date() });
+app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
+  res.json({ status: 'ok', version: '1.0.2', timestamp: new Date() });
 });
 
 app.use('/api', apiLimiter, attachVerifiedAuth, rejectSpoofedUserId, guardSessionOwnership);

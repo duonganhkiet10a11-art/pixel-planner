@@ -1,6 +1,6 @@
 {
   "name": "pixel-planner",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Fullstack personal time management & Zero-Trust Local-First AI studio",
   "main": "electron/dist/main.js",

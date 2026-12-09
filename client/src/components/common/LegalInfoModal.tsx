@@ -1,18 +1,32 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2, ExternalLink, FileText, Info, MessageSquarePlus, Send, ShieldCheck } from 'lucide-react';
+import {
+  Check, CheckCircle2, Copy, Download, ExternalLink, FileText, Mail, Send, ShieldCheck,
+} from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { BottomSheetModal, LuxuryButton } from '../ui';
+import {
+  buildLegalPlainText,
+  CONTACT_CHANNELS,
+  DATA_SUBJECT_RIGHTS_11,
+  LEGAL_EFFECTIVE_DATE,
+  TERMS_SECTIONS,
+  ZALO_URL,
+  type LegalDocTab,
+} from './legalDocuments';
 
-export type LegalModalTab = 'about' | 'privacy' | 'terms' | 'feedback';
+export type LegalModalTab = LegalDocTab | 'about' | 'feedback';
 
-const TABS: { id: LegalModalTab; label: string; Icon: typeof Info }[] = [
-  { id: 'about', label: 'Giới thiệu', Icon: Info },
-  { id: 'privacy', label: 'Quyền riêng tư', Icon: ShieldCheck },
-  { id: 'terms', label: 'Điều khoản', Icon: FileText },
-  { id: 'feedback', label: 'Góp ý, báo lỗi', Icon: MessageSquarePlus },
+const TABS: { id: LegalDocTab; label: string; Icon: typeof FileText; attr: string }[] = [
+  { id: 'terms', label: 'Điều khoản', Icon: FileText, attr: 'legal-tab-terms' },
+  { id: 'privacy', label: 'Chính sách bảo mật', Icon: ShieldCheck, attr: 'legal-tab-privacy' },
+  { id: 'contact', label: 'Liên hệ & DPO', Icon: Mail, attr: 'legal-tab-contact' },
 ];
 
-const ZALO_URL = 'https://zalo.me/0354279780';
+function normalizeTab(tab: LegalModalTab): LegalDocTab {
+  if (tab === 'privacy') return 'privacy';
+  if (tab === 'contact' || tab === 'feedback') return 'contact';
+  return 'terms';
+}
 
 export function LegalInfoModal({
   open,
@@ -25,6 +39,8 @@ export function LegalInfoModal({
   onSelectTab: (tab: LegalModalTab) => void;
   onClose: () => void;
 }) {
+  const currentTab = normalizeTab(activeTab);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [category, setCategory] = useState<'feedback' | 'bug' | 'feature'>('feedback');
   const [contact, setContact] = useState('');
   const [message, setMessage] = useState('');
@@ -32,7 +48,30 @@ export function LegalInfoModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
-  const handleSubmitFeedback = async (e: FormEvent) => {
+  const copyValue = async (id: string, value: string) => {
+    await navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedId(id);
+    window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+  };
+
+  const handleDownloadDoc = () => {
+    const content = buildLegalPlainText(currentTab);
+    const fileMap: Record<LegalDocTab, string> = {
+      terms: 'pixel-planner-dieu-khoan-su-dung.txt',
+      privacy: 'pixel-planner-chinh-sach-bao-mat.txt',
+      contact: 'pixel-planner-lien-he-dpo.txt',
+    };
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileMap[currentTab];
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSubmitRequest = async (e: FormEvent) => {
     e.preventDefault();
     const clean = message.trim();
     if (clean.length < 5) {
@@ -45,24 +84,24 @@ export function LegalInfoModal({
       const res = await apiFetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, contact: contact.trim() || undefined, message: clean, source: 'web' }),
+        body: JSON.stringify({ category, contact: contact.trim() || undefined, message: clean, source: 'legal-modal' }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok) {
-        setErrorMsg(data.error || 'Chưa thể gửi góp ý lúc này.');
+        setErrorMsg(data.error || 'Chưa thể gửi yêu cầu lúc này.');
         return;
       }
       setSubmittedId(data.id || 'ok');
       setMessage('');
     } catch {
-      setErrorMsg('Lỗi kết nối máy chủ. Bạn có thể bấm "Mở Zalo kèm nội dung" bên cạnh.');
+      setErrorMsg('Chưa kết nối được máy chủ. Vui lòng bấm "Mở Zalo kèm nội dung" hoặc email DPO.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleOpenZaloWithDraft = () => {
-    const draft = `[Pixel Planner - ${category.toUpperCase()}] ${message.trim() || 'Cần hỗ trợ cài đặt / góp ý tính năng.'}${
+    const draft = `[Pixel Planner - ${category.toUpperCase()}] ${message.trim() || 'Cần hỗ trợ kỹ thuật / yêu cầu DPO.'}${
       contact.trim() ? ` (Liên hệ: ${contact.trim()})` : ''
     }`;
     void navigator.clipboard?.writeText(draft).catch(() => {});
@@ -73,165 +112,182 @@ export function LegalInfoModal({
     <BottomSheetModal
       open={open}
       onClose={onClose}
-      title="Thông tin & Hỗ trợ Pixel Planner"
-      subtitle="Kiến trúc Local-First · Đồng bộ đa nền tảng · Zalo 0354 279 780"
-      maxWidthClass="md:max-w-2xl"
+      title="Pháp lý, Bảo mật & Liên hệ DPO"
+      subtitle={`Pixel Planner Studio · Ngày hiệu lực: ${LEGAL_EFFECTIVE_DATE}`}
+      maxWidthClass="md:max-w-3xl"
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-3">
-          {TABS.map(({ id, label, Icon }) => {
-            const active = activeTab === id;
-            return (
-              <LuxuryButton
-                key={id}
-                variant={active ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => {
-                  setErrorMsg(null);
-                  onSelectTab(id);
-                }}
-                leftIcon={<Icon className="h-3.5 w-3.5" strokeWidth={1.7} />}
-              >
-                {label}
-              </LuxuryButton>
-            );
-          })}
+      <div className="space-y-4" data-attr="legal-info-modal">
+        {/* Top Bar: 3 Tabs + Copy / Download Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Danh mục tài liệu pháp lý">
+            {TABS.map(({ id, label, Icon, attr }) => {
+              const active = currentTab === id;
+              return (
+                <LuxuryButton
+                  key={id}
+                  variant={active ? 'primary' : 'secondary'}
+                  size="sm"
+                  data-attr={attr}
+                  onClick={() => { setErrorMsg(null); onSelectTab(id); }}
+                  leftIcon={<Icon className="h-3.5 w-3.5" strokeWidth={1.7} />}
+                >
+                  {label}
+                </LuxuryButton>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-attr="legal-copy-doc"
+              onClick={() => void copyValue('full-doc', buildLegalPlainText(currentTab))}
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+            >
+              {copiedId === 'full-doc' ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <Copy className="h-3.5 w-3.5 text-[var(--text-muted)]" />}
+              <span>{copiedId === 'full-doc' ? 'Đã chép' : 'Sao chép'}</span>
+            </button>
+            <button
+              type="button"
+              data-attr="legal-download-doc"
+              onClick={handleDownloadDoc}
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+            >
+              <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              <span>Tải .txt</span>
+            </button>
+          </div>
         </div>
 
-        {activeTab === 'about' && (
-          <div className="space-y-3 text-xs leading-[1.7] text-[var(--text-secondary)]">
-            <h4 className="font-display text-sm font-bold text-[var(--text-primary)]">
-              Pixel Planner — Trợ lý Lịch trình &amp; AI Cá nhân
-            </h4>
-            <p>
-              Pixel Planner kết hợp kiến trúc <strong>Local-First (SQLite &amp; SQLite FTS5 RAG)</strong> với{' '}
-              <strong>Cloud Sync (Firebase Firestore)</strong>, giúp bạn làm việc tức thì trên trình duyệt PC,
-              Windows Desktop (<code>.exe</code>), iPhone Safari PWA và Android mà không bị khóa chặt dữ liệu.
-            </p>
-            <ul className="list-disc space-y-1.5 pl-4">
-              <li>Tự động hóa lịch trình tiếng Việt, đọc file Word/Excel và né khung giờ nghỉ cá nhân.</li>
-              <li>Hỗ trợ model AI tự host trên máy (Ollama, LM Studio, FreeLLMAPI) hoặc Gemini Cloud fallback.</li>
-              <li>Kênh hỗ trợ cài đặt &amp; hợp tác trực tiếp qua Zalo/ĐT: <strong>0354 279 780</strong>.</li>
-            </ul>
-          </div>
-        )}
-
-        {activeTab === 'privacy' && (
-          <div className="space-y-3 text-xs leading-[1.7] text-[var(--text-secondary)]">
-            <h4 className="font-display text-sm font-bold text-[var(--text-primary)]">
-              Cam kết Quyền Riêng Tư &amp; Kiểm Soát Dữ Liệu
-            </h4>
-            <ul className="list-disc space-y-1.5 pl-4">
-              <li>
-                <strong>Xử lý tài liệu cục bộ:</strong> Tệp <code>.docx</code>, <code>.xlsx</code>, <code>.md</code> và
-                chỉ mục ngữ nghĩa SQLite FTS5 RAG chỉ lưu trong thư mục được cấp quyền trên thiết bị/máy chủ riêng.
-              </li>
-              <li>
-                <strong>Chế độ Local-Only Lock:</strong> Khi bật khóa ngoại tuyến 100% trong Cài đặt, hệ thống chặn
-                toàn bộ kết nối ra Gemini Cloud, Firecrawl/URL fetch và tạm dừng đồng bộ đám mây.
-              </li>
-              <li>
-                <strong>Đồng bộ Firebase theo tài khoản:</strong> Dữ liệu đăng nhập được tách biệt theo UID cá nhân,
-                chỉ phục vụ đồng bộ lịch trình giữa các thiết bị của chính bạn.
-              </li>
-              <li>
-                <strong>Quyền xóa vĩnh viễn:</strong> Bạn có thể xóa toàn bộ task, lịch sử chat, chỉ mục RAG hoặc khôi phục/xóa
-                bản sao lưu bất cứ lúc nào ngay trong phần Cài đặt.
-              </li>
-            </ul>
-          </div>
-        )}
-
-        {activeTab === 'terms' && (
-          <div className="space-y-3 text-xs leading-[1.7] text-[var(--text-secondary)]">
-            <h4 className="font-display text-sm font-bold text-[var(--text-primary)]">
-              Điều Khoản Sử Dụng Dịch Vụ
-            </h4>
-            <ul className="list-disc space-y-1.5 pl-4">
-              <li>
-                <strong>Sử dụng hợp lệ:</strong> Không sử dụng công cụ đọc web/tài liệu để truy cập hệ thống không được
-                cấp phép hoặc vi phạm bản quyền nội dung.
-              </li>
-              <li>
-                <strong>Bảo mật khóa API cá nhân:</strong> Người dùng tự chịu trách nhiệm bảo quản{' '}
-                <code>GEMINI_API_KEY</code> hoặc <code>FIRECRAWL_API_KEY</code> khi cấu hình trên máy chủ/Docker riêng.
-              </li>
-              <li>
-                <strong>Miễn trừ model AI tự host:</strong> Chất lượng phản hồi khi sử dụng model nội bộ (Ollama, LM
-                Studio, FreeLLMAPI) phụ thuộc vào phần cứng và tham số model bạn chọn; luôn kiểm tra lại lịch trình quan trọng
-                với tính năng Hoàn tác (Undo).
-              </li>
-            </ul>
-          </div>
-        )}
-
-        {activeTab === 'feedback' && (
-          <form onSubmit={(e) => void handleSubmitFeedback(e)} className="space-y-3">
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: 'feedback', label: 'Góp ý chung' },
-                  { id: 'bug', label: 'Báo lỗi' },
-                  { id: 'feature', label: 'Đề xuất tính năng' },
-                ] as const
-              ).map((opt) => (
-                <LuxuryButton
-                  key={opt.id}
-                  variant={category === opt.id ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={() => setCategory(opt.id)}
-                >
-                  {opt.label}
-                </LuxuryButton>
+        <div className="custom-scrollbar max-h-[60vh] space-y-4 overflow-y-auto pr-1 text-xs leading-[1.7] text-[var(--text-secondary)]">
+          {currentTab === 'terms' && (
+            <div className="space-y-3" data-attr="legal-content-terms">
+              <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[var(--text-primary)]">
+                <div className="font-editorial text-base font-semibold">Điều khoản Sử dụng Dịch vụ</div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Tuân thủ Luật Giao dịch điện tử 2023, Luật Sở hữu trí tuệ Việt Nam &amp; thông lệ quốc tế · Hiệu lực: <strong>{LEGAL_EFFECTIVE_DATE}</strong>
+                </p>
+              </div>
+              {TERMS_SECTIONS.map((sec) => (
+                <section key={sec.heading} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                  <h4 className="font-display text-xs font-bold text-[var(--text-primary)]">{sec.heading}</h4>
+                  <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                    {sec.points.map((pt) => <li key={pt}>{pt}</li>)}
+                  </ul>
+                </section>
               ))}
             </div>
+          )}
 
-            <input
-              type="text"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              placeholder="SĐT Zalo hoặc Email để nhận phản hồi (không bắt buộc)"
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-
-            <textarea
-              rows={4}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Mô tả lỗi bạn gặp phải, ý tưởng cải tiến hoặc nhu cầu cài đặt riêng..."
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3.5 text-xs leading-relaxed text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-            />
-
-            {errorMsg && <p className="text-xs font-medium text-rose-600">{errorMsg}</p>}
-            {submittedId && (
-              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>Đã ghi nhận góp ý của bạn (#{submittedId.slice(0, 8)}). Cảm ơn bạn!</span>
+          {currentTab === 'privacy' && (
+            <div className="space-y-3" data-attr="legal-content-privacy">
+              <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[var(--text-primary)]">
+                <div className="font-editorial text-base font-semibold">Chính sách Bảo mật Dữ liệu Cá nhân</div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Tuân thủ Nghị định 13/2023/NĐ-CP VN, GDPR (Châu Âu) &amp; CCPA/CPRA · Hiệu lực: <strong>{LEGAL_EFFECTIVE_DATE}</strong>
+                </p>
               </div>
-            )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <LuxuryButton
-                variant="secondary"
-                size="md"
-                onClick={handleOpenZaloWithDraft}
-                leftIcon={<ExternalLink className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
-              >
-                Mở Zalo kèm nội dung
-              </LuxuryButton>
-              <LuxuryButton
-                type="submit"
-                variant="primary"
-                size="md"
-                loading={submitting}
-                data-attr="feedback-submit-btn"
-                leftIcon={<Send className="h-3.5 w-3.5" />}
-              >
-                Gửi góp ý
-              </LuxuryButton>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                  <h4 className="font-display font-bold text-[var(--text-primary)]">Local-First &amp; Zero-Knowledge E2EE</h4>
+                  <p className="mt-1">
+                    Nội dung công việc, tin nhắn AI, ghi chú và tên tệp đính kèm được mã hóa tại thiết bị bằng{' '}
+                    <strong>AES-256-GCM</strong> (khóa dẫn xuất <strong>PBKDF2-SHA256 310.000 vòng</strong>) trước khi đồng bộ.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                  <h4 className="font-display font-bold text-[var(--text-primary)]">Offline Egress Firewall &amp; 72h Notice</h4>
+                  <p className="mt-1">
+                    Chế độ <strong>Offline Lock Active</strong> chặn 100% lưu lượng outbound ra Internet (`0 byte`), chỉ cho phép loopback cục bộ. Cam kết <strong>không bán dữ liệu</strong> &amp; thông báo sự cố trong <strong>72 giờ</strong>.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
+                <h4 className="font-display font-bold text-[var(--text-primary)]">11 Quyền của Chủ thể Dữ liệu (Nghị định 13/2023/NĐ-CP &amp; GDPR)</h4>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {DATA_SUBJECT_RIGHTS_11.map((r) => (
+                    <div key={r.code} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5">
+                      <div className="font-semibold text-[var(--text-primary)]">{r.code}. {r.title}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">{r.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-          </form>
-        )}
+          )}
+
+          {currentTab === 'contact' && (
+            <div className="space-y-4" data-attr="legal-content-contact">
+              <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[var(--text-primary)]">
+                <div className="font-editorial text-base font-semibold">Liên hệ Kỹ thuật &amp; Cán bộ Bảo vệ Dữ liệu (DPO)</div>
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Tiếp nhận yêu cầu quyền dữ liệu cá nhân, hỗ trợ cài đặt &amp; báo cáo lỗ hổng bảo mật · Hiệu lực: <strong>{LEGAL_EFFECTIVE_DATE}</strong>
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {CONTACT_CHANNELS.map((ch) => (
+                  <div key={ch.id} className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium text-[var(--text-muted)]">{ch.role}</div>
+                      <div className="font-mono-num truncate font-bold text-[var(--text-primary)]">{ch.display}</div>
+                    </div>
+                    <button
+                      type="button"
+                      data-attr={`copy-contact-${ch.id}`}
+                      onClick={() => void copyValue(ch.id, ch.value)}
+                      className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                    >
+                      {copiedId === ch.id ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>{copiedId === ch.id ? 'Đã chép' : 'Chép'}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <form onSubmit={(e) => void handleSubmitRequest(e)} className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {([{ id: 'feedback', label: 'Yêu cầu DPO / Góp ý' }, { id: 'bug', label: 'Báo lỗi / Bảo mật' }, { id: 'feature', label: 'Đề xuất tính năng' }] as const).map((opt) => (
+                    <LuxuryButton key={opt.id} variant={category === opt.id ? 'primary' : 'secondary'} size="sm" onClick={() => setCategory(opt.id)}>
+                      {opt.label}
+                    </LuxuryButton>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="Email hoặc SĐT Zalo nhận phản hồi"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+                <textarea
+                  rows={3}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Nội dung yêu cầu quyền dữ liệu cá nhân (trích xuất/xóa), báo cáo bảo mật hoặc hỗ trợ kỹ thuật..."
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+                {errorMsg && <p className="text-xs font-medium text-rose-600">{errorMsg}</p>}
+                {submittedId && (
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-medium text-[var(--accent-primary)]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>Đã tiếp nhận yêu cầu (#{submittedId.slice(0, 8)}). Phản hồi tối đa trong 72 giờ.</span>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <LuxuryButton variant="secondary" size="md" onClick={handleOpenZaloWithDraft} leftIcon={<ExternalLink className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}>
+                    Mở Zalo kèm nội dung
+                  </LuxuryButton>
+                  <LuxuryButton type="submit" variant="primary" size="md" loading={submitting} data-attr="feedback-submit-btn" leftIcon={<Send className="h-3.5 w-3.5" />}>
+                    Gửi yêu cầu
+                  </LuxuryButton>
+                </div>
+              </form>
+            </div>
+          )}
+        </div>
       </div>
     </BottomSheetModal>
   );
