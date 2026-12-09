@@ -86,6 +86,10 @@ model UserSetting {
   aiProvider            String  @default("freellmapi")
   localAiUrl            String  @default("http://localhost:3002/v1")
   localAiModel          String  @default("auto")
+  fastLocalModel        String  @default("auto:fast")
+  deepLocalModel        String  @default("auto:balanced")
+  localOnlyLock         Boolean @default(false)
+  ragFolderPath         String  @default("")
   workStartHour         String  @default("09:00")
   workEndHour           String  @default("18:00")
   dailyFocusGoal        Int     @default(4)
@@ -103,4 +107,23 @@ model AgentSnapshot {
   tasksJson   String
   restored    Boolean  @default(false)
   createdAt   DateTime @default(now())
+}
+
+model RagDocument {
+  id         String   @id @default(uuid())
+  filePath   String   @unique
+  fileName   String
+  fileType   String
+  chunkCount Int      @default(0)
+  sizeBytes  Int      @default(0)
+  updatedAt  DateTime @updatedAt
+}
+
+model RagChunk {
+  chunkId    String  @id
+  docId      String
+  fileName   String
+  chunkIndex Int
+  content    String
+  embedding  String?
 }

@@ -7,7 +7,9 @@ export function pickAiProfile(s: UserSetting) {
     companionPersona: s.companionPersona, userAddressing: s.userAddressing, energyPeak: s.energyPeak,
     breakPreference: s.breakPreference, planningStyle: s.planningStyle, topPriorities: s.topPriorities,
     dailyBriefingNote: s.dailyBriefingNote, aiProvider: s.aiProvider, localAiUrl: s.localAiUrl,
-    localAiModel: s.localAiModel, workStartHour: s.workStartHour, workEndHour: s.workEndHour, dailyFocusGoal: s.dailyFocusGoal,
+    localAiModel: s.localAiModel, fastLocalModel: s.fastLocalModel, deepLocalModel: s.deepLocalModel,
+    localOnlyLock: Boolean(s.localOnlyLock), workStartHour: s.workStartHour, workEndHour: s.workEndHour,
+    dailyFocusGoal: s.dailyFocusGoal,
   };
 }
 

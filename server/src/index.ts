@@ -20,6 +20,7 @@ import { backupRouter } from './routes/backupRoutes';
 import { guideRouter } from './routes/guideRoutes';
 import { chatSessionRouter } from './routes/chatSessionRoutes';
 import { fileParseRouter } from './routes/fileParseRoutes';
+import { localAiRouter } from './routes/localAiRoutes';
 
 dotenv.config();
 initVapid();
@@ -55,6 +56,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 
 app.use('/api/tasks', taskRouter);
 app.use('/api/ai', aiRouter);
+app.use('/api/ai', localAiRouter);
 app.use('/api/settings', settingRouter);
 app.use('/api/push', pushRouter);
 app.use('/api/backup', backupRouter);

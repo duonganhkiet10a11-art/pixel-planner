@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { BookOpen, Briefcase, CalendarDays, Compass, MoonStar, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Briefcase, CalendarDays, Compass, MoonStar, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -21,6 +21,7 @@ interface LuxuryHeaderProps {
   syncStatus?: 'synced' | 'syncing' | 'queued';
   professionLabel?: string;
   workWindow?: string;
+  localOnlyLock?: boolean;
   onOpenOnboarding?: () => void;
   onOpenLanding?: () => void;
   onOpenDailyRitual?: () => void;
@@ -48,6 +49,7 @@ export function LuxuryHeader({
   onlineCount,
   syncStatus = 'synced',
   professionLabel,
+  localOnlyLock = false,
   onOpenOnboarding,
   onOpenLanding,
   onOpenDailyRitual,
@@ -83,7 +85,7 @@ export function LuxuryHeader({
               size="sm"
               onClick={onOpenLanding}
               title="Xem trang giới thiệu"
-              className="hidden !min-h-[34px] !rounded-full !px-3 !text-[11px] xl:inline-flex"
+              className="hidden !min-h-[34px] !rounded-full !px-3 !text-[11px] 2xl:inline-flex"
               leftIcon={<BookOpen className="h-3 w-3 text-[var(--accent-primary)]" strokeWidth={1.7} />}
             >
               Giới thiệu
@@ -170,6 +172,18 @@ export function LuxuryHeader({
           <AuthHeaderControl />
           <PwaInstallControl />
 
+          {localOnlyLock && (
+            <span
+              data-attr="header-offline-lock-badge"
+              title="Khóa Ngoại Tuyến 100%: chặn Cloud LLM, URL Fetch, Firecrawl & Firestore Sync"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2 text-[11px] font-semibold text-emerald-700 sm:px-2.5"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span className="hidden sm:inline">Offline Lock Active</span>
+              <span className="sm:hidden">Lock</span>
+            </span>
+          )}
+
           {onOpenDailyRitual && (
             <LuxuryButton
               variant="secondary"
@@ -219,14 +233,16 @@ export function LuxuryHeader({
                       : 'bg-emerald-500'
               }`}
             />
-            <span className="hidden sm:inline">
+            <span className={localOnlyLock ? 'hidden 2xl:inline' : 'hidden sm:inline'}>
               {syncStatus === 'queued'
                 ? 'Đợi mạng'
                 : syncStatus === 'syncing'
                   ? 'Đang đồng bộ...'
-                  : 'Đã đồng bộ'}
+                  : localOnlyLock
+                    ? 'Chỉ cục bộ'
+                    : 'Đã đồng bộ'}
             </span>
-            <span className="font-mono-num text-[var(--text-muted)]">· {onlineCount}</span>
+            <span className={`font-mono-num text-[var(--text-muted)] ${localOnlyLock ? 'hidden sm:inline' : ''}`}>· {onlineCount}</span>
           </div>
         </div>
       </div>

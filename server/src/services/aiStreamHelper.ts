@@ -48,33 +48,63 @@ function resolveLoopback(url: string): string {
   return url;
 }
 
+export interface DualModelRoutingOptions {
+  fastLocalModel?: string;
+  deepLocalModel?: string;
+  localOnlyLock?: boolean;
+}
+
+function isLoopbackEndpoint(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === '127.0.0.1' || host === 'localhost' || host === 'host.docker.internal' || host === '::1';
+  } catch {
+    return false;
+  }
+}
+
 export function buildProviderChain(
   aiProvider: AiProvider,
   localAiUrl: string,
   localAiModel: string,
   userMessage: string,
-  hasRichContext = false
+  hasRichContext = false,
+  routingOpts?: DualModelRoutingOptions
 ): ProviderAttempt[] {
+  const lock = Boolean(routingOpts?.localOnlyLock);
   const freellmUrl = resolveLoopback(aiProvider === 'freellmapi' ? localAiUrl : 'http://localhost:3002/v1');
   const ollamaUrl = resolveLoopback(aiProvider === 'ollama' ? localAiUrl : 'http://localhost:11434/v1');
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const lmStudioUrl = resolveLoopback('http://127.0.0.1:1234/v1');
+  const hasGemini = !lock && Boolean(process.env.GEMINI_API_KEY?.trim());
   const complex = hasRichContext || isComplexPlanningQuery(userMessage);
   const chain: ProviderAttempt[] = [];
 
+  const fastPref = routingOpts?.fastLocalModel?.trim();
+  const deepPref = routingOpts?.deepLocalModel?.trim();
+  const chosenFast = fastPref && fastPref !== 'auto' ? fastPref : localAiModel && localAiModel !== 'auto' ? localAiModel : 'auto:fast';
+  const chosenDeep = deepPref && deepPref !== 'auto' ? deepPref : localAiModel && localAiModel !== 'auto' ? localAiModel : 'auto:balanced';
+  const tierModel = complex ? chosenDeep : chosenFast;
+
+  const pushLocalSafe = (attempt: ProviderAttempt) => {
+    if (lock && !isLoopbackEndpoint(attempt.url)) return;
+    chain.push(attempt);
+  };
+
   if (aiProvider === 'freellmapi') {
-    const requested = localAiModel?.trim();
-    const primary = requested && requested !== 'auto' ? requested : complex ? 'auto:balanced' : 'auto:fast';
-    chain.push({ provider: 'freellmapi', url: freellmUrl, model: primary });
-    if (primary !== 'auto:fast') chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
-    else chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:balanced' });
+    pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: tierModel });
+    if (tierModel !== 'auto:fast') pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    pushLocalSafe({ provider: 'ollama', url: ollamaUrl, model: tierModel.startsWith('auto') ? 'llama3.1' : tierModel });
     if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
   } else if (aiProvider === 'ollama') {
-    chain.push({ provider: 'ollama', url: ollamaUrl, model: localAiModel || 'llama3.1' });
-    chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    const ollamaModel = !tierModel.startsWith('auto') ? tierModel : localAiModel && !localAiModel.startsWith('auto') ? localAiModel : 'llama3.1';
+    pushLocalSafe({ provider: 'ollama', url: ollamaUrl, model: ollamaModel });
+    pushLocalSafe({ provider: 'ollama', url: lmStudioUrl, model: ollamaModel });
+    pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
     if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
   } else {
     if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
-    chain.push({ provider: 'freellmapi', url: freellmUrl, model: complex ? 'auto:balanced' : 'auto:fast' });
+    pushLocalSafe({ provider: 'freellmapi', url: freellmUrl, model: tierModel });
+    pushLocalSafe({ provider: 'ollama', url: ollamaUrl, model: tierModel.startsWith('auto') ? 'llama3.1' : tierModel });
   }
   return chain;
 }

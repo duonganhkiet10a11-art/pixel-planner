@@ -5,6 +5,7 @@ import { apiFetch } from '../../lib/api';
 import { COMPANION_PERSONA_PRESETS } from '../../utils/companionPresets';
 import { AI_PROVIDER_OPTIONS, USER_ADDRESSING_OPTIONS } from '../../utils/taskSelectOptions';
 import { BentoCard, LuxurySelect, ShimmerButton, SpotlightBadge } from '../ui';
+import { LocalAiDiscoveryPanel } from './LocalAiDiscoveryPanel';
 
 interface AiConfigCardProps {
   settings: UserSetting;
@@ -208,6 +209,9 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
         </div>
         {keyMsg && <p className="text-xs font-medium text-[var(--accent-primary)]">{keyMsg}</p>}
       </form>
+
+      {/* Local Model Discovery, SQLite FTS5 RAG & Local-Only Lock */}
+      <LocalAiDiscoveryPanel settings={settings} onUpdate={onUpdate} />
 
       {/* Morning & Evening Brief Times */}
       <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4">

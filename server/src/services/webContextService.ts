@@ -5,7 +5,7 @@ export interface WebSourceMeta {
   url: string;
   domain: string;
   title: string;
-  via: 'firecrawl' | 'builtin' | 'error';
+  via: 'firecrawl' | 'builtin' | 'local-rag' | 'error';
   snippet?: string;
 }
 

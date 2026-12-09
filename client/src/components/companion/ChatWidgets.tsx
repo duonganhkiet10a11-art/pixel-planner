@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, X } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import type { ChatMessage } from '../../types/models';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -22,6 +22,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onEditResend,
   onQuickPrompt,
   onBatchAddTasks,
+  speakingId = null,
+  onToggleSpeak,
 }: {
   messages: ChatMessage[];
   streamingText?: string;
@@ -33,6 +35,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onEditResend?: (userMessageId: string, nextContent: string) => void;
   onQuickPrompt?: (text: string) => void;
   onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
+  speakingId?: string | null;
+  onToggleSpeak?: (id: string, text: string) => void;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -190,6 +194,27 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                 >
                   <RefreshCw className="h-3 w-3" />
                   <span>Tạo lại</span>
+                </button>
+              )}
+
+              {onToggleSpeak && (
+                <button
+                  type="button"
+                  onClick={() => onToggleSpeak(msg.id, msg.content)}
+                  aria-label={speakingId === msg.id ? 'Dừng đọc phản hồi' : 'Nghe đọc phản hồi'}
+                  className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium hover:text-[var(--accent-primary)] sm:min-h-[32px] sm:px-2"
+                >
+                  {speakingId === msg.id ? (
+                    <>
+                      <VolumeX className="h-3 w-3 text-rose-500" />
+                      <span className="text-rose-500">Dừng đọc</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="h-3 w-3" />
+                      <span>Nghe</span>
+                    </>
+                  )}
                 </button>
               )}
             </div>

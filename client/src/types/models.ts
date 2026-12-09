@@ -50,7 +50,7 @@ export interface ChatSession {
   lastMessagePreview?: string;
 }
 
-export type AttachmentFileType = 'word' | 'excel' | 'csv';
+export type AttachmentFileType = 'word' | 'excel' | 'csv' | 'image';
 
 export interface AttachmentMetadata {
   fileName: string;
@@ -98,6 +98,10 @@ export interface UserSetting {
   aiProvider: AIProvider;
   localAiUrl: string;
   localAiModel: string;
+  fastLocalModel?: string;
+  deepLocalModel?: string;
+  localOnlyLock?: boolean;
+  ragFolderPath?: string;
   workStartHour: string;
   workEndHour: string;
   dailyFocusGoal: number;
@@ -140,8 +144,35 @@ export interface WebSourceMeta {
   url: string;
   domain: string;
   title: string;
-  via: 'firecrawl' | 'builtin' | 'error';
+  via: 'firecrawl' | 'builtin' | 'local-rag' | 'error';
   snippet?: string;
+}
+
+export interface LocalModelEntry {
+  id: string;
+  name: string;
+  provider: 'ollama' | 'lmstudio' | 'freellmapi';
+  parameterSize?: string;
+  tier: 'fast' | 'deep' | 'vision' | 'auto';
+}
+
+export interface LocalModelsDiscoveryResponse {
+  providers: {
+    ollama: { connected: boolean; count: number };
+    lmstudio: { connected: boolean; count: number };
+    freellmapi: { connected: boolean; count: number };
+  };
+  models: LocalModelEntry[];
+  visionModels: LocalModelEntry[];
+}
+
+export interface RagDocumentSummary {
+  id: string;
+  fileName: string;
+  fileType: string;
+  chunkCount: number;
+  sizeBytes: number;
+  updatedAt: string;
 }
 
 export interface AgentReceipt {

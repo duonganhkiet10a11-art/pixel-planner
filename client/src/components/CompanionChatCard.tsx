@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Sparkles, UploadCloud } from 'lucide-react';
 import { useChatAttachment } from '../hooks/useChatAttachment';
+import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
 import type {
   AIProvider,
@@ -93,6 +94,12 @@ export function CompanionChatCard({
   const displayName = companionName.trim() || 'Claude';
   const hasUserStarted = messages.some((m) => m.role === 'user');
   const showChips = !hasUserStarted || showChipsOverride;
+  const { speakingId, speak } = useLocalVoice();
+  const handleToggleBrief = () => {
+    const latestReply = [...messages].reverse().find((m) => m.role === 'assistant');
+    const textToRead = latestReply?.content || professionMeta.greeting;
+    speak(textToRead, 'daily-brief');
+  };
   const {
     pendingAttachment,
     isParsingFile,
@@ -152,10 +159,10 @@ export function CompanionChatCard({
             <UploadCloud className="h-6 w-6" />
           </span>
           <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            Thả tệp Word (.docx) hoặc Excel/CSV (.xlsx, .csv) vào đây
+            Thả tệp Word, Excel/CSV hoặc ảnh lịch vào đây
           </div>
           <p className="text-xs text-[var(--text-muted)]">
-            {displayName} sẽ đọc dữ liệu và tóm tắt / trích xuất việc giúp bạn (tối đa 5MB).
+            {displayName} sẽ đọc dữ liệu hoặc dùng Local Vision phân tích ảnh hoàn toàn cục bộ.
           </p>
         </div>
       )}
@@ -201,6 +208,8 @@ export function CompanionChatCard({
             onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
             onQuickPrompt={(txt) => void sendText(txt)}
             onBatchAddTasks={onBatchAddTasks}
+            speakingId={speakingId}
+            onToggleSpeak={(id, text) => speak(text, id)}
           />
 
           <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
@@ -251,6 +260,8 @@ export function CompanionChatCard({
               onNewSession={() => void onCreateSession()}
               onTypingChange={setIsChatTyping}
               onSubmitText={sendText}
+              isSpeakingBrief={speakingId === 'daily-brief'}
+              onToggleSpeakBrief={handleToggleBrief}
             />
           </div>
         </div>

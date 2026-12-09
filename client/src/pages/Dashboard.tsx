@@ -9,7 +9,7 @@ import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { applyThemeToDocument } from '../styles/themes';
 import type { AgentReceipt, Task } from '../types/models';
-import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
+import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
 import { soundManager } from '../utils/soundManager';
 import { DEFAULT_USER_SETTING, getProfessionOption } from '../utils/professionPrompts';
@@ -75,7 +75,7 @@ export function Dashboard() {
     persistViewState('landing', false);
   };
 
-  const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING);
+  const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING, Boolean(settings?.localOnlyLock));
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
   const activeImportantTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudImportantTasks : importantTasks;
   const activeSettings = (cloud.cloudEnabled ? cloud.cloudSettings : settings) ?? DEFAULT_USER_SETTING;
@@ -101,6 +101,7 @@ export function Dashboard() {
   }, []);
 
   useEffect(() => { applyThemeToDocument(activeSettings.theme); }, [activeSettings.theme]);
+  useEffect(() => { setAnalyticsLocked(Boolean(activeSettings.localOnlyLock)); }, [activeSettings.localOnlyLock]);
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
@@ -194,6 +195,7 @@ export function Dashboard() {
             syncStatus={cloud.cloudEnabled ? cloud.syncStatus : isConnected ? 'synced' : 'queued'}
             professionLabel={professionMeta.shortLabel}
             workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
+            localOnlyLock={Boolean(activeSettings.localOnlyLock)}
             onOpenOnboarding={() => setOnboardingOpen(true)}
             onOpenLanding={openLandingView}
             onOpenDailyRitual={() => setDailyRitualOpen(true)}

@@ -1,4 +1,4 @@
-import { FileSpreadsheet, FileText, Loader2, AlertCircle, X } from 'lucide-react';
+import { FileSpreadsheet, FileText, Image, Loader2, AlertCircle, X } from 'lucide-react';
 import type { AttachmentMetadata } from '../../types/models';
 
 export function formatAttachmentBytes(bytes?: number): string {
@@ -75,23 +75,28 @@ export function AttachmentChip({
   if (!attachment) return null;
 
   const isWord = attachment.fileType === 'word';
-  const Icon = isWord ? FileText : FileSpreadsheet;
+  const isImage = attachment.fileType === 'image';
+  const Icon = isImage ? Image : isWord ? FileText : FileSpreadsheet;
   const sizeLabel = formatAttachmentBytes(attachment.fileSize);
   const subParts = [sizeLabel, attachment.previewSummary].filter(Boolean).join(' · ');
 
   const toneClass =
     variant === 'bubble'
       ? 'border-[var(--accent-contrast)]/25 bg-[var(--accent-contrast)]/12 text-[var(--accent-contrast)]'
-      : isWord
-        ? 'border-sky-500/25 bg-sky-500/[0.08] text-sky-900'
-        : 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-900';
+      : isImage
+        ? 'border-violet-500/25 bg-violet-500/[0.08] text-violet-900 dark:text-violet-200'
+        : isWord
+          ? 'border-sky-500/25 bg-sky-500/[0.08] text-sky-900 dark:text-sky-200'
+          : 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-900 dark:text-emerald-200';
 
   const iconTone =
     variant === 'bubble'
       ? 'bg-[var(--accent-contrast)]/15 text-[var(--accent-contrast)]'
-      : isWord
-        ? 'bg-sky-500/15 text-sky-600'
-        : 'bg-emerald-500/15 text-emerald-600';
+      : isImage
+        ? 'bg-violet-500/15 text-violet-600'
+        : isWord
+          ? 'bg-sky-500/15 text-sky-600'
+          : 'bg-emerald-500/15 text-emerald-600';
 
   return (
     <div

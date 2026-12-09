@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarPlus, Check, ExternalLink, Globe } from 'lucide-react';
+import { CalendarPlus, Check, ExternalLink, FileText, Globe } from 'lucide-react';
 import type { TaskCategory, TaskPriority, WebSourceMeta } from '../../types/models';
 import { LuxuryButton } from '../ui';
 
@@ -91,21 +91,33 @@ export function ResearchSourceBar({
     <div className="mt-1.5 flex flex-col gap-2">
       {sources.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          {sources.map((src) => (
-            <a
-              key={src.url}
-              href={src.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={src.title}
-              data-attr="research-source-pill"
-              className="tactile-btn tactile-btn-secondary inline-flex min-h-[34px] max-w-[230px] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-            >
-              <Globe className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
-              <span className="truncate">{src.domain !== 'blocked' ? src.domain : 'Nguồn bị chặn'}</span>
-              <ExternalLink className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" />
-            </a>
-          ))}
+          {sources.map((src) =>
+            src.via === 'local-rag' ? (
+              <span
+                key={src.url}
+                title={src.snippet || src.title}
+                data-attr="rag-source-pill"
+                className="tactile-btn tactile-btn-secondary inline-flex min-h-[34px] max-w-[240px] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+              >
+                <FileText className="h-3 w-3 shrink-0 text-emerald-600" />
+                <span className="truncate">{src.title}</span>
+              </span>
+            ) : (
+              <a
+                key={src.url}
+                href={src.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={src.title}
+                data-attr="research-source-pill"
+                className="tactile-btn tactile-btn-secondary inline-flex min-h-[34px] max-w-[230px] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
+              >
+                <Globe className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+                <span className="truncate">{src.domain !== 'blocked' ? src.domain : 'Nguồn bị chặn'}</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" />
+              </a>
+            )
+          )}
         </div>
       )}
 

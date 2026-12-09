@@ -18,6 +18,7 @@ import {
   type ProviderAttempt,
 } from './aiStreamHelper';
 import { buildAttachmentSystemSection } from './documentParserService';
+import { searchLocalRag } from './localRagService';
 import { buildDynamicSystemPrompt, type UserProfileContext } from './professionRegistry';
 import { buildWebSourcesSystemSection, extractHttpUrls, fetchWebSources, type WebSourceDoc, type WebSourceMeta } from './webContextService';
 
@@ -30,6 +31,9 @@ export interface AgentRunOptions {
   aiProvider: AiProvider;
   localAiUrl: string;
   localAiModel: string;
+  fastLocalModel?: string;
+  deepLocalModel?: string;
+  localOnlyLock?: boolean;
   attachmentContext?: string;
   attachmentName?: string;
   signal?: AbortSignal;
@@ -62,7 +66,8 @@ function buildAgentInstruction(
   tasks: Task[],
   attachmentContext?: string,
   attachmentName?: string,
-  webSources: WebSourceDoc[] = []
+  webSources: WebSourceDoc[] = [],
+  ragSection = ''
 ): string {
   const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 12);
   const taskLines = pruned.length === 0
@@ -79,6 +84,9 @@ function buildAgentInstruction(
   }
   if (webSources.length > 0) {
     sections.push(buildWebSourcesSystemSection(webSources));
+  }
+  if (ragSection) {
+    sections.push(ragSection);
   }
   return sections.join('\n\n');
 }
@@ -189,16 +197,38 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   const urls = extractHttpUrls(opts.userMessage);
   let webSources: WebSourceDoc[] = [];
   if (urls.length > 0) {
-    opts.onStage?.(1, `Đang đọc ${urls.length} link web...`);
-    webSources = await fetchWebSources(urls, opts.signal);
-    trace.push({ step: trace.length + 1, phase: 'route', detail: `Fetched ${webSources.length} web source(s)` });
+    if (opts.localOnlyLock) {
+      trace.push({ step: trace.length + 1, phase: 'route', detail: 'Local-Only Lock blocked outbound URL fetch' });
+    } else {
+      opts.onStage?.(1, `Đang đọc ${urls.length} link web...`);
+      webSources = await fetchWebSources(urls, opts.signal);
+      trace.push({ step: trace.length + 1, phase: 'route', detail: `Fetched ${webSources.length} web source(s)` });
+    }
   }
-  const sourceMetas: WebSourceMeta[] | undefined = webSources.length > 0
-    ? webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet }))
-    : undefined;
-  const hasRichContext = Boolean(opts.attachmentContext?.trim()) || webSources.length > 0;
-  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage, hasRichContext);
-  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks, opts.attachmentContext, opts.attachmentName, webSources);
+  const ragRes = await searchLocalRag(opts.userMessage, 4).catch(() => ({ hits: [], sourceMetas: [], contextSection: '' }));
+  if (ragRes.hits.length > 0) {
+    trace.push({ step: trace.length + 1, phase: 'route', detail: `SQLite FTS5 RAG matched ${ragRes.hits.length} snippet(s)` });
+  }
+  const combinedMetas: WebSourceMeta[] = [
+    ...webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet })),
+    ...ragRes.sourceMetas,
+  ];
+  const sourceMetas: WebSourceMeta[] | undefined = combinedMetas.length > 0 ? combinedMetas : undefined;
+  const hasRichContext = Boolean(opts.attachmentContext?.trim()) || webSources.length > 0 || ragRes.hits.length > 0;
+  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage, hasRichContext, {
+    fastLocalModel: opts.fastLocalModel,
+    deepLocalModel: opts.deepLocalModel,
+    localOnlyLock: opts.localOnlyLock,
+  });
+  const systemPrompt = buildAgentInstruction(
+    opts.vibe,
+    opts.profile,
+    opts.todayTasks,
+    opts.attachmentContext,
+    opts.attachmentName,
+    webSources,
+    ragRes.contextSection
+  );
   const attachmentInfo = hasRichContext ? { fileName: opts.attachmentName, context: opts.attachmentContext, webSources } : undefined;
 
   for (const attempt of chain) {

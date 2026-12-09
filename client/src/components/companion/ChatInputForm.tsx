@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { Lock, Paperclip, Send, Square } from 'lucide-react';
+import { useLocalVoice } from '../../hooks/useLocalVoice';
 import type { ParsedAttachment } from '../../types/models';
 import { LuxuryButton } from '../ui';
 import { AttachmentChip } from './AttachmentChip';
+import { VoiceDailyBriefButton, VoiceMicButton } from './VoiceControlBar';
 
 export function ChatInputForm({
   companionName,
@@ -17,6 +19,8 @@ export function ChatInputForm({
   onNewSession,
   onTypingChange,
   onSubmitText,
+  isSpeakingBrief = false,
+  onToggleSpeakBrief,
 }: {
   companionName: string;
   disabled: boolean;
@@ -30,12 +34,23 @@ export function ChatInputForm({
   onNewSession?: () => void;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
+  isSpeakingBrief?: boolean;
+  onToggleSpeakBrief?: () => void;
 }) {
   const [draft, setDraft] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const wasTypingRef = useRef(false);
+  const { sttSupported, isListening, voiceError, clearVoiceError, toggleListening } = useLocalVoice({
+    onTranscript: (spoken) => {
+      setDraft((prev) => {
+        const next = prev.trim() ? `${prev.trim()} ${spoken}` : spoken;
+        window.requestAnimationFrame(resizeTextarea);
+        return next;
+      });
+    },
+  });
 
   const resizeTextarea = () => {
     const el = textareaRef.current;
@@ -108,6 +123,13 @@ export function ChatInputForm({
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submitNow(); }
   };
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith('image/'));
+    if (file && onPickFile) {
+      e.preventDefault();
+      onPickFile(file);
+    }
+  };
 
   return (
     <form
@@ -119,21 +141,21 @@ export function ChatInputForm({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".docx,.xlsx,.xls,.csv"
+        accept=".docx,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp"
         disabled={disabled || isParsingFile}
         onChange={handleFileChange}
         className="hidden"
-        aria-label="Chọn tệp Word hoặc Excel đính kèm"
+        aria-label="Chọn tệp Word, Excel hoặc ảnh thời khóa biểu"
       />
 
-      {(isParsingFile || pendingAttachment || attachmentError) && (
+      {(isParsingFile || pendingAttachment || attachmentError || voiceError) && (
         <div className="px-1 pt-0.5">
           <AttachmentChip
             attachment={pendingAttachment}
             isParsing={isParsingFile}
             parsingLabel={parsingFileName ?? undefined}
-            error={attachmentError}
-            onRemove={onRemoveAttachment}
+            error={attachmentError || voiceError}
+            onRemove={attachmentError ? onRemoveAttachment : voiceError ? clearVoiceError : onRemoveAttachment}
           />
         </div>
       )}
@@ -144,13 +166,14 @@ export function ChatInputForm({
         disabled={disabled}
         value={draft}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         onChange={(e) => handleDraftChange(e.target.value)}
         placeholder={
           disabled
             ? `${companionName} đang phản hồi...`
             : pendingAttachment
               ? `Hỏi về ${pendingAttachment.fileName} hoặc nhấn gửi...`
-              : `Nhắn cho ${companionName} hoặc kéo thả .docx/.xlsx... (Ctrl+K)`
+              : `Nhắn, dán ảnh lịch, hoặc kéo thả .docx/.xlsx... (Ctrl+K)`
         }
         className="max-h-[132px] min-h-[44px] w-full resize-none bg-transparent px-2 py-2 text-sm leading-[1.6] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:py-1.5"
       />
@@ -162,11 +185,24 @@ export function ChatInputForm({
               size="icon"
               disabled={disabled || isParsingFile}
               onClick={() => fileInputRef.current?.click()}
-              title="Đính kèm Word (.docx) hoặc Excel/CSV (.xlsx, .xls, .csv)"
-              aria-label="Đính kèm tệp Word hoặc Excel"
+              title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh lịch (.png, .jpg)"
+              aria-label="Đính kèm tài liệu hoặc ảnh"
             >
               <Paperclip className="h-4 w-4" strokeWidth={1.7} />
             </LuxuryButton>
+          )}
+          <VoiceMicButton
+            isListening={isListening}
+            sttSupported={sttSupported}
+            disabled={disabled}
+            onToggle={toggleListening}
+          />
+          {onToggleSpeakBrief && (
+            <VoiceDailyBriefButton
+              isSpeakingBrief={isSpeakingBrief}
+              disabled={disabled}
+              onToggleBrief={onToggleSpeakBrief}
+            />
           )}
           {disabled ? (
             <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)]">
@@ -174,7 +210,7 @@ export function ChatInputForm({
               <span className="truncate">Execution Lock đang bật</span>
             </span>
           ) : (
-            <span className="truncate">Word / Excel ≤ 5MB · Ctrl+K focus</span>
+            <span className="hidden truncate sm:inline">Word · Excel · Ảnh · Giọng nói</span>
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">

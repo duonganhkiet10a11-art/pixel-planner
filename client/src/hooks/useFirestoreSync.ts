@@ -30,7 +30,8 @@ export type CreateCloudTaskInput = NewCloudTaskInput;
 export function useFirestoreSync(
   uid: string | null,
   fallbackTasks: Task[],
-  fallbackSettings: UserSetting
+  fallbackSettings: UserSetting,
+  paused = false
 ) {
   const [cloudTasks, setCloudTasks] = useState<Task[]>([]);
   const [cloudSettings, setCloudSettings] = useState<UserSetting | null>(null);
@@ -45,10 +46,10 @@ export function useFirestoreSync(
   fallbackSettingsRef.current = fallbackSettings;
   const seededUidRef = useRef<string | null>(null);
 
-  const enabled = Boolean(uid && db);
+  const enabled = Boolean(uid && db && !paused);
 
   useEffect(() => {
-    if (!uid || !db) {
+    if (!uid || !db || paused) {
       setCloudTasks([]);
       setCloudSettings(null);
       setTasksLoaded(false);
@@ -264,7 +265,7 @@ export function useFirestoreSync(
     flush();
     window.addEventListener('online', flush);
     return () => window.removeEventListener('online', flush);
-  }, [uid]);
+  }, [uid, paused]);
 
   return {
     cloudEnabled: enabled,

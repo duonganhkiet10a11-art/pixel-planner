@@ -75,14 +75,17 @@ export function useWorkspaceActions({
 
   const handleUpdateSettings = useCallback(async (patch: Partial<UserSetting>) => {
     if (patch.theme) applyThemeToDocument(patch.theme);
-    if (cloud.cloudEnabled) return cloud.updateCloudSettings(patch);
+    const localLockNext = patch.localOnlyLock ?? activeSettings.localOnlyLock;
     await apiFetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
-    if (!isConnected) await syncNow();
-  }, [cloud, isConnected, syncNow]);
+    if (cloud.cloudEnabled && !localLockNext) {
+      await cloud.updateCloudSettings(patch);
+    }
+    if (!isConnected || patch.localOnlyLock !== undefined) await syncNow();
+  }, [activeSettings.localOnlyLock, cloud, isConnected, syncNow]);
 
   const handleCreateTask = useCallback(async (payload: CreateCloudTaskInput) => {
     if (cloud.cloudEnabled) return cloud.createCloudTask(payload);

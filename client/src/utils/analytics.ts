@@ -18,6 +18,18 @@ export type AnalyticsEventName =
 
 let initialized = false;
 let enabled = false;
+let locked = false;
+
+export function setAnalyticsLocked(isLocked: boolean): void {
+  locked = isLocked;
+  if (!initialized) return;
+  try {
+    if (isLocked) posthog.opt_out_capturing();
+    else if (enabled) posthog.opt_in_capturing();
+  } catch {
+    // silent no-op
+  }
+}
 
 export function initAnalytics(): void {
   if (initialized || typeof window === 'undefined') return;
@@ -53,7 +65,7 @@ export function trackEvent(
   event: AnalyticsEventName,
   properties?: Record<string, unknown>
 ): void {
-  if (!enabled) return;
+  if (!enabled || locked) return;
   try {
     posthog.capture(event, properties);
   } catch {
