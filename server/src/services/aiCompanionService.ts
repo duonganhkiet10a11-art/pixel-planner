@@ -3,12 +3,11 @@ import type { ChatMessage, Task } from '@prisma/client';
 import type { AIVibe } from '../schemas/apiSchemas';
 import {
   buildDynamicSystemPrompt,
-  buildOfflineTimeBlockPlan,
   getProfessionMeta,
   type UserProfileContext,
 } from './aiPersonas';
 
-const MODEL_NAME = 'gemini-2.5-flash';
+const MODEL_NAME = 'gemini-3.1-flash-lite';
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -155,11 +154,6 @@ export async function chatWithCompanion(
     } catch (error) {
       console.warn('[aiCompanionService] Gemini chat fallback:', (error as Error).message);
     }
-  }
-
-  const lower = userMessage.toLowerCase();
-  if (/lịch|khung giờ|time.?block|ưu tiên|sắp xếp|pomodoro|chia/.test(lower)) {
-    return buildOfflineTimeBlockPlan(pendingTasks, completedTasks.length, todayTasks.length, profile);
   }
 
   const meta = getProfessionMeta(profile);

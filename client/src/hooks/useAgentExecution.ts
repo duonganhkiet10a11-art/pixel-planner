@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
-import { addPlanTasksViaApi, consumeAgentSseStream, pickAiProfile } from '../utils/agentSseClient';
+import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
@@ -38,6 +38,8 @@ export function useAgentExecution({
   const [streamingText, setStreamingText] = useState('');
   const [followUpChips, setFollowUpChips] = useState<string[]>([]);
   const [latestReceipt, setLatestReceipt] = useState<AgentReceipt | null>(null);
+  const [pendingSchedule, setPendingSchedule] = useState<{ messageId?: string; tasks: PlanTaskCandidate[] } | null>(null);
+  const [appliedPlanIds, setAppliedPlanIds] = useState<Record<string, boolean>>(() => readStoredAppliedPlanIds());
   const [providerStatus, setProviderStatus] = useState<AiProviderStatusMap>({
     gemini: { connected: false },
     freellmapi: { connected: false },
@@ -120,25 +122,19 @@ export function useAgentExecution({
         lastAttachmentRef.current = { sessionId: activeSessionId ?? null, extractedContext: freshAttachment.extractedContext, fileName: freshAttachment.fileName };
       }
       const hasUrl = /https?:\/\/\S+/i.test(message);
+      // Immediately clear any staged proposal from previous turns before sending a new prompt
+      setPendingSchedule(null);
       trackEvent(ANALYTICS_EVENTS.CHAT_MESSAGE_SENT, { has_attachment: Boolean(freshAttachment), has_url: hasUrl, provider: activeSettings.aiProvider });
       if (hasUrl || freshAttachment) {
         trackEvent(ANALYTICS_EVENTS.URL_OR_DOC_RESEARCHED, { has_url: hasUrl, attachment_type: freshAttachment?.fileType ?? null });
       }
       await runLockedAgent(async (requestId, signal) => {
         const res = await apiFetch('/api/ai/chat/stream', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal,
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
           body: JSON.stringify({
-            message,
-            requestId,
-            sessionId: activeSessionId ?? undefined,
-            regenerate: opts?.regenerate,
-            replaceMessageId: opts?.replaceMessageId,
-            replaceFromMessageId: opts?.replaceFromMessageId,
-            attachmentContext,
-            attachmentMeta,
-            ...pickAiProfile(activeSettings),
+            message, requestId, sessionId: activeSessionId ?? undefined,
+            regenerate: opts?.regenerate, replaceMessageId: opts?.replaceMessageId, replaceFromMessageId: opts?.replaceFromMessageId,
+            attachmentContext, attachmentMeta, ...pickAiProfile(activeSettings),
             ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
           }),
         });
@@ -151,15 +147,8 @@ export function useAgentExecution({
             onDone: (payload) => {
               returnedSessionId = payload.sessionId ?? activeSessionId;
               if (payload.followUpChips) setFollowUpChips(payload.followUpChips);
-              recordReceipt(
-                requestId,
-                payload.executedActions,
-                payload.agentTrace,
-                payload.undoSnapshotId,
-                payload.providerUsed,
-                payload.modelUsed,
-                payload.sources
-              );
+              setPendingSchedule(payload.intent === 'schedule_action' && payload.proposedTasks?.length ? { tasks: payload.proposedTasks } : null);
+              recordReceipt(requestId, payload.executedActions, payload.agentTrace, payload.undoSnapshotId, payload.providerUsed, payload.modelUsed, payload.sources);
             },
           });
         }
@@ -175,20 +164,11 @@ export function useAgentExecution({
     onExpandChat();
     await runLockedAgent(async (reqId, signal) => {
       const res = await apiFetch('/api/ai/auto-schedule', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
         body: JSON.stringify({
-          dueDate: today,
-          profession: activeSettings.profession,
-          customRoleTitle: activeSettings.customRoleTitle,
-          energyPeak: activeSettings.energyPeak,
-          breakPreference: activeSettings.breakPreference,
-          planningStyle: activeSettings.planningStyle,
-          dailyBriefingNote: activeSettings.dailyBriefingNote,
-          workStartHour: activeSettings.workStartHour,
-          workEndHour: activeSettings.workEndHour,
-          dailyFocusGoal: activeSettings.dailyFocusGoal,
+          dueDate: today, profession: activeSettings.profession, customRoleTitle: activeSettings.customRoleTitle,
+          energyPeak: activeSettings.energyPeak, breakPreference: activeSettings.breakPreference, planningStyle: activeSettings.planningStyle,
+          dailyBriefingNote: activeSettings.dailyBriefingNote, workStartHour: activeSettings.workStartHour, workEndHour: activeSettings.workEndHour, dailyFocusGoal: activeSettings.dailyFocusGoal,
         }),
       });
       setAgentStage(3);
@@ -239,6 +219,7 @@ export function useAgentExecution({
   const handleClearMessages = useCallback(async () => {
     const query = activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : '';
     await apiFetch(`/api/ai/messages${query}`, { method: 'DELETE' });
+    setPendingSchedule(null);
     setLatestReceipt(null);
     setFollowUpChips([]);
     await syncNow();
@@ -259,7 +240,13 @@ export function useAgentExecution({
     [handleSendMessage]
   );
 
-  const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[]) => {
+  const markMessagePlanApplied = useCallback(async (messageId?: string) => {
+    if (!messageId) return;
+    setAppliedPlanIds((prev) => ({ ...prev, [messageId]: true }));
+    await markPlanMessageApplied(messageId);
+  }, []);
+
+  const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[], messageId?: string) => {
     if (planTasks.length === 0) return;
     await runLockedAgent(async (reqId, signal) => {
       const data = await addPlanTasksViaApi(today, planTasks, signal);
@@ -267,11 +254,13 @@ export function useAgentExecution({
       if (data) {
         if (data.tasks) setTasks((prev) => [...prev.filter((t) => t.dueDate !== today), ...data.tasks!]);
         recordReceipt(reqId, data.executedActions ?? [], data.agentTrace ?? [], data.undoSnapshotId);
+        await markMessagePlanApplied(messageId);
+        setPendingSchedule(null);
         trackEvent(ANALYTICS_EVENTS.PLAN_TASKS_BATCH_ADDED, { count: planTasks.length });
       }
       await syncNow();
     });
-  }, [recordReceipt, runLockedAgent, setTasks, syncNow, today]);
+  }, [markMessagePlanApplied, recordReceipt, runLockedAgent, setTasks, syncNow, today]);
 
   return {
     isAgentExecuting,
@@ -279,6 +268,9 @@ export function useAgentExecution({
     streamingText,
     followUpChips,
     latestReceipt,
+    pendingSchedule,
+    appliedPlanIds,
+    markMessagePlanApplied,
     setLatestReceipt,
     providerStatus,
     refreshProviderStatus,

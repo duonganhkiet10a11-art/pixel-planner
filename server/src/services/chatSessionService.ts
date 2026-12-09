@@ -50,6 +50,9 @@ export async function autoTitleSessionFromMessage(
 
 export function serializeActionReceipt(params: {
   id: string;
+  intent?: 'general_chat' | 'schedule_action';
+  proposedTasks?: unknown[];
+  isApplied?: boolean;
   executedActions: unknown[];
   agentTrace: unknown[];
   undoAvailable: boolean;
@@ -57,9 +60,12 @@ export function serializeActionReceipt(params: {
   modelUsed: string;
   sources?: unknown[];
 }): string | null {
-  if (!params.executedActions.length && !params.sources?.length) return null;
+  const hasPlans = Array.isArray(params.proposedTasks) && params.proposedTasks.length > 0;
+  if (!params.executedActions.length && !params.sources?.length && !hasPlans && !params.intent) return null;
   return JSON.stringify({
     ...params,
+    proposedTasks: params.intent === 'general_chat' ? [] : params.proposedTasks ?? [],
+    isApplied: Boolean(params.isApplied),
     timestamp: new Date().toISOString(),
   });
 }

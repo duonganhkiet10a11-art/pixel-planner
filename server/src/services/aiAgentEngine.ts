@@ -10,6 +10,15 @@ import {
   type ExecutedAction,
 } from './agentTools';
 import {
+  PROPOSE_SCHEDULE_TOOL,
+  classifyChatIntent,
+  extractProposedTasksFromReply,
+  normalizeProposedTaskList,
+  type ChatIntent,
+  type ProposedTaskItem,
+  type ScheduleSubType,
+} from './aiIntentHelper';
+import {
   buildProviderChain,
   buildSmartFollowUps,
   readOpenAISseStream,
@@ -18,10 +27,10 @@ import {
   type ProviderAttempt,
 } from './aiStreamHelper';
 import { buildAttachmentSystemSection } from './documentParserService';
-import { searchLocalRag } from './localRagService';
 import { selectOptimalLocalModel } from './hybridLocalRag';
-import { UNTRUSTED_DATA_SYSTEM_RULE, wrapUntrustedDocument } from './promptDefenseGuard';
+import { searchLocalRag } from './localRagService';
 import { buildDynamicSystemPrompt, type UserProfileContext } from './professionRegistry';
+import { UNTRUSTED_DATA_SYSTEM_RULE, wrapUntrustedDocument } from './promptDefenseGuard';
 import { buildWebSourcesSystemSection, extractHttpUrls, fetchWebSources, type WebSourceDoc, type WebSourceMeta } from './webContextService';
 
 export interface AgentRunOptions {
@@ -45,6 +54,8 @@ export interface AgentRunOptions {
 
 export interface AgentRunResult {
   reply: string;
+  intent: ChatIntent;
+  proposedTasks: ProposedTaskItem[];
   executedActions: ExecutedAction[];
   agentTrace: AgentTraceStep[];
   undoSnapshotId: string | null;
@@ -54,58 +65,55 @@ export interface AgentRunResult {
   sources?: WebSourceMeta[];
 }
 
-function throwIfAborted(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    const err = new Error('AI Agent request aborted by user');
-    err.name = 'AbortError';
-    throw err;
-  }
-}
-
+function throwIfAborted(signal?: AbortSignal): void { if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; } }
 let freellmCooldownUntil = 0;
-
-function getTomorrowDate(today: string): string {
-  const [y, m, d] = today.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
-}
+function getTomorrowDate(today: string): string { const [y, m, d] = today.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); }
 
 function buildAgentInstruction(
   vibe: AIVibe,
   profile: UserProfileContext,
   tasks: Task[],
+  intent: ChatIntent,
+  subType: ScheduleSubType,
   attachmentContext?: string,
   attachmentName?: string,
   webSources: WebSourceDoc[] = [],
   ragSection = ''
 ): string {
-  const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 24);
+  const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 28);
   const taskLines = pruned.length === 0
     ? 'Chưa có công việc nào hôm nay.'
-    : pruned.map((t) => `- [${t.id.slice(0, 6)}] ${t.title} (${t.priority}, ${t.dueTime ?? '--:--'}, ${t.isCompleted ? 'XONG' : 'CHỜ'})`).join('\n');
+    : pruned.map((t) => `- [${t.id.slice(0, 6)}] ${t.title} (${t.priority}, ${t.dueTime ?? '--:--'}, ${t.description ?? ''}, ${t.isCompleted ? 'XONG' : 'CHỜ'})`).join('\n');
   const today = getTodayDate();
+
+  const intentRule =
+    intent === 'general_chat'
+      ? 'Ý ĐỊNH HIỆN TẠI: general_chat (hỏi đáp, tư vấn, tâm sự, giải thích kiến thức). Hãy trả lời sâu sắc, đúng trọng tâm câu hỏi của người dùng bằng tiếng Việt tự nhiên. TUYỆT ĐỐI KHÔNG tự ý xếp lịch, KHÔNG tạo mục "Kế hoạch đề xuất", KHÔNG xuất thẻ <proposed_tasks> và KHÔNG nhồi lịch mẫu.'
+      : subType === 'direct_mutate'
+        ? 'Ý ĐỊNH HIỆN TẠI: schedule_action (direct_mutate). Gọi tool complete_tasks, delete_tasks hoặc clear_completed khớp chính xác yêu cầu người dùng.'
+        : [
+            'Ý ĐỊNH HIỆN TẠI: schedule_action (lập/thêm/chèn/dời lịch). Đọc kỹ danh sách công việc hiện có hôm nay, giờ vàng (energyPeak), và khung nghỉ trưa mặc định 12:00–13:30 (cùng dailyBriefingNote).',
+            'QUY TẮC BẮT BUỘC:',
+            '1) Nếu câu hỏi có kèm phần giải thích kiến thức (vd Pomodoro), trả lời súc tích câu hỏi trước rồi mới đề xuất lịch.',
+            '2) Nếu giờ user yêu cầu đè vào khung nghỉ trưa 12:00–13:30 (vd 12:30), cảnh báo khéo léo trong câu trả lời và giữ đúng giờ user yêu cầu (hoặc gợi ý dời nếu user đồng ý).',
+            '3) Nếu user KHÔNG ghi giờ cụ thể, tự chọn khung giờ trống theo Giờ vàng và KHÔNG trùng các việc hiện có hay khung nghỉ 12:00–13:30.',
+            '4) Nếu user yêu cầu dời việc hoặc chèn việc mới, trong <proposed_tasks> CHỈ đưa các việc được dời giờ ("action":"reschedule") hoặc thêm mới ("action":"create") ở lượt này — KHÔNG lặp lại các việc cũ không liên quan.',
+            '5) Cuối phản hồi, BẮT BUỘC gắn đúng 1 khối JSON sau để UI hiển thị nút Áp dụng lịch (TUYỆT ĐỐI không giới hạn 4 việc/ngày):\n<proposed_tasks>\n[{"title":"Tên việc ngắn gọn","scheduledTime":"HH:mm","durationMinutes":50,"priority":"HIGH","category":"WORK","fixed":false,"action":"create"}]\n</proposed_tasks>',
+          ].join('\n');
+
   const sections = [
     UNTRUSTED_DATA_SYSTEM_RULE,
     buildDynamicSystemPrompt(vibe, profile),
-    'Công cụ lịch: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed. Gọi tool khi user yêu cầu thao tác lịch; không gọi tool nếu chỉ hỏi đáp/tâm sự. KHÔNG giới hạn 4 việc/ngày: luôn cho phép tạo việc thứ 5, 6+, dời giờ, xóa hoặc gom nhóm theo yêu cầu. Khi thêm cuộc họp/hẹn giờ cố định (vd 14:00–16:00), truyền scheduledTime, durationMinutes và fixed=true để tự dời các việc bị trùng. Nếu tổng thời lượng vượt giờ khả dụng, chỉ nhắc nhẹ nhưng vẫn thực thi hoặc xuất đề xuất để người dùng chủ động quyết định.',
-    'Khi trả lời hoặc đề xuất kế hoạch, trình bày súc tích bằng tiếng Việt tự nhiên, đúng xưng hô; nếu đề xuất danh sách việc kèm giờ, viết rõ mục "### Kế hoạch đề xuất" với từng dòng "- HH:mm Tên việc" để giao diện hiển thị thẻ Áp dụng lịch & Action Receipt. Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay tiếng Anh.',
-    `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Hiện có ${tasks.length} việc:\n${taskLines}`,
+    intentRule,
+    'Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay mở đầu tiếng Anh.',
+    `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Hiện có ${tasks.length} việc hôm nay:\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {
     sections.push(wrapUntrustedDocument(attachmentName || 'attachment', buildAttachmentSystemSection(attachmentName, attachmentContext.trim(), profile.energyPeak, profile.breakPreference)));
   }
-  if (webSources.length > 0) {
-    sections.push(wrapUntrustedDocument('web_sources', buildWebSourcesSystemSection(webSources)));
-  }
-  if (ragSection) {
-    sections.push(wrapUntrustedDocument('local_sqlite_rag', ragSection));
-  }
+  if (webSources.length > 0) sections.push(wrapUntrustedDocument('web_sources', buildWebSourcesSystemSection(webSources)));
+  if (ragSection) sections.push(wrapUntrustedDocument('local_sqlite_rag', ragSection));
   return sections.join('\n\n');
-}
-
-function isActionCommand(msg: string): boolean {
-  const lower = msg.trim().toLowerCase();
-  return /^(tạo|thêm|lên|nhắc|xóa|hủy|dọn|hoàn thành|xong|check|chia|xếp|sắp xếp|dời)\b/.test(lower)
-    || /\b(tạo\s+(?:các\s+)?(?:task|việc|công việc)|thêm\s+(?:các\s+)?(?:task|việc|cuộc họp|lịch)|chia\s*(?:lại\s*)?(?:lịch|giờ)|tự\s*chia\s*(?:lịch|giờ)|time-?block|clear completed|đưa vào lịch|xếp\s*(?:lại\s*)?(?:toàn bộ\s*)?(?:việc\s*)?(?:vào\s*)?lịch|sắp\s*xếp\s*(?:lại\s*)?lịch|dời\s*(?:lịch|các việc)|lên lịch)\b/.test(lower);
 }
 
 async function runOpenAICompatLoop(
@@ -113,8 +121,10 @@ async function runOpenAICompatLoop(
   systemPrompt: string,
   opts: AgentRunOptions,
   ctx: AgentExecutionContext,
-  trace: AgentTraceStep[]
-): Promise<{ reply: string; modelUsed: string }> {
+  trace: AgentTraceStep[],
+  intent: ChatIntent,
+  subType: ScheduleSubType
+): Promise<{ reply: string; modelUsed: string; proposedTasks: ProposedTaskItem[] }> {
   const base = attempt.url.replace(/\/+$/, '');
   const endpoint = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
   const apiKey = attempt.provider === 'freellmapi' ? process.env.FREELLMAPI_API_KEY?.trim() || '' : 'ollama';
@@ -127,29 +137,20 @@ async function runOpenAICompatLoop(
     { role: 'user', content: opts.userMessage },
   ];
 
-  // Fast SSE streaming path for pure Q&A / conversational prompts
-  if (opts.onDelta && !isActionCommand(opts.userMessage)) {
+  if (intent === 'general_chat') {
     opts.onStage?.(2, `Đang kết nối ${attempt.provider}...`);
     const headerTimeout = attempt.provider === 'ollama' ? 1400 : 3800;
     const reqSignal = opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(headerTimeout)]) : AbortSignal.timeout(headerTimeout);
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { ...headers, Accept: 'text/event-stream' },
-      signal: reqSignal,
-      body: JSON.stringify({ model: attempt.model, messages, stream: true, temperature: 0.55, max_tokens: 1400 }),
-    });
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      const err = new Error(`HTTP ${res.status}: ${errBody.slice(0, 180)}`) as Error & { status?: number };
-      err.status = res.status;
-      throw err;
-    }
+    const res = await fetch(endpoint, { method: 'POST', headers: { ...headers, Accept: 'text/event-stream' }, signal: reqSignal, body: JSON.stringify({ model: attempt.model, messages, stream: true, temperature: 0.5, max_tokens: 1500 }) });
+    if (!res.ok) { const err = new Error(`HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 180)}`) as Error & { status?: number }; err.status = res.status; throw err; }
     const streamed = await readOpenAISseStream(res, attempt.model, opts.onDelta);
     if (!streamed.reply) throw new Error('Empty/reasoning-only streamed output');
-    return streamed;
+    return { ...streamed, proposedTasks: [] };
   }
 
-  const tools = AGENT_TOOL_DEFINITIONS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
+  const tools = subType === 'plan_proposal'
+    ? [{ type: 'function', function: { name: PROPOSE_SCHEDULE_TOOL.name, description: PROPOSE_SCHEDULE_TOOL.description, parameters: PROPOSE_SCHEDULE_TOOL.parameters } }]
+    : AGENT_TOOL_DEFINITIONS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
   let actualModel = attempt.model;
 
   for (let round = 0; round < 3; round += 1) {
@@ -158,34 +159,31 @@ async function runOpenAICompatLoop(
     const toolTimeout = attempt.provider === 'ollama' ? 1400 : opts.attachmentContext ? 7000 : 4500;
     const reqSignal = opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(toolTimeout)]) : AbortSignal.timeout(toolTimeout);
     const res = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      signal: reqSignal,
-      body: JSON.stringify({ model: attempt.model, messages, tools, tool_choice: 'auto', temperature: 0.45, max_tokens: 1400 }),
+      method: 'POST', headers, signal: reqSignal,
+      body: JSON.stringify({ model: attempt.model, messages, tools, tool_choice: subType === 'plan_proposal' ? { type: 'function', function: { name: 'propose_schedule' } } : 'auto', temperature: 0.4, max_tokens: 1400 }),
     });
     const routedVia = res.headers.get('x-routed-via');
     if (routedVia) actualModel = routedVia;
-    if (!res.ok) {
-      const errBody = await res.text().catch(() => '');
-      const err = new Error(`HTTP ${res.status}: ${errBody.slice(0, 180)}`) as Error & { status?: number };
-      err.status = res.status;
-      throw err;
-    }
-
-    const data = (await res.json()) as {
-      model?: string;
-      choices?: Array<{ message?: { content?: string | null; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }> } }>;
-    };
+    if (!res.ok) { const err = new Error(`HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 180)}`) as Error & { status?: number }; err.status = res.status; throw err; }
+    const data = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string | null; tool_calls?: Array<{ id: string; function: { name: string; arguments: string } }> } }> };
     if (!routedVia && data.model) actualModel = data.model;
     const msg = data.choices?.[0]?.message;
     trace.push({ step: trace.length + 1, phase: 'llm', detail: `${attempt.provider} (${actualModel}) round ${round + 1}`, durationMs: Date.now() - t0 });
 
     const calls = msg?.tool_calls ?? [];
     if (calls.length === 0) {
-      const sanitized = sanitizeAssistantReply(msg?.content);
-      if (!sanitized) throw new Error('Model emitted reasoning-only output; rotating fallback');
-      opts.onDelta?.(sanitized);
-      return { reply: sanitized, modelUsed: actualModel };
+      const parsed = extractProposedTasksFromReply(msg?.content ?? '', intent);
+      if (!parsed.reply) throw new Error('Model emitted reasoning-only output');
+      opts.onDelta?.(parsed.reply);
+      return { reply: parsed.reply, modelUsed: actualModel, proposedTasks: parsed.proposedTasks };
+    }
+    if (calls[0]?.function?.name === 'propose_schedule') {
+      let args: { reply?: unknown; tasks?: unknown } = {};
+      try { args = JSON.parse(calls[0].function.arguments || '{}') as { reply?: unknown; tasks?: unknown }; } catch { args = {}; }
+      const reply = sanitizeAssistantReply(typeof args.reply === 'string' ? args.reply : msg?.content) || 'Mình đã tổng hợp đề xuất lịch bên dưới.';
+      const proposedTasks = normalizeProposedTaskList(args.tasks);
+      opts.onDelta?.(reply);
+      return { reply, modelUsed: actualModel, proposedTasks };
     }
 
     opts.onStage?.(2, 'Đang thực thi công cụ lịch...');
@@ -199,101 +197,82 @@ async function runOpenAICompatLoop(
       messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(outcome) });
     }
   }
-  const fallbackSummary = ctx.executedActions.map((a) => a.summary).join(' ') || 'Đã hoàn tất xử lý.';
-  opts.onDelta?.(fallbackSummary);
-  return { reply: fallbackSummary, modelUsed: actualModel };
+  const summary = ctx.executedActions.map((a) => a.summary).join(' ') || 'Đã hoàn tất xử lý.';
+  opts.onDelta?.(summary);
+  return { reply: summary, modelUsed: actualModel, proposedTasks: [] };
 }
 
 export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult> {
   const ctx: AgentExecutionContext = { today: getTodayDate(), userMessage: opts.userMessage, profile: opts.profile, snapshotId: null, executedActions: [] };
   const trace: AgentTraceStep[] = [];
+  const hasAttachment = Boolean(opts.attachmentContext?.trim());
+  const { intent, subType } = classifyChatIntent(opts.userMessage, hasAttachment);
+
   const urls = extractHttpUrls(opts.userMessage);
   let webSources: WebSourceDoc[] = [];
-  if (urls.length > 0) {
-    if (opts.localOnlyLock) {
-      trace.push({ step: trace.length + 1, phase: 'route', detail: 'Local-Only Lock blocked outbound URL fetch' });
-    } else {
-      opts.onStage?.(1, `Đang đọc ${urls.length} link web...`);
-      webSources = await fetchWebSources(urls, opts.signal);
-      trace.push({ step: trace.length + 1, phase: 'route', detail: `Fetched ${webSources.length} web source(s)` });
-    }
+  if (urls.length > 0 && !opts.localOnlyLock) {
+    opts.onStage?.(1, `Đang đọc ${urls.length} link web...`);
+    webSources = await fetchWebSources(urls, opts.signal);
   }
   const ragRes = await searchLocalRag(opts.userMessage, 4).catch(() => ({ hits: [], sourceMetas: [], contextSection: '' }));
-  if (ragRes.hits.length > 0) {
-    trace.push({ step: trace.length + 1, phase: 'route', detail: `SQLite FTS5 RAG matched ${ragRes.hits.length} snippet(s)` });
-  }
-  const combinedMetas: WebSourceMeta[] = [
-    ...webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet })),
-    ...ragRes.sourceMetas,
-  ];
-  const sourceMetas: WebSourceMeta[] | undefined = combinedMetas.length > 0 ? combinedMetas : undefined;
-  const hasRichContext = Boolean(opts.attachmentContext?.trim()) || webSources.length > 0 || ragRes.hits.length > 0;
-  let localModel = opts.localAiModel;
-  let localUrl = opts.localAiUrl;
+  const combinedMetas: WebSourceMeta[] = [...webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet })), ...ragRes.sourceMetas];
+  const sourceMetas = combinedMetas.length > 0 ? combinedMetas : undefined;
+  const hasRichContext = hasAttachment || webSources.length > 0 || ragRes.hits.length > 0;
+
+  let { localAiModel: localModel, localAiUrl: localUrl } = opts;
   if ((opts.aiProvider === 'ollama' || opts.localOnlyLock) && (!localModel || localModel === 'auto')) {
     const picked = await selectOptimalLocalModel(localUrl, hasRichContext ? 'deep' : 'fast').catch(() => null);
-    if (picked) {
-      localModel = picked.model;
-      localUrl = picked.endpoint;
-      trace.push({ step: trace.length + 1, phase: 'route', detail: `Auto-selected local model ${picked.provider}:${picked.model}` });
-    }
+    if (picked) { localModel = picked.model; localUrl = picked.endpoint; }
   }
+
   const chain = buildProviderChain(opts.aiProvider, localUrl, localModel, opts.userMessage, hasRichContext, {
-    fastLocalModel: opts.fastLocalModel,
-    deepLocalModel: opts.deepLocalModel,
-    localOnlyLock: opts.localOnlyLock,
+    fastLocalModel: opts.fastLocalModel, deepLocalModel: opts.deepLocalModel, localOnlyLock: opts.localOnlyLock,
   });
-  const systemPrompt = buildAgentInstruction(
-    opts.vibe,
-    opts.profile,
-    opts.todayTasks,
-    opts.attachmentContext,
-    opts.attachmentName,
-    webSources,
-    ragRes.contextSection
-  );
+  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks, intent, subType, opts.attachmentContext, opts.attachmentName, webSources, ragRes.contextSection);
   const attachmentInfo = hasRichContext ? { fileName: opts.attachmentName, context: opts.attachmentContext, webSources } : undefined;
 
   for (const attempt of chain) {
     throwIfAborted(opts.signal);
-    if (attempt.provider === 'freellmapi' && Date.now() < freellmCooldownUntil && chain.some((c) => c.provider === 'gemini')) {
-      trace.push({ step: trace.length + 1, phase: 'route', detail: 'Skipped freellmapi (45s cooldown active)' });
-      continue;
-    }
-    trace.push({ step: trace.length + 1, phase: 'route', detail: `Routing via ${attempt.provider} (${attempt.model})` });
+    if (attempt.provider === 'freellmapi' && Date.now() < freellmCooldownUntil && chain.some((c) => c.provider === 'gemini')) continue;
+    trace.push({ step: trace.length + 1, phase: 'route', detail: `Routing (${intent}) via ${attempt.provider} (${attempt.model})` });
     try {
       const out = attempt.provider === 'gemini'
-        ? await runGeminiLoop(systemPrompt, opts.userMessage, opts.recentMessages, ctx, trace, opts.signal, opts.onDelta, opts.onStage, !isActionCommand(opts.userMessage))
-        : await runOpenAICompatLoop(attempt, systemPrompt, opts, ctx, trace);
+        ? await runGeminiLoop(systemPrompt, opts.userMessage, opts.recentMessages, ctx, trace, sanitizeAssistantReply, opts.signal, opts.onDelta, opts.onStage, intent, subType)
+        : await runOpenAICompatLoop(attempt, systemPrompt, opts, ctx, trace, intent, subType);
       if (attempt.provider === 'freellmapi') freellmCooldownUntil = 0;
-      const finish = (reply: string, providerUsed: string, modelUsed: string): AgentRunResult => ({
-        reply,
+
+      return {
+        reply: out.reply,
+        intent,
+        proposedTasks: intent === 'general_chat' ? [] : out.proposedTasks,
         executedActions: ctx.executedActions,
         agentTrace: trace,
         undoSnapshotId: ctx.snapshotId,
-        providerUsed,
-        modelUsed,
+        providerUsed: attempt.provider,
+        modelUsed: out.modelUsed,
         followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
         sources: sourceMetas,
-      });
-      if (ctx.executedActions.length === 0 && isActionCommand(opts.userMessage)) {
-        const syncedReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace, attachmentInfo);
-        opts.onDelta?.(`\n\n${syncedReply}`);
-        return finish(`${syncedReply}\n\n${out.reply}`.trim(), attempt.provider, out.modelUsed);
-      }
-      return finish(out.reply, attempt.provider, out.modelUsed);
+      };
     } catch (err) {
       if (opts.signal?.aborted) throw err;
       if (attempt.provider === 'freellmapi') freellmCooldownUntil = Date.now() + 45_000;
-      const status = (err as { status?: number }).status;
-      trace.push({ step: trace.length + 1, phase: 'fallback', detail: `${attempt.provider} (${attempt.model}) failed: ${status ?? (err as Error).message}` });
-      if (ctx.executedActions.length > 0) {
-        return { reply: ctx.executedActions.map((a) => a.summary).join('\n'), executedActions: ctx.executedActions, agentTrace: trace, undoSnapshotId: ctx.snapshotId, providerUsed: attempt.provider, modelUsed: attempt.model, followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext), sources: sourceMetas };
-      }
+      trace.push({ step: trace.length + 1, phase: 'fallback', detail: `${attempt.provider} failed: ${(err as Error).message}` });
     }
   }
+
   throwIfAborted(opts.signal);
-  const fallbackReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace, attachmentInfo);
-  opts.onDelta?.(fallbackReply);
-  return { reply: fallbackReply, executedActions: ctx.executedActions, agentTrace: trace, undoSnapshotId: ctx.snapshotId, providerUsed: 'offline', modelUsed: 'deterministic-agent', followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext), sources: sourceMetas };
+  const fb = await runOfflineAgentFallback(opts.userMessage, intent, ctx, trace, attachmentInfo);
+  opts.onDelta?.(fb.reply);
+  return {
+    reply: fb.reply,
+    intent,
+    proposedTasks: intent === 'general_chat' ? [] : fb.proposedTasks,
+    executedActions: ctx.executedActions,
+    agentTrace: trace,
+    undoSnapshotId: ctx.snapshotId,
+    providerUsed: 'offline',
+    modelUsed: 'connectivity-notice',
+    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+    sources: sourceMetas,
+  };
 }

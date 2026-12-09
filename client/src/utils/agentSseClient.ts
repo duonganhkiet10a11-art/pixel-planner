@@ -15,7 +15,7 @@ export function pickAiProfile(s: UserSetting) {
 
 export async function addPlanTasksViaApi(
   dueDate: string,
-  tasks: Array<{ title: string; scheduledTime?: string; priority?: string; category?: string }>,
+  tasks: Array<{ title: string; scheduledTime?: string; durationMinutes?: number; priority?: string; category?: string; fixed?: boolean; action?: 'create' | 'reschedule' }>,
   signal: AbortSignal
 ) {
   const res = await apiFetch('/api/ai/add-plan-tasks', {
@@ -33,9 +33,30 @@ export async function addPlanTasksViaApi(
   };
 }
 
+export async function markPlanMessageApplied(messageId: string): Promise<void> {
+  if (!messageId) return;
+  try {
+    const raw = window.localStorage.getItem('pp_applied_plan_msgs_v1');
+    const prev = raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    window.localStorage.setItem('pp_applied_plan_msgs_v1', JSON.stringify({ ...prev, [messageId]: true }));
+  } catch { /* ignore */ }
+  await apiFetch(`/api/ai/messages/${encodeURIComponent(messageId)}/apply-plan`, { method: 'PATCH' }).catch(() => {});
+}
+
+export function readStoredAppliedPlanIds(): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem('pp_applied_plan_msgs_v1');
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
+
 export interface AgentSseResult {
   sessionId?: string;
   followUpChips?: string[];
+  intent?: 'general_chat' | 'schedule_action';
+  proposedTasks?: import('../types/models').ProposedPlanTask[];
   executedActions: ExecutedAction[];
   agentTrace: AgentTraceStep[];
   undoSnapshotId?: string | null;
@@ -85,6 +106,8 @@ export async function consumeAgentSseStream(
             followUpChips: Array.isArray(payload.followUpChips)
               ? payload.followUpChips.map(String).slice(0, 2)
               : undefined,
+            intent: payload.intent === 'schedule_action' || payload.intent === 'general_chat' ? payload.intent : undefined,
+            proposedTasks: Array.isArray(payload.proposedTasks) ? (payload.proposedTasks as AgentSseResult['proposedTasks']) : undefined,
             executedActions: (payload.executedActions as ExecutedAction[]) ?? [],
             agentTrace: (payload.agentTrace as AgentTraceStep[]) ?? [],
             undoSnapshotId: payload.undoSnapshotId as string | null | undefined,

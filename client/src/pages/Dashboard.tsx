@@ -101,7 +101,7 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, setLatestReceipt, providerStatus,
+    isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
@@ -205,6 +205,7 @@ export function Dashboard() {
                         sessions={chatSessions.sessions} activeSessionId={activeSessionId}
                         celebrateTrigger={celebrateTrigger} externalTyping={false}
                         isAgentExecuting={isAgentExecuting} agentStage={agentStage} latestReceipt={latestReceipt}
+                        appliedPlanIds={appliedPlanIds}
                         onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
                         onSelectCompanion={(companionName) => void handleUpdateSettings({ companionName })}
                         onOpenStudio={() => setOnboardingOpen(true)}

@@ -5,7 +5,7 @@ import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
 import {
   extractPlanTasksFromMarkdown,
-  parseSourcesFromReceipt,
+  parseMessageReceiptMeta,
   ResearchSourceBar,
   type PlanTaskCandidate,
 } from './ResearchSourceCard';
@@ -18,6 +18,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   companionName = 'Claude',
   greeting,
   disabled = false,
+  appliedPlanIds = {},
   onRegenerate,
   onEditResend,
   onQuickPrompt,
@@ -32,10 +33,11 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   companionName?: string;
   greeting?: string;
   disabled?: boolean;
+  appliedPlanIds?: Record<string, boolean>;
   onRegenerate?: (assistantMessageId: string) => void;
   onEditResend?: (userMessageId: string, nextContent: string) => void;
   onQuickPrompt?: (text: string) => void;
-  onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
+  onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
   speakingId?: string | null;
   onToggleSpeak?: (id: string, text: string) => void;
   receiptKey?: string;
@@ -161,8 +163,13 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           );
         }
 
-        const sources = parseSourcesFromReceipt(msg.actionReceiptJson);
-        const planTasks = msg.triggerType === 'CHAT' ? extractPlanTasksFromMarkdown(msg.content) : [];
+        const receiptMeta = parseMessageReceiptMeta(msg.actionReceiptJson);
+        const planTasks =
+          msg.triggerType !== 'CHAT' || receiptMeta.intent === 'general_chat'
+            ? []
+            : receiptMeta.proposedTasks !== undefined
+              ? receiptMeta.proposedTasks
+              : extractPlanTasksFromMarkdown(msg.content);
 
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
@@ -171,8 +178,11 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             </div>
 
             <ResearchSourceBar
-              sources={sources}
+              key={`src-${msg.id}`}
+              messageId={msg.id}
+              sources={receiptMeta.sources}
               planTasks={planTasks}
+              isApplied={Boolean(receiptMeta.isApplied || appliedPlanIds[msg.id])}
               disabled={disabled}
               onBatchAddTasks={onBatchAddTasks}
             />

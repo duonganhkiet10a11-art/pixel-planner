@@ -4,13 +4,7 @@ import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../li
 import { abortRequestSchema, addPlanTasksSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
 import { executeAgentTool, getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
 import { runAiAgent } from '../services/aiAgentEngine';
-import {
-  autoTitleSessionFromMessage,
-  buildMergedProfile,
-  ensureDefaultChatSession,
-  mapTasksSnapshot,
-  serializeActionReceipt,
-} from '../services/chatSessionService';
+import { ensureDefaultChatSession, autoTitleSessionFromMessage, buildMergedProfile, mapTasksSnapshot, serializeActionReceipt } from '../services/chatSessionService';
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
 
 export const aiRouter = Router();
@@ -25,9 +19,7 @@ aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction
   try {
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     res.json({ active: getProfessionMeta(setting), profiles: PROFESSION_PROFILES });
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 });
 
 aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction) => {
@@ -35,15 +27,9 @@ aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
     const requestedSessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
     const session = await ensureDefaultChatSession(requestedSessionId);
-    const messages = await prisma.chatMessage.findMany({
-      where: { sessionId: session.id },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-    });
+    const messages = await prisma.chatMessage.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: 'asc' }, take: limit });
     res.json(messages);
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 });
 
 aiRouter.post('/abort', (req: Request, res: Response, next: NextFunction) => {
@@ -51,12 +37,9 @@ aiRouter.post('/abort', (req: Request, res: Response, next: NextFunction) => {
     const { requestId } = abortRequestSchema.parse(req.body);
     const controller = activeControllers.get(requestId);
     if (!controller) { res.json({ aborted: false, requestId }); return; }
-    controller.abort();
-    activeControllers.delete(requestId);
+    controller.abort(); activeControllers.delete(requestId);
     res.json({ aborted: true, requestId });
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 });
 
 async function executeChatTurn(
@@ -128,6 +111,9 @@ async function executeChatTurn(
   hooks?.onStage?.(3, 'Đang đồng bộ dữ liệu...');
   const actionReceiptJson = serializeActionReceipt({
     id: agentResult.undoSnapshotId ?? reqId ?? `rcpt-${Date.now()}`,
+    intent: agentResult.intent,
+    proposedTasks: agentResult.proposedTasks,
+    isApplied: false,
     executedActions: agentResult.executedActions,
     agentTrace: agentResult.agentTrace,
     undoAvailable: Boolean(agentResult.undoSnapshotId),
@@ -161,6 +147,8 @@ async function executeChatTurn(
       sessionTitle,
       userMessage,
       assistantMessage,
+      intent: agentResult.intent,
+      proposedTasks: agentResult.proposedTasks,
       executedActions: agentResult.executedActions,
       agentTrace: agentResult.agentTrace,
       undoSnapshotId: agentResult.undoSnapshotId,
@@ -253,25 +241,36 @@ aiRouter.post('/add-plan-tasks', async (req: Request, res: Response, next: NextF
   }
 });
 
+aiRouter.patch('/messages/:id/apply-plan', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id);
+    const msg = await prisma.chatMessage.findUnique({ where: { id } });
+    if (!msg) { res.status(404).json({ error: 'Message not found' }); return; }
+    let parsed: Record<string, unknown> = {};
+    if (msg.actionReceiptJson) {
+      try { parsed = JSON.parse(msg.actionReceiptJson) as Record<string, unknown>; } catch { parsed = {}; }
+    }
+    const updated = await prisma.chatMessage.update({
+      where: { id },
+      data: { actionReceiptJson: JSON.stringify({ ...parsed, isApplied: true }) },
+    });
+    res.json({ ok: true, message: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
 aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const result = await restoreLatestSnapshot();
     const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'undo', detail: result.restored ? `Restored ${result.snapshotId}` : 'No snapshot' }];
     if (result.restored) {
-      const latestWithReceipt = await prisma.chatMessage.findFirst({
-        where: { role: 'assistant', actionReceiptJson: { not: null } },
-        orderBy: { createdAt: 'desc' },
-      });
+      const latestWithReceipt = await prisma.chatMessage.findFirst({ where: { role: 'assistant', actionReceiptJson: { not: null } }, orderBy: { createdAt: 'desc' } });
       if (latestWithReceipt?.actionReceiptJson) {
         try {
           const parsed = JSON.parse(latestWithReceipt.actionReceiptJson) as Record<string, unknown>;
-          await prisma.chatMessage.update({
-            where: { id: latestWithReceipt.id },
-            data: { actionReceiptJson: JSON.stringify({ ...parsed, undoAvailable: false }) },
-          });
-        } catch {
-          // keep original JSON if malformed
-        }
+          await prisma.chatMessage.update({ where: { id: latestWithReceipt.id }, data: { actionReceiptJson: JSON.stringify({ ...parsed, undoAvailable: false }) } });
+        } catch { /* ignore malformed JSON */ }
       }
       emitTasksMutated({
         action: 'undo',
@@ -281,9 +280,7 @@ aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) 
       });
     }
     res.json({ ...result, agentTrace });
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 });
 
 aiRouter.delete('/messages', async (req: Request, res: Response, next: NextFunction) => {
@@ -293,7 +290,5 @@ aiRouter.delete('/messages', async (req: Request, res: Response, next: NextFunct
     if (sessionId) await prisma.chatSession.updateMany({ where: { id: sessionId }, data: { title: 'Cuộc trò chuyện mới' } });
     emitAiMessagesCleared();
     res.json({ deletedCount: result.count });
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 });

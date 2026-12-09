@@ -213,8 +213,11 @@ export const addPlanTasksSchema = z.object({
         title: z.string().trim().min(1).max(255),
         description: z.string().trim().max(500).optional(),
         scheduledTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+        durationMinutes: z.number().min(10).max(360).optional(),
         priority: PriorityEnum.optional(),
         category: CategoryEnum.optional(),
+        fixed: z.boolean().optional(),
+        action: z.enum(['create', 'reschedule']).optional(),
       })
     )
     .min(1)

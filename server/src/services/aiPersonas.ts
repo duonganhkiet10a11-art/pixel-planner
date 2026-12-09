@@ -5,7 +5,6 @@ export {
   getProfessionMeta,
   inferProfessionTaskMeta,
   buildDynamicSystemPrompt,
-  buildOfflineTimeBlockPlan,
   type ProfessionMeta,
   type UserProfileContext,
 } from './professionRegistry';

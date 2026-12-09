@@ -6,17 +6,37 @@ import { LuxuryButton } from '../ui';
 export interface PlanTaskCandidate {
   title: string;
   scheduledTime?: string;
+  durationMinutes?: number;
   priority?: TaskPriority;
   category?: TaskCategory;
+  fixed?: boolean;
+  action?: 'create' | 'reschedule';
 }
 
-export function parseSourcesFromReceipt(raw?: string | null): WebSourceMeta[] {
-  if (!raw) return [];
+export interface MessageReceiptMeta {
+  sources: WebSourceMeta[];
+  intent?: 'general_chat' | 'schedule_action';
+  proposedTasks?: PlanTaskCandidate[];
+  isApplied: boolean;
+}
+
+export function parseMessageReceiptMeta(raw?: string | null): MessageReceiptMeta {
+  if (!raw) return { sources: [], isApplied: false };
   try {
-    const parsed = JSON.parse(raw) as { sources?: WebSourceMeta[] };
-    return Array.isArray(parsed.sources) ? parsed.sources : [];
+    const parsed = JSON.parse(raw) as {
+      sources?: WebSourceMeta[];
+      intent?: 'general_chat' | 'schedule_action';
+      proposedTasks?: PlanTaskCandidate[];
+      isApplied?: boolean;
+    };
+    return {
+      sources: Array.isArray(parsed.sources) ? parsed.sources : [],
+      intent: parsed.intent === 'general_chat' || parsed.intent === 'schedule_action' ? parsed.intent : undefined,
+      proposedTasks: Array.isArray(parsed.proposedTasks) ? parsed.proposedTasks : undefined,
+      isApplied: Boolean(parsed.isApplied),
+    };
   } catch {
-    return [];
+    return { sources: [], isApplied: false };
   }
 }
 
@@ -61,19 +81,24 @@ export function extractPlanTasksFromMarkdown(content: string): PlanTaskCandidate
 }
 
 export function ResearchSourceBar({
+  messageId,
   sources,
   planTasks,
+  isApplied = false,
   disabled,
   onBatchAddTasks,
 }: {
+  messageId?: string;
   sources: WebSourceMeta[];
   planTasks: PlanTaskCandidate[];
+  isApplied?: boolean;
   disabled?: boolean;
-  onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
+  onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
 }) {
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState(false);
+  const [localAdded, setLocalAdded] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const added = Boolean(isApplied || localAdded);
 
   if (sources.length === 0 && planTasks.length === 0) return null;
 
@@ -81,8 +106,8 @@ export function ResearchSourceBar({
     if (!onBatchAddTasks || planTasks.length === 0 || adding || added) return;
     setAdding(true);
     try {
-      await onBatchAddTasks(planTasks);
-      setAdded(true);
+      await onBatchAddTasks(planTasks, messageId);
+      setLocalAdded(true);
     } finally {
       setAdding(false);
     }
@@ -158,9 +183,9 @@ export function ResearchSourceBar({
               data-attr="research-add-all-tasks"
               onClick={() => void handleAddAll()}
               className="flex-1 sm:flex-none"
-              leftIcon={added ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <CalendarPlus className="h-3.5 w-3.5" />}
+              leftIcon={added ? undefined : <CalendarPlus className="h-3.5 w-3.5" />}
             >
-              {added ? `Đã áp dụng ${planTasks.length} việc` : 'Áp dụng lịch'}
+              {added ? '✓ Đã áp dụng lịch' : 'Áp dụng lịch'}
             </LuxuryButton>
             <button
               type="button"

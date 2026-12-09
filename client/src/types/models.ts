@@ -176,8 +176,21 @@ export interface RagDocumentSummary {
   updatedAt: string;
 }
 
+export interface ProposedPlanTask {
+  title: string;
+  scheduledTime?: string;
+  durationMinutes?: number;
+  priority?: TaskPriority;
+  category?: TaskCategory;
+  fixed?: boolean;
+  action?: 'create' | 'reschedule';
+}
+
 export interface AgentReceipt {
   id: string;
+  intent?: 'general_chat' | 'schedule_action';
+  proposedTasks?: ProposedPlanTask[];
+  isApplied?: boolean;
   executedActions: ExecutedAction[];
   agentTrace: AgentTraceStep[];
   undoAvailable: boolean;

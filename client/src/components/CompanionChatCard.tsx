@@ -19,6 +19,7 @@ interface CompanionChatCardProps {
   expandSignal?: number; messages: ChatMessage[]; streamingText?: string; followUpChips?: string[];
   sessions: ChatSession[]; activeSessionId: string | null; celebrateTrigger: number; externalTyping?: boolean;
   isAgentExecuting: boolean; agentStage: AgentStage; latestReceipt: AgentReceipt | null;
+  appliedPlanIds?: Record<string, boolean>;
   onChangeProvider: (provider: AIProvider) => Promise<void>; onSelectCompanion?: (name: string) => void;
   onOpenStudio: () => void; onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
@@ -26,7 +27,7 @@ interface CompanionChatCardProps {
   onSelectSession: (id: string) => Promise<void>; onCreateSession: () => Promise<void>;
   onRenameSession: (id: string, title: string) => Promise<void>; onDeleteSession: (id: string) => Promise<void>;
   onAbortAgent: () => Promise<void>; onUndoAgent: () => Promise<void>; onClearMessages: () => Promise<void>;
-  onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
+  onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
 }
 
 const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const;
@@ -34,7 +35,7 @@ const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Spa
 export function CompanionChatCard({
   companionName, profession, customRoleTitle, aiProvider, providerStatus, messages,
   streamingText = '', followUpChips = [], sessions, activeSessionId, celebrateTrigger,
-  externalTyping = false, isAgentExecuting, agentStage, latestReceipt,
+  externalTyping = false, isAgentExecuting, agentStage, latestReceipt, appliedPlanIds = {},
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
   onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks,
@@ -58,10 +59,10 @@ export function CompanionChatCard({
     prevBusyRef.current = isAgentExecuting;
   }, [isAgentExecuting]);
 
-  const handleBatchApply = async (tasks: PlanTaskCandidate[]) => {
+  const handleBatchApply = async (tasks: PlanTaskCandidate[], messageId?: string) => {
     if (!onBatchAddTasks) return;
     try {
-      await onBatchAddTasks(tasks);
+      await onBatchAddTasks(tasks, messageId);
     } finally {
       setFocusInputSignal((n) => n + 1);
     }
@@ -200,6 +201,7 @@ export function CompanionChatCard({
             companionName={displayName}
             greeting={professionMeta.greeting}
             disabled={isAgentExecuting}
+            appliedPlanIds={appliedPlanIds}
             receiptKey={latestReceipt?.id ?? ''}
             onRegenerate={handleRegenerate}
             onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}

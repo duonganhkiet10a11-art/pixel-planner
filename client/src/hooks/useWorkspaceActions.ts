@@ -206,25 +206,35 @@ export function useWorkspaceActions({
     });
   }, [cloud, setTasks]);
 
-  const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[]) => {
+  const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[], messageId?: string) => {
     if (cloud.cloudEnabled) {
+      const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
       for (const t of planTasks) {
-        await cloud.createCloudTask({
-          title: t.title,
-          description: null,
-          category: t.category ?? 'WORK',
-          priority: t.priority ?? 'MEDIUM',
-          dueDate: today,
-          dueTime: t.scheduledTime ?? null,
-          isImportantDay: false,
-          repeatType: 'NONE',
-        });
+        const needle = fold(t.title);
+        const existing = t.action === 'reschedule'
+          ? activeTasks.find((cur) => !cur.isCompleted && cur.dueDate === today && (fold(cur.title).includes(needle) || needle.includes(fold(cur.title))))
+          : undefined;
+        if (existing) {
+          await cloud.updateCloudTask(existing.id, { dueTime: t.scheduledTime ?? existing.dueTime, priority: t.priority ?? existing.priority });
+        } else {
+          await cloud.createCloudTask({
+            title: t.title,
+            description: t.durationMinutes ? `[${t.durationMinutes}p]` : null,
+            category: t.category ?? 'WORK',
+            priority: t.priority ?? 'MEDIUM',
+            dueDate: today,
+            dueTime: t.scheduledTime ?? null,
+            isImportantDay: false,
+            repeatType: 'NONE',
+          });
+        }
       }
+      await agent.markMessagePlanApplied(messageId);
       trackEvent(ANALYTICS_EVENTS.PLAN_TASKS_BATCH_ADDED, { count: planTasks.length, cloud: true });
       return;
     }
-    await agent.handleBatchAddPlanTasks(planTasks);
-  }, [agent, cloud, today]);
+    await agent.handleBatchAddPlanTasks(planTasks, messageId);
+  }, [activeTasks, agent, cloud, today]);
 
   const handleReschedulePendingToTomorrow = useCallback(async (tomorrowDate: string) => {
     const pending = activeTasks.filter((t) => !t.isCompleted && t.dueDate <= today);

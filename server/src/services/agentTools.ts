@@ -37,59 +37,12 @@ export interface AgentExecutionContext {
 }
 
 export const AGENT_TOOL_DEFINITIONS = [
-  {
-    name: 'create_tasks',
-    description: 'Tạo công việc từ câu lệnh tự nhiên, gán scheduledTime (HH:mm), dueDate (YYYY-MM-DD, bắt buộc là ngày mai nếu user nói mai/ngày mai), durationMinutes, fixed, ưu tiên và nhãn.',
-    parameters: {
-      type: 'object',
-      properties: {
-        tasks: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              title: { type: 'string' },
-              description: { type: 'string' },
-              scheduledTime: { type: 'string' },
-              durationMinutes: { type: 'number' },
-              fixed: { type: 'boolean' },
-              priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH'] },
-              category: { type: 'string', enum: ['WORK', 'STUDY', 'HEALTH', 'PERSONAL'] },
-              labels: { type: 'array', items: { type: 'string' } },
-              dueDate: { type: 'string' },
-            },
-            required: ['title'],
-          },
-        },
-      },
-      required: ['tasks'],
-    },
-  },
-  {
-    name: 'reschedule_tasks',
-    description: 'Time-blocking tự động hoặc dời công việc sang giờ cụ thể (scheduledTime HH:mm).',
-    parameters: { type: 'object', properties: { dueDate: { type: 'string' }, scheduledTime: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } } } },
-  },
-  {
-    name: 'complete_tasks',
-    description: 'Đánh dấu hoàn thành các công việc khớp ngữ nghĩa.',
-    parameters: { type: 'object', properties: { query: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } }, dueDate: { type: 'string' } } },
-  },
-  {
-    name: 'delete_tasks',
-    description: 'Xóa hoặc hủy các công việc khớp ngữ nghĩa.',
-    parameters: { type: 'object', properties: { query: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } }, dueDate: { type: 'string' } } },
-  },
-  {
-    name: 'clear_completed',
-    description: 'Dọn sạch toàn bộ công việc đã hoàn thành.',
-    parameters: { type: 'object', properties: { dueDate: { type: 'string' } } },
-  },
-  {
-    name: 'scan_allowed_workspace',
-    description: 'Đọc danh sách tệp trong thư mục AllowedWorkspacePath hợp lệ (cấm traversal và URL ngoài).',
-    parameters: { type: 'object', properties: { folderPath: { type: 'string' } }, required: ['folderPath'] },
-  },
+  { name: 'create_tasks', description: 'Tạo công việc mới với scheduledTime (HH:mm), dueDate (YYYY-MM-DD), durationMinutes, fixed, priority, labels.', parameters: { type: 'object', properties: { tasks: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, description: { type: 'string' }, scheduledTime: { type: 'string' }, durationMinutes: { type: 'number' }, fixed: { type: 'boolean' }, priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH'] }, category: { type: 'string', enum: ['WORK', 'STUDY', 'HEALTH', 'PERSONAL'] }, labels: { type: 'array', items: { type: 'string' } }, dueDate: { type: 'string' } }, required: ['title'] } } }, required: ['tasks'] } },
+  { name: 'reschedule_tasks', description: 'Time-blocking tự động hoặc dời công việc sang scheduledTime HH:mm.', parameters: { type: 'object', properties: { dueDate: { type: 'string' }, scheduledTime: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } } } } },
+  { name: 'complete_tasks', description: 'Đánh dấu hoàn thành các công việc khớp ngữ nghĩa.', parameters: { type: 'object', properties: { query: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } }, dueDate: { type: 'string' } } } },
+  { name: 'delete_tasks', description: 'Xóa hoặc hủy các công việc khớp ngữ nghĩa.', parameters: { type: 'object', properties: { query: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } }, dueDate: { type: 'string' } } } },
+  { name: 'clear_completed', description: 'Dọn sạch toàn bộ công việc đã hoàn thành.', parameters: { type: 'object', properties: { dueDate: { type: 'string' } } } },
+  { name: 'scan_allowed_workspace', description: 'Đọc danh sách tệp trong thư mục AllowedWorkspacePath hợp lệ.', parameters: { type: 'object', properties: { folderPath: { type: 'string' } }, required: ['folderPath'] } },
 ] as const;
 
 const foldText = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -168,9 +121,7 @@ export async function runTimeBlockSchedule(
   await prisma.$transaction(async (tx) => {
     for (let i = 0; i < toSchedule.length; i += 1) {
       const taskDur = inferTaskDuration(toSchedule[i].title, toSchedule[i].description, block);
-      const startHint = explicitTargetMin !== null
-        ? explicitTargetMin
-        : resolveEnergyCursor(toSchedule[i].priority, peakStart, peakEnd, startMin, endMin, taskDur);
+      const startHint = explicitTargetMin !== null ? explicitTargetMin : resolveEnergyCursor(toSchedule[i].priority, peakStart, peakEnd, startMin, endMin, taskDur);
       const slot = findFreeTimeSlot(startHint, taskDur, blocked, fixedOccupied, gap, startMin, endMin);
       const dueTime = fromMinutes(slot);
       await tx.task.update({ where: { id: toSchedule[i].id }, data: { dueTime, reminderAt: buildVietnamReminderDate(targetDate, dueTime), orderIndex: i } });
@@ -178,13 +129,7 @@ export async function runTimeBlockSchedule(
       slots.push({ id: toSchedule[i].id, title: toSchedule[i].title, dueTime });
     }
   });
-
-  const action: ExecutedAction = {
-    tool: 'reschedule_tasks',
-    summary: `Đã xếp ${slots.length} việc (${ctx.profile.planningStyle || 'STRICT_TIMEBLOCK'}) theo giờ vàng ${ctx.profile.energyPeak || 'MORNING'} trong khung ${fromMinutes(startMin)}–${fromMinutes(endMin)}.${overloadMsg}`,
-    affectedTaskIds: slots.map((s) => s.id),
-    details: { slots, overloaded },
-  };
+  const action: ExecutedAction = { tool: 'reschedule_tasks', summary: `Đã xếp ${slots.length} việc (${ctx.profile.planningStyle || 'STRICT_TIMEBLOCK'}) theo giờ vàng ${ctx.profile.energyPeak || 'MORNING'} trong khung ${fromMinutes(startMin)}–${fromMinutes(endMin)}.${overloadMsg}`, affectedTaskIds: slots.map((s) => s.id), details: { slots, overloaded } };
   ctx.executedActions.push(action);
   return action;
 }
@@ -219,6 +164,7 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
 
     const createdIds: string[] = [];
     const createdTitles: string[] = [];
+    const movedTitles: string[] = [];
     const shiftedSummaries: string[] = [];
     for (const item of items) {
       const title = String(item.title ?? '').trim();
@@ -234,12 +180,13 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       const hasFixedTime = isValidTime(rawTime);
       const taskDur = inferTaskDuration(title, typeof item.description === 'string' ? item.description : null, block, item.durationMinutes);
       const priority = (['LOW', 'MEDIUM', 'HIGH'].includes(String(item.priority)) ? String(item.priority) : inferred.priority) as TaskPriorityType;
-      const isFixedEvent = Boolean(item.fixed) || (hasFixedTime && /họp|meeting|hẹn|phỏng vấn|khám|ca trực|đột xuất/i.test(title));
+      const isReschedule = item.action === 'reschedule';
+      const existingMatch = isReschedule ? st.existing.find((t) => matchesTaskSemantic(t, undefined, [title])) : undefined;
 
       let slotMin: number;
-      if (isFixedEvent && hasFixedTime) {
-        slotMin = findFreeTimeSlot(toMinutes(rawTime), taskDur, blocked, [], gap, startMin, endMin);
-        const colliding = st.existing.filter((t) => isValidTime(t.dueTime) && toMinutes(t.dueTime!) < slotMin + taskDur && toMinutes(t.dueTime!) + inferTaskDuration(t.title, t.description, block) > slotMin);
+      if (hasFixedTime && (Boolean(item.fixed) || isReschedule || /họp|meeting|hẹn|khám|hội chẩn|chốt|ca trực|đột xuất/i.test(title))) {
+        slotMin = toMinutes(rawTime);
+        const colliding = st.existing.filter((t) => t.id !== existingMatch?.id && isValidTime(t.dueTime) && toMinutes(t.dueTime!) < slotMin + taskDur && toMinutes(t.dueTime!) + inferTaskDuration(t.title, t.description, block) > slotMin);
         st.occupied = st.occupied.filter(([s]) => !colliding.some((c) => toMinutes(c.dueTime!) === s));
         st.occupied.push([slotMin, slotMin + taskDur]);
         for (const col of colliding) {
@@ -262,16 +209,28 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       const durTag = taskDur !== block ? ` [${taskDur}p]` : '';
       const description = typeof item.description === 'string' && item.description.trim() ? `${item.description.trim()}${durTag} [${labels.join(' · ')}]` : `${durTag ? `${durTag.trim()} ` : ''}[${labels.join(' · ')}]`;
       const category = (['WORK', 'STUDY', 'HEALTH', 'PERSONAL'].includes(String(item.category)) ? String(item.category) : inferred.category) as TaskCategoryType;
-      st.maxOrder += 1;
-      const task = await prisma.task.create({ data: { title, description, category, priority, dueDate, dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), orderIndex: st.maxOrder } });
-      st.existing.push(task);
-      createdIds.push(task.id);
-      createdTitles.push(`${task.title} (${dueTime})`);
+      if (existingMatch) {
+        const updated = await prisma.task.update({ where: { id: existingMatch.id }, data: { dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), priority } });
+        existingMatch.dueTime = dueTime;
+        createdIds.push(updated.id);
+        movedTitles.push(`${updated.title}→${dueTime}`);
+      } else {
+        st.maxOrder += 1;
+        const task = await prisma.task.create({ data: { title, description, category, priority, dueDate, dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), orderIndex: st.maxOrder } });
+        st.existing.push(task);
+        createdIds.push(task.id);
+        createdTitles.push(`${task.title} (${dueTime})`);
+      }
     }
     const todaySt = dateState.get(ctx.today);
     const overloadNote = todaySt ? buildOverloadWarning(todaySt.existing.length, block, todaySt.availMin, startMin, endMin).warning : '';
-    const shiftNote = shiftedSummaries.length > 0 ? ` Đã tự dời ${shiftedSummaries.length} việc trùng: ${shiftedSummaries.join(', ')}.` : '';
-    const action: ExecutedAction = { tool: 'create_tasks', summary: `Đã tạo ${createdIds.length} việc [${meta.label}]: ${createdTitles.join(', ')}.${shiftNote}${overloadNote}`, affectedTaskIds: createdIds };
+    const partsSummary = [
+      createdTitles.length ? `Đã tạo ${createdTitles.length} việc [${meta.label}]: ${createdTitles.join(', ')}.` : '',
+      movedTitles.length ? `Đã dời: ${movedTitles.join(', ')}.` : '',
+      shiftedSummaries.length ? `Đã tự dời việc trùng: ${shiftedSummaries.join(', ')}.` : '',
+      overloadNote,
+    ].filter(Boolean).join(' ');
+    const action: ExecutedAction = { tool: 'create_tasks', summary: partsSummary || `Đã cập nhật ${createdIds.length} việc.`, affectedTaskIds: createdIds };
     ctx.executedActions.push(action);
     return action;
   }

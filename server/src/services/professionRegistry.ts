@@ -1,4 +1,3 @@
-import type { Task } from '@prisma/client';
 import type { Profession } from '../schemas/apiSchemas';
 
 export type TaskCategoryType = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
@@ -261,35 +260,3 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
 
 export const toMinutes = (hhmm: string): number => { const [h, m] = hhmm.split(':').map(Number); return Number.isNaN(h) || Number.isNaN(m) ? 540 : h * 60 + m; };
 export const fromMinutes = (total: number): string => { const c = Math.max(0, Math.min(23 * 60 + 55, total)); return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`; };
-
-export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: number, totalCount: number, profile?: UserProfileContext): string {
-  const meta = getProfessionMeta(profile);
-  const name = profile?.companionName?.trim() || 'Claude';
-  const startMin = toMinutes(profile?.workStartHour || meta.defaultWorkStartHour);
-  const endMin = Math.max(startMin + 90, toMinutes(profile?.workEndHour || meta.defaultWorkEndHour));
-  if (pendingTasks.length === 0) {
-    const slot1 = fromMinutes(startMin);
-    const slot2 = fromMinutes(startMin + meta.defaultBlockMinutes + meta.defaultBreakMinutes);
-    return [
-      `**Tiến độ hôm nay (${completedCount}/${totalCount})** đang rất gọn nhẹ cho vai trò **${meta.label}**.`,
-      `- **${slot1} – ${fromMinutes(startMin + meta.defaultBlockMinutes)}:** Khung ưu tiên sâu #1 (${meta.vocabulary[0] ?? 'Trọng tâm'}).`,
-      `- **${slot2} – ${fromMinutes(toMinutes(slot2) + 45)}:** Xử lý đầu việc nhẹ & rà soát trao đổi.`,
-      `Gợi ý của ${name}: Giữ nhịp nghỉ đều đặn để tránh dồn áp lực sang buổi chiều.`,
-    ].join('\n');
-  }
-  const weight: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
-  const sorted = [...pendingTasks].sort((a, b) => (weight[b.priority] ?? 1) - (weight[a.priority] ?? 1));
-  const note = profile?.dailyBriefingNote || '';
-  const breakMatch = note.match(/(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/i);
-  const bStart = breakMatch ? Number(breakMatch[1]) * 60 + Number(breakMatch[2] ?? 0) : -1;
-  const bEnd = breakMatch ? Number(breakMatch[3]) * 60 + Number(breakMatch[4] ?? 0) : -1;
-  let cursor = startMin;
-  const lines = sorted.slice(0, 12).map((t, i) => {
-    if (!t.dueTime && bStart >= 0 && bEnd > bStart && cursor < bEnd && cursor + meta.defaultBlockMinutes > bStart) cursor = bEnd;
-    const s = t.dueTime || fromMinutes(cursor);
-    const e = fromMinutes(toMinutes(s) + meta.defaultBlockMinutes);
-    if (!t.dueTime) cursor = Math.min(endMin, toMinutes(s) + meta.defaultBlockMinutes + meta.defaultBreakMinutes);
-    return `- **${i + 1}. [${s}–${e}] ${t.title}** (${t.priority})`;
-  });
-  return [`**Lịch đề xuất từ ${name} (${meta.label}):**`, ...lines, `Gợi ý: Chừa khoảng nghỉ ngắn giữa các phiên để giữ tỉnh táo.`].join('\n');
-}
