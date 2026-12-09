@@ -41,7 +41,7 @@ export function TaskListToolbar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="font-display truncate text-base font-bold leading-snug text-[var(--text-primary)] sm:text-lg">
-            Lịch trình hôm nay
+            Kế hoạch hôm nay
           </h2>
           <SpotlightBadge tone="accent" className="font-mono-num shrink-0 whitespace-nowrap">
             {completedCount}/{totalCount}
@@ -141,7 +141,7 @@ export function TaskListToolbar({
                 aria-pressed={active}
                 data-attr={`schedule-view-${id}`}
                 onClick={() => onChangeViewMode(id)}
-                className={`tactile-btn inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 sm:min-h-[32px] sm:px-3 ${
+                className={`tactile-btn inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 sm:min-h-[32px] sm:px-3 ${
                   active
                     ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -173,7 +173,7 @@ export function TaskListToolbar({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onChangeDensity(item.id)}
-                  className={`tactile-btn min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 sm:min-h-[32px] ${
+                  className={`tactile-btn min-h-[44px] shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 sm:min-h-[32px] ${
                     active
                       ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

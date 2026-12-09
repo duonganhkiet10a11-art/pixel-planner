@@ -7,6 +7,8 @@ interface WorkloadCapacityBarProps {
   dailyFocusGoal: number;
   energyPeak: EnergyPeak;
   breakPreference: BreakPreference;
+  workStartHour?: string;
+  workEndHour?: string;
 }
 
 export function WorkloadCapacityBar({
@@ -14,6 +16,8 @@ export function WorkloadCapacityBar({
   dailyFocusGoal,
   energyPeak,
   breakPreference,
+  workStartHour = '09:00',
+  workEndHour = '18:00',
 }: WorkloadCapacityBarProps) {
   const { focus } = getCadenceMinutes(breakPreference);
   const golden = getGoldenHourRange(energyPeak);
@@ -22,10 +26,14 @@ export function WorkloadCapacityBar({
   const completedCount = tasks.length - pendingCount;
   const estHours = Math.round(((tasks.length * focus) / 60) * 10) / 10;
 
+  const sMin = parseMinutes(workStartHour) ?? 540;
+  const eMin = parseMinutes(workEndHour) ?? 1080;
+  const availHours = Math.max(1, Math.round((Math.max(60, eMin - sMin) / 60) * 10) / 10);
+
   const timed = tasks.map((t) => parseMinutes(t.dueTime)).filter((m): m is number => m !== null);
   const goldenCount = timed.filter((m) => m >= golden.start && m <= golden.end).length;
   const ratio = Math.min(100, Math.round((tasks.length / Math.max(1, dailyFocusGoal)) * 100));
-  const overloaded = tasks.length > dailyFocusGoal + 2;
+  const overloaded = estHours > availHours || tasks.length > dailyFocusGoal + 2;
 
   return (
     <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/75 px-3.5 py-2.5 text-xs">
@@ -33,7 +41,7 @@ export function WorkloadCapacityBar({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono-num inline-flex items-center gap-1 font-semibold text-[var(--text-primary)]">
             <Flame className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            Tải ngày: {tasks.length}/{dailyFocusGoal} việc (~{estHours}h)
+            Đã xếp {estHours}h / {availHours}h khả dụng
           </span>
           {timed.length > 0 && (
             <span className="font-mono-num rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary)]">
@@ -51,7 +59,7 @@ export function WorkloadCapacityBar({
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              {overloaded ? 'Lịch hơi dày' : `Cân bằng · Xong ${completedCount}`}
+              {overloaded ? 'Lịch hơi dày' : `Cân bằng · Xong ${completedCount}/${tasks.length}`}
             </span>
           )}
         </div>

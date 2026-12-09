@@ -1,17 +1,20 @@
 import { motion } from 'framer-motion';
-import { BookOpen, Briefcase, CalendarDays, Compass, MoonStar, ShieldCheck, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Briefcase, CalendarDays, ListTodo, MoonStar, ShieldCheck, SlidersHorizontal, Sparkles, Timer, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
 import { LuxuryButton } from '../ui';
 import { AuthHeaderControl } from './AuthHeaderControl';
 import { PwaInstallControl } from './PwaInstallControl';
+import type { ScheduleViewMode } from './TaskListToolbar';
 
 export type DashboardTab = 'today' | 'calendar' | 'settings';
 
 interface LuxuryHeaderProps {
   activeTab: DashboardTab;
   onChangeTab: (tab: DashboardTab) => void;
+  scheduleViewMode?: ScheduleViewMode;
+  onChangeScheduleView?: (mode: ScheduleViewMode) => void;
   activeTheme: PastelTheme;
   onSelectTheme: (theme: PastelTheme) => void;
   sfxEnabled: boolean;
@@ -27,20 +30,21 @@ interface LuxuryHeaderProps {
   onOpenDailyRitual?: () => void;
 }
 
-const NAV_ITEMS: {
-  id: DashboardTab;
+const VIEW_SWITCH_ITEMS: {
+  id: ScheduleViewMode;
   label: string;
-  shortLabel?: string;
-  Icon: typeof Compass;
+  Icon: typeof ListTodo;
 }[] = [
-  { id: 'today', label: 'Hôm nay', Icon: Compass },
-  { id: 'calendar', label: 'Lịch & Ngày quan trọng', shortLabel: 'Lịch', Icon: CalendarDays },
-  { id: 'settings', label: 'Cài đặt', Icon: SlidersHorizontal },
+  { id: 'list', label: 'Danh sách', Icon: ListTodo },
+  { id: 'timeline', label: 'Trục giờ', Icon: Timer },
+  { id: 'week', label: 'Lịch tuần', Icon: CalendarDays },
 ];
 
 export function LuxuryHeader({
   activeTab,
   onChangeTab,
+  scheduleViewMode = 'list',
+  onChangeScheduleView,
   activeTheme,
   onSelectTheme,
   sfxEnabled,
@@ -93,18 +97,22 @@ export function LuxuryHeader({
           )}
         </div>
 
-        {/* Center: Desktop Nav Pills */}
+        {/* Center: Desktop View Switcher (Danh sách | Trục giờ | Lịch tuần) */}
         <nav
-          aria-label="Điều hướng chính"
+          aria-label="Chế độ xem lịch trình"
           className="ceramic-surface relative hidden shrink-0 items-center overflow-hidden rounded-full p-0.5 lg:flex"
         >
-          {NAV_ITEMS.map(({ id, label, shortLabel, Icon }) => {
-            const active = activeTab === id;
+          {VIEW_SWITCH_ITEMS.map(({ id, label, Icon }) => {
+            const active = activeTab === 'today' && scheduleViewMode === id;
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => onChangeTab(id)}
+                data-attr={`header-view-${id}`}
+                onClick={() => {
+                  if (onChangeScheduleView) onChangeScheduleView(id);
+                  else onChangeTab('today');
+                }}
                 className={`relative flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors duration-150 ${
                   active ? 'text-[var(--accent-contrast)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
@@ -117,16 +125,7 @@ export function LuxuryHeader({
                   />
                 )}
                 <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-                <span className="relative z-10">
-                  {shortLabel ? (
-                    <>
-                      <span className="2xl:hidden">{shortLabel}</span>
-                      <span className="hidden 2xl:inline">{label}</span>
-                    </>
-                  ) : (
-                    label
-                  )}
-                </span>
+                <span className="relative z-10">{label}</span>
               </button>
             );
           })}
@@ -134,7 +133,7 @@ export function LuxuryHeader({
 
         {/* Right: Utilities & Status */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          <div className="ceramic-surface hidden items-center gap-1 rounded-full px-1.5 py-0.5 md:flex">
+          <div className="ceramic-surface hidden items-center gap-1 rounded-full px-1.5 py-0.5 2xl:flex">
             {(Object.keys(PASTEL_THEMES) as PastelTheme[]).map((themeKey) => {
               const theme = PASTEL_THEMES[themeKey];
               const isSelected = activeTheme === themeKey;
@@ -163,14 +162,11 @@ export function LuxuryHeader({
             size="icon"
             onClick={() => onChangeTab(activeTab === 'calendar' ? 'today' : 'calendar')}
             aria-label="Mở Lịch & Ngày quan trọng"
-            title="Lịch & Ngày quan trọng"
-            className="!rounded-full lg:hidden"
+            title="Lịch tháng & Ngày quan trọng"
+            className="!rounded-full"
           >
             <CalendarDays className="h-4 w-4" strokeWidth={1.7} />
           </LuxuryButton>
-
-          <AuthHeaderControl />
-          <PwaInstallControl />
 
           {localOnlyLock && (
             <span
@@ -194,9 +190,26 @@ export function LuxuryHeader({
               className="hidden !min-h-[36px] !rounded-full !px-2.5 !text-xs xl:inline-flex"
               leftIcon={<MoonStar className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.7} />}
             >
-              Tổng kết
+              <span className="2xl:hidden">Tổng kết</span>
+              <span className="hidden 2xl:inline">Tổng kết ngày</span>
             </LuxuryButton>
           )}
+
+          <LuxuryButton
+            variant={activeTab === 'settings' ? 'primary' : 'secondary'}
+            size="sm"
+            onClick={() => onChangeTab(activeTab === 'settings' ? 'today' : 'settings')}
+            data-attr="header-settings-btn"
+            aria-label="Cài đặt Workspace"
+            title="Cài đặt"
+            className="hidden !min-h-[36px] !rounded-full !px-2.5 !text-xs lg:inline-flex"
+            leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />}
+          >
+            <span className="hidden xl:inline">Cài đặt</span>
+          </LuxuryButton>
+
+          <AuthHeaderControl />
+          <PwaInstallControl />
 
           <LuxuryButton
             variant="ghost"

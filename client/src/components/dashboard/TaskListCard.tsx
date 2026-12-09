@@ -44,6 +44,10 @@ interface TaskListCardProps {
   breakPreference?: BreakPreference;
   dailyFocusGoal?: number;
   dailyBriefingNote?: string;
+  workStartHour?: string;
+  workEndHour?: string;
+  viewMode?: ScheduleViewMode;
+  onChangeViewMode?: (mode: ScheduleViewMode) => void;
   schedulingAi?: boolean;
   highlightedTaskIds?: string[];
   onAiSchedule?: () => Promise<void>;
@@ -84,6 +88,10 @@ export const TaskListCard = memo(function TaskListCard({
   breakPreference = 'DEEP_50_10',
   dailyFocusGoal = 4,
   dailyBriefingNote,
+  workStartHour = '09:00',
+  workEndHour = '18:00',
+  viewMode: controlledViewMode,
+  onChangeViewMode,
   schedulingAi = false,
   highlightedTaskIds = [],
   onAiSchedule,
@@ -100,7 +108,12 @@ export const TaskListCard = memo(function TaskListCard({
 }: TaskListCardProps) {
   const [filter, setFilter] = useState<TaskFilterTab>('ALL');
   const [density, setDensity] = useState<TaskViewDensity>('compact');
-  const [viewMode, setViewMode] = useState<ScheduleViewMode>('list');
+  const [internalViewMode, setInternalViewMode] = useState<ScheduleViewMode>('list');
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (next: ScheduleViewMode) => {
+    setInternalViewMode(next);
+    onChangeViewMode?.(next);
+  };
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -165,6 +178,8 @@ export const TaskListCard = memo(function TaskListCard({
         dailyFocusGoal={dailyFocusGoal}
         energyPeak={energyPeak}
         breakPreference={breakPreference}
+        workStartHour={workStartHour}
+        workEndHour={workEndHour}
       />
 
       <QuickAddTaskBar

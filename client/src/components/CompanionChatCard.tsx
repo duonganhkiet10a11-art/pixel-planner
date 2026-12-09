@@ -42,6 +42,7 @@ interface CompanionChatCardProps {
   agentStage: AgentStage;
   latestReceipt: AgentReceipt | null;
   onChangeProvider: (provider: AIProvider) => Promise<void>;
+  onSelectCompanion?: (name: string) => void;
   onOpenStudio: () => void;
   onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
@@ -73,6 +74,7 @@ export function CompanionChatCard({
   agentStage,
   latestReceipt,
   onChangeProvider,
+  onSelectCompanion,
   onOpenStudio,
   onSendMessage,
   onRegenerateMessage,
@@ -181,6 +183,31 @@ export function CompanionChatCard({
         onOpenStudio={onOpenStudio}
         onClearMessages={() => void onClearMessages()}
       />
+
+      {onSelectCompanion && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
+          <span className="editorial-label">AI Companion Studio</span>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Chọn người bạn AI">
+            {(['An', 'Claude', 'Mây'] as const).map((name) => {
+              const active = displayName.toLowerCase() === name.toLowerCase();
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={isAgentExecuting}
+                  data-attr={`companion-switch-${name.toLowerCase()}`}
+                  onClick={() => onSelectCompanion(name)}
+                  className={`tactile-btn min-h-[44px] rounded-full px-3 text-xs font-semibold sm:min-h-[32px] ${
+                    active ? 'tactile-btn-primary' : 'tactile-btn-secondary'
+                  }`}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 gap-3">
         <ChatHistoryDrawer

@@ -173,11 +173,13 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         )}
 
         {qrSvg && (
-          <form onSubmit={(e) => void handleEnable2fa(e)} className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-soft)] p-4">
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
-              <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="Mã QR 2FA Pixel Planner" className="h-44 w-44 rounded-xl border border-[var(--border-hairline)] bg-white p-2" />
-              <div className="min-w-0 flex-1 space-y-2 text-xs text-[var(--text-secondary)]">
-                <p className="font-semibold text-[var(--text-primary)]">1. Quét mã QR bằng ứng dụng Authenticator hoặc Apple Passwords.</p>
+          <form onSubmit={(e) => void handleEnable2fa(e)} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-soft)] p-4">
+            <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[auto_minmax(0,1fr)]">
+              <div className="flex justify-center">
+                <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="Mã QR 2FA Pixel Planner" className="h-44 w-44 rounded-xl border border-[var(--border-hairline)] bg-white p-2" />
+              </div>
+              <div className="min-w-0 space-y-2.5 text-xs text-[var(--text-secondary)]">
+                <p className="font-semibold text-[var(--text-primary)]">1. Quét mã QR bằng Google Authenticator hoặc Apple Passwords.</p>
                 {manualKey && <div className="font-mono-num break-all rounded-xl border border-[var(--border-hairline)] bg-white px-3 py-2 text-[11px]">Khóa thủ công: {manualKey}</div>}
                 <p>2. Nhập mã 6 số để hoàn tất kích hoạt:</p>
                 <div className="flex flex-wrap gap-2">
@@ -239,13 +241,13 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         </div>
       </BentoCard>
 
-      {/* Danger Zone */}
-      <BentoCard hoverable={false} className="space-y-4 border-rose-500/25">
+      {/* Danger Zone (#FEF2F2 distinct danger surface) */}
+      <BentoCard hoverable={false} className="space-y-4 !border-[#FECACA] !bg-[#FEF2F2]">
         <div className="flex items-center gap-2.5">
           <ShieldAlert className="h-5 w-5 text-rose-600" strokeWidth={1.7} />
           <div>
-            <h2 className="font-display text-lg font-bold text-rose-700">Vùng Nguy Hiểm</h2>
-            <p className="text-xs text-[var(--text-muted)]">Đặt lại công việc hoặc xóa vĩnh viễn toàn bộ tài khoản &amp; dữ liệu</p>
+            <h2 className="font-display text-lg font-bold text-rose-700">Vùng Nguy Hiểm (Danger Zone)</h2>
+            <p className="text-xs text-rose-700/80">Đặt lại công việc hoặc xóa vĩnh viễn toàn bộ tài khoản &amp; dữ liệu</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2.5">

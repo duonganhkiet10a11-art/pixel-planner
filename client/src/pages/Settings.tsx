@@ -18,7 +18,12 @@ export function Settings({ settings, onUpdate, onSyncAll, onOpenLanding }: Setti
   const [activeTab, setActiveTab] = useState<SettingsTabId>('profile');
 
   return (
-    <SettingsShell activeTab={activeTab} onChangeTab={setActiveTab} onOpenLanding={onOpenLanding}>
+    <SettingsShell
+      activeTab={activeTab}
+      onChangeTab={setActiveTab}
+      localOnlyLock={Boolean(settings.localOnlyLock)}
+      onOpenLanding={onOpenLanding}
+    >
       {activeTab === 'profile' && <ProfilePreferencesTab settings={settings} onUpdate={onUpdate} />}
       {activeTab === 'ai' && <AiConfigCard settings={settings} onUpdate={onUpdate} />}
       {activeTab === 'security' && (

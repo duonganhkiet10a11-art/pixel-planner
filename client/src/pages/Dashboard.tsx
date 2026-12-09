@@ -31,6 +31,7 @@ import { ImportantCountdownCard } from '../components/dashboard/ImportantCountdo
 import { LuxuryHeader, type DashboardTab } from '../components/dashboard/LuxuryHeader';
 import { MobileBottomDock, type MobileDockTab } from '../components/dashboard/MobileBottomDock';
 import { TaskListCard } from '../components/dashboard/TaskListCard';
+import type { ScheduleViewMode } from '../components/dashboard/TaskListToolbar';
 
 const CalendarView = lazy(() => import('./CalendarView').then((m) => ({ default: m.CalendarView })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
@@ -49,6 +50,7 @@ export function Dashboard() {
 
   const { user, isAuthInitializing } = useAuth();
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
+  const [scheduleViewMode, setScheduleViewMode] = useState<ScheduleViewMode>('list');
   const [mobileDockTab, setMobileDockTab] = useState<MobileDockTab>('ai');
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
   const [taskInputTyping, setTaskInputTyping] = useState(false);
@@ -66,17 +68,10 @@ export function Dashboard() {
   const canReturnToWorkspace = Boolean(user) || hasEnteredWorkspace;
 
   const enterWorkspaceView = () => {
-    setHasEnteredWorkspace(true);
-    setViewMode('workspace');
-    persistViewState('workspace', true);
+    setHasEnteredWorkspace(true); setViewMode('workspace'); persistViewState('workspace', true);
     trackEvent(ANALYTICS_EVENTS.WORKSPACE_OPENED, { signed_in: Boolean(user) });
   };
-
-  const openLandingView = () => {
-    setHasEnteredWorkspace(true);
-    setViewMode('landing');
-    persistViewState('landing', false);
-  };
+  const openLandingView = () => { setHasEnteredWorkspace(true); setViewMode('landing'); persistViewState('landing', false); };
 
   const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING, Boolean(settings?.localOnlyLock));
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
@@ -183,6 +178,8 @@ export function Dashboard() {
           <LuxuryHeader
             activeTab={activeTab}
             onChangeTab={handleHeaderTabChange}
+            scheduleViewMode={scheduleViewMode}
+            onChangeScheduleView={(mode) => { setScheduleViewMode(mode); setActiveTab('today'); }}
             activeTheme={activeSettings.theme}
             onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
             sfxEnabled={activeSettings.sfxEnabled}
@@ -207,7 +204,7 @@ export function Dashboard() {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, ease: VIEW_EASE }}
-                className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)] lg:gap-5"
+                className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] lg:gap-5"
               >
                   <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
                     <CompanionChatCard
@@ -221,6 +218,7 @@ export function Dashboard() {
                       celebrateTrigger={celebrateTrigger} externalTyping={taskInputTyping}
                       isAgentExecuting={isAgentExecuting} agentStage={agentStage} latestReceipt={latestReceipt}
                       onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
+                      onSelectCompanion={(companionName) => void handleUpdateSettings({ companionName })}
                       onOpenStudio={() => setOnboardingOpen(true)}
                       onSendMessage={handleSendMessage} onRegenerateMessage={handleRegenerateMessage}
                       onEditAndResend={handleEditAndResend}
@@ -238,6 +236,8 @@ export function Dashboard() {
                       profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
                       energyPeak={activeSettings.energyPeak} breakPreference={activeSettings.breakPreference}
                       dailyFocusGoal={activeSettings.dailyFocusGoal} dailyBriefingNote={activeSettings.dailyBriefingNote}
+                      workStartHour={activeSettings.workStartHour} workEndHour={activeSettings.workEndHour}
+                      viewMode={scheduleViewMode} onChangeViewMode={setScheduleViewMode}
                       schedulingAi={schedulingAi} highlightedTaskIds={highlightedTaskIds}
                       onAiSchedule={handleAiScheduleToday} onOpenDailyRitual={() => setDailyRitualOpen(true)}
                       onFocusTask={setFocusTask} onQuickCreateDate={(d) => setCreateDateModal(d)}
