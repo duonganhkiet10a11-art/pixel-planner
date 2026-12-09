@@ -12,7 +12,7 @@ import { AgentActionReceipt, AgentStepperBanner } from './companion/AgentConsole
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
 import type { PlanTaskCandidate } from './companion/ResearchSourceCard';
-import { BentoCard, LuxuryButton } from './ui';
+import { BentoCard } from './ui';
 
 interface CompanionChatCardProps {
   vibe?: AIVibe;
@@ -50,6 +50,12 @@ interface CompanionChatCardProps {
   onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
 }
 
+const COMPANION_PILLS = [
+  { name: 'An', Icon: User },
+  { name: 'Claude', Icon: Sparkles },
+  { name: 'Mây', Icon: Cloud },
+] as const;
+
 export function CompanionChatCard({
   companionName,
   profession,
@@ -86,15 +92,11 @@ export function CompanionChatCard({
   const [historyDesktopOpen, setHistoryDesktopOpen] = useState(false);
   const [historyMobileOpen, setHistoryMobileOpen] = useState(false);
   const professionMeta = getProfessionOption(profession, customRoleTitle);
-  const displayName = companionName.trim() || 'Claude';
+  const displayName = companionName.trim() || 'An';
   const hasUserStarted = messages.some((m) => m.role === 'user');
   const showChips = !hasUserStarted || showChipsOverride;
   const { speakingId, speak } = useLocalVoice();
-  const handleToggleBrief = () => {
-    const latestReply = [...messages].reverse().find((m) => m.role === 'assistant');
-    const textToRead = latestReply?.content || professionMeta.greeting;
-    speak(textToRead, 'daily-brief');
-  };
+
   const {
     pendingAttachment,
     isParsingFile,
@@ -127,64 +129,65 @@ export function CompanionChatCard({
     const idx = messages.findIndex((m) => m.id === assistantMessageId);
     let promptText = '';
     for (let i = idx - 1; i >= 0; i -= 1) {
-      if (messages[i]?.role === 'user') {
-        promptText = messages[i].content;
-        break;
-      }
+      if (messages[i]?.role === 'user') { promptText = messages[i].content; break; }
     }
-    if (!promptText && messages[idx]) {
-      promptText = messages[idx].content;
-    }
-    if (promptText) {
-      void onRegenerateMessage(assistantMessageId, promptText);
-    }
+    if (!promptText && messages[idx]) promptText = messages[idx].content;
+    if (promptText) void onRegenerateMessage(assistantMessageId, promptText);
   };
 
   return (
-      <BentoCard
+    <BentoCard
       hoverable={false}
       spotlight={false}
       padding="none"
       {...dragHandlers}
-      className="relative flex min-h-[520px] min-w-0 max-w-full flex-col gap-3 overflow-hidden p-3.5 sm:p-5 lg:h-[calc(100dvh-7rem)] lg:min-h-[600px]"
+      className="relative flex min-h-[540px] min-w-0 max-w-full flex-col gap-3 overflow-hidden !rounded-3xl !border-[#E8E2D9] !bg-white p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-5 lg:h-[calc(100dvh-6.5rem)] lg:min-h-[600px]"
     >
       {isDragActive && (
-        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent-primary)] bg-[var(--accent-soft)]/90 px-6 text-center backdrop-blur-xs">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-sm">
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#D96B43] bg-[#F5EAE2]/90 px-6 text-center backdrop-blur-xs">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D96B43] text-white shadow-sm">
             <UploadCloud className="h-6 w-6" />
           </span>
-          <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
+          <div className="font-display text-sm font-semibold text-[#1F1B18]">
             Thả tệp Word, Excel/CSV hoặc ảnh lịch vào đây
           </div>
-          <p className="text-xs text-[var(--text-muted)]">
-            {displayName} sẽ đọc dữ liệu hoặc dùng Local Vision phân tích ảnh hoàn toàn cục bộ.
+          <p className="text-xs text-[#6E655F]">
+            {displayName} sẽ đọc dữ liệu hoặc dùng Local Vision phân tích hoàn toàn cục bộ.
           </p>
         </div>
       )}
-      <AiCompanionStage
-        companionName={displayName}
-        profession={profession}
-        professionLabel={professionMeta.shortLabel}
-        aiProvider={aiProvider}
-        providerStatus={providerStatus}
-        isUserTyping={isChatTyping || externalTyping}
-        isAiThinking={isAgentExecuting}
-        celebrateTrigger={celebrateTrigger}
-        hasMessages={messages.length > 0}
-        onToggleHistory={handleToggleHistory}
-        onChangeProvider={(p) => void onChangeProvider(p)}
-        onOpenStudio={onOpenStudio}
-        onClearMessages={() => void onClearMessages()}
-      />
 
-      {onSelectCompanion && (
-        <div className="space-y-2 border-b border-[var(--border-hairline)] pb-3">
-          <div>
-            <h2 className="font-editorial text-xl font-semibold text-[#1F1B18] sm:text-2xl">AI Companion Studio</h2>
-            <p className="text-xs text-[#6E655F]">Biến ý tưởng thành kế hoạch, nhẹ nhàng và thông minh hơn mỗi ngày.</p>
+      {/* Top Header: Editorial Title + Overflow Menu + 3 AI Personality Pills */}
+      <div className="space-y-2.5 border-b border-[#EFE9E1] pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-editorial text-xl font-semibold text-[#1F1B18] sm:text-2xl">
+              AI Companion Studio
+            </h2>
+            <p className="mt-0.5 text-xs text-[#6E655F]">
+              Biến ý tưởng thành lịch trình, nhẹ nhàng và thông minh hơn mỗi ngày.
+            </p>
           </div>
+          <AiCompanionStage
+            companionName={displayName}
+            profession={profession}
+            professionLabel={professionMeta.shortLabel}
+            aiProvider={aiProvider}
+            providerStatus={providerStatus}
+            isUserTyping={isChatTyping || externalTyping}
+            isAiThinking={isAgentExecuting}
+            celebrateTrigger={celebrateTrigger}
+            hasMessages={messages.length > 0}
+            onToggleHistory={handleToggleHistory}
+            onChangeProvider={(p) => void onChangeProvider(p)}
+            onOpenStudio={onOpenStudio}
+            onClearMessages={() => void onClearMessages()}
+          />
+        </div>
+
+        {onSelectCompanion && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn người bạn AI">
-            {([{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const).map(({ name, Icon }) => {
+            {COMPANION_PILLS.map(({ name, Icon }) => {
               const active = displayName.toLowerCase() === name.toLowerCase();
               return (
                 <button
@@ -193,7 +196,7 @@ export function CompanionChatCard({
                   disabled={isAgentExecuting}
                   data-attr={`companion-switch-${name.toLowerCase()}`}
                   onClick={() => onSelectCompanion(name)}
-                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:min-h-[34px] ${
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:min-h-[34px] ${
                     active ? 'bg-[#D96B43] text-white shadow-xs' : 'border border-[#E8E2D9] bg-[#FAF8F5] text-[#1F1B18] hover:border-[#D96B43]/50'
                   }`}
                 >
@@ -203,8 +206,8 @@ export function CompanionChatCard({
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="flex min-h-0 flex-1 gap-3">
         <ChatHistoryDrawer
@@ -220,7 +223,7 @@ export function CompanionChatCard({
           onDeleteSession={onDeleteSession}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
           <ChatMessageStream
             messages={messages}
             streamingText={streamingText}
@@ -237,22 +240,18 @@ export function CompanionChatCard({
           />
 
           <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
-          <AgentActionReceipt
-            receipt={latestReceipt}
-            disabled={isAgentExecuting}
-            onUndo={() => void onUndoAgent()}
-          />
+          <AgentActionReceipt receipt={latestReceipt} disabled={isAgentExecuting} onUndo={() => void onUndoAgent()} />
 
           <div className="space-y-2 pt-0.5">
             {showChips ? (
-              <div className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {professionMeta.promptChips.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     disabled={isAgentExecuting}
                     onClick={() => void sendText(chip)}
-                    className="tactile-btn tactile-btn-secondary min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-[36px]"
+                    className="min-h-[34px] cursor-pointer rounded-full border border-[#E8E2D9] bg-[#FAF8F5] px-3 py-1 text-left text-xs font-medium text-[#1F1B18] transition-colors hover:border-[#D96B43]/50 disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {chip}
                   </button>
@@ -260,14 +259,14 @@ export function CompanionChatCard({
               </div>
             ) : (
               <div className="flex justify-end">
-                <LuxuryButton
-                  variant="ghost"
-                  size="sm"
+                <button
+                  type="button"
                   onClick={() => setShowChipsOverride(true)}
-                  leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
+                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B43] hover:underline"
                 >
-                  Gợi ý lệnh nhanh
-                </LuxuryButton>
+                  <Sparkles className="h-3 w-3" />
+                  <span>Gợi ý lệnh nhanh</span>
+                </button>
               </div>
             )}
 
@@ -284,8 +283,6 @@ export function CompanionChatCard({
               onNewSession={() => void onCreateSession()}
               onTypingChange={setIsChatTyping}
               onSubmitText={sendText}
-              isSpeakingBrief={speakingId === 'daily-brief'}
-              onToggleSpeakBrief={handleToggleBrief}
             />
           </div>
         </div>

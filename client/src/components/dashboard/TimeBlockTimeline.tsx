@@ -1,4 +1,4 @@
-import { AlertTriangle, Coffee, Play, Sun, Utensils } from 'lucide-react';
+import { AlertTriangle, Clock, Play, Sprout, Sun, Utensils } from 'lucide-react';
 import type { BreakPreference, EnergyPeak, Task, TaskCategory } from '../../types/models';
 import {
   detectTimeConflicts,
@@ -22,17 +22,31 @@ interface TimeBlockTimelineProps {
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 6); // 06:00 -> 22:00
 
 const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string; label: string }> = {
-  WORK: { card: 'border-[#BFDBFE] bg-[#EFF6FF]', badge: 'bg-white/80 text-[#1E40AF]', label: 'Công việc' },
-  STUDY: { card: 'border-[#DDD6FE] bg-[#F5F3FF]', badge: 'bg-white/80 text-[#5B21B6]', label: 'Học tập' },
-  HEALTH: { card: 'border-[#A7F3D0] bg-[#ECFDF5]', badge: 'bg-white/80 text-[#065F46]', label: 'Sức khỏe' },
-  PERSONAL: { card: 'border-[#FECDD3] bg-[#FFF1F2]', badge: 'bg-white/80 text-[#9F1239]', label: 'Cá nhân' },
+  WORK: { card: 'border-[#BFDBFE] bg-[#EFF6FF]', badge: 'bg-white/90 text-[#1E40AF]', label: 'Dự án' },
+  STUDY: { card: 'border-[#DDD6FE] bg-[#F5F3FF]', badge: 'bg-white/90 text-[#5B21B6]', label: 'Học tập' },
+  HEALTH: { card: 'border-[#A7F3D0] bg-[#ECFDF5]', badge: 'bg-white/90 text-[#065F46]', label: 'Sức khỏe' },
+  PERSONAL: { card: 'border-[#FECDD3] bg-[#FFF1F2]', badge: 'bg-white/90 text-[#9F1239]', label: 'Cá nhân' },
 };
+
+function parseDurationMin(task: Task, fallback: number): number {
+  const m = task.description?.match(/\[(\d{2,3})p\]/);
+  if (m) {
+    const val = Number(m[1]);
+    if (val >= 10 && val <= 360) return val;
+  }
+  return fallback;
+}
 
 const fmtRange = (start: string, durMin: number) => {
   const m = parseMinutes(start);
   if (m === null) return start;
   const end = Math.min(23 * 60 + 55, m + durMin);
   return `${start} – ${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+};
+
+const fmtDurShort = (durMin: number) => {
+  const h = Math.round((durMin / 60) * 10) / 10;
+  return `${h}h`;
 };
 
 export function TimeBlockTimeline({
@@ -53,22 +67,6 @@ export function TimeBlockTimeline({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-[11px]">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F2D59B] bg-[#FDF3DF] px-3 py-1 font-semibold text-[#8A5A10]">
-          <Sun className="h-3.5 w-3.5 text-[#D9821E]" />
-          {golden.label}
-        </span>
-        {restWindows.map((rw, idx) => (
-          <span
-            key={idx}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E8E2D9] bg-[#FAF8F5] px-3 py-1 font-medium text-[#6E655F]"
-          >
-            <Coffee className="h-3 w-3" />
-            {rw.label}
-          </span>
-        ))}
-      </div>
-
       {unscheduled.length > 0 && (
         <div className="rounded-2xl border border-dashed border-[#D9CFC2] bg-[#FAF8F5] p-3">
           <div className="mb-2 text-[11px] font-semibold text-[#6E655F]">
@@ -89,7 +87,7 @@ export function TimeBlockTimeline({
         </div>
       )}
 
-      <div className="divide-y divide-[#EFE9E1] overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white">
+      <div className="divide-y divide-[#F0EAE2] overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white">
         {HOURS.map((hour) => {
           const slotStart = hour * 60;
           const slotEnd = slotStart + 60;
@@ -105,50 +103,66 @@ export function TimeBlockTimeline({
           return (
             <div
               key={hour}
-              className={`flex min-h-[58px] items-stretch gap-3 px-3.5 py-2 ${
+              className={`flex min-h-[54px] items-stretch gap-3 px-3.5 py-2 ${
                 restHit
                   ? 'rest-hatched-bg'
                   : isGolden
-                    ? 'border-l-2 border-l-[#E9A93B] bg-[#FDF7E8]/75'
+                    ? 'border-l-2 border-l-[#E9A93B] bg-[#FDF7E8]/85'
                     : ''
               }`}
             >
-              <div className="w-12 shrink-0 pt-1">
+              <div className="w-11 shrink-0 pt-1">
                 <span className="font-mono-num text-xs font-medium text-[#6E655F]">
                   {String(hour).padStart(2, '0')}:00
                 </span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-2">
+                {hour === 6 && hourTasks.length === 0 && (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE9E1] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#6E655F]">
+                    <span>Buổi sáng nhẹ nhàng</span>
+                    <Sprout className="h-3.5 w-3.5 text-emerald-600" />
+                  </div>
+                )}
+
                 {isGolden && hour === firstGoldenHour && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F2D59B] bg-[#FDF3DF]/90 px-3 py-1.5 text-[11px] text-[#8A5A10]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Sun className="h-3.5 w-3.5 text-[#D9821E]" />
-                      Khung giờ vàng · Thời điểm hiệu suất cao nhất
-                    </span>
-                    <span className="hidden text-[10px] opacity-85 sm:inline">Ưu tiên việc quan trọng</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#F2D59B] bg-[#FDF3DF] px-3 py-2 text-xs text-[#8A5A10]">
+                    <div className="space-y-0.5">
+                      <div className="inline-flex items-center gap-1.5 font-semibold">
+                        <Sun className="h-3.5 w-3.5 text-[#D9821E]" />
+                        <span>Khung giờ vàng {golden.label.replace(/^[^(]*\(|\)$/g, '')}</span>
+                      </div>
+                      <div className="text-[11px] opacity-85">
+                        Thời điểm hiệu suất cao nhất · Hãy tập trung cho những việc quan trọng
+                      </div>
+                    </div>
                   </div>
                 )}
 
                 {hourTasks.length === 0 ? (
-                  restHit ? (
-                    <div className="flex items-center justify-between gap-2 py-1 text-xs text-[#6E655F]">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Utensils className="h-3.5 w-3.5" />
+                  restHit && slotStart === Math.floor(restHit.start / 60) * 60 ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-[#6E655F]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1B18]">
+                        <Utensils className="h-3.5 w-3.5 text-[#6E655F]" />
                         {restHit.label}
                       </span>
-                      <span className="hidden text-[11px] italic sm:inline">Nghỉ ngơi, nạp lại năng lượng</span>
+                      <span className="text-[11px]">Ăn trưa, nghỉ ngơi, nạp lại năng lượng</span>
                     </div>
                   ) : null
                 ) : (
                   hourTasks.map((task) => {
                     const hasConflict = conflicts.has(task.id);
+                    const durMin = parseDurationMin(task, focus);
                     const style = CATEGORY_STYLES[task.category] ?? CATEGORY_STYLES.WORK;
                     return (
                       <div
                         key={task.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 shadow-2xs ${
-                          hasConflict ? 'border-amber-400 bg-amber-50' : style.card
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-2xs ${
+                          hasConflict
+                            ? 'border-amber-400 bg-amber-50'
+                            : task.priority === 'HIGH'
+                              ? 'border-[#F2CFC0] bg-[#FFF4EE]'
+                              : style.card
                         }`}
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -159,7 +173,7 @@ export function TimeBlockTimeline({
                           />
                           <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 cursor-pointer text-left">
                             <div className="font-mono-num text-[11px] font-medium text-[#6E655F]">
-                              {fmtRange(task.dueTime ?? '09:00', focus)}
+                              {fmtRange(task.dueTime ?? '09:00', durMin)}
                             </div>
                             <div className={`truncate text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[#6E655F]' : 'text-[#1F1B18]'}`}>
                               {task.title}
@@ -169,7 +183,7 @@ export function TimeBlockTimeline({
                                 {style.label}
                               </span>
                               {task.priority === 'HIGH' && (
-                                <span className="rounded-full bg-[#F5EAE2] px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">
+                                <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">
                                   Quan trọng
                                 </span>
                               )}
@@ -183,15 +197,21 @@ export function TimeBlockTimeline({
                         </div>
 
                         {!task.isCompleted && (
-                          <button
-                            type="button"
-                            data-attr="timeline-focus-start"
-                            onClick={() => onFocusTask(task)}
-                            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B43] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#C55B34]"
-                          >
-                            <Play className="h-3 w-3 fill-current" />
-                            <span>Tập trung</span>
-                          </button>
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span className="font-mono-num inline-flex items-center gap-1 text-[10px] font-medium text-[#6E655F]">
+                              <Clock className="h-2.5 w-2.5" />
+                              {fmtDurShort(durMin)}
+                            </span>
+                            <button
+                              type="button"
+                              data-attr="timeline-focus-start"
+                              onClick={() => onFocusTask(task)}
+                              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B43] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#C55B34]"
+                            >
+                              <Play className="h-3 w-3 fill-current" />
+                              <span>Tập trung</span>
+                            </button>
+                          </div>
                         )}
                       </div>
                     );

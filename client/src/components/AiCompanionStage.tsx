@@ -1,29 +1,7 @@
-import { useEffect, useState } from 'react';
-import {
-  Briefcase,
-  GraduationCap,
-  HeartPulse,
-  History,
-  Laptop,
-  Palette,
-  RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
-  Stethoscope,
-} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, History, MoreVertical, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { AIProvider, AiProviderStatusMap, Profession } from '../types/models';
 import { AI_PROVIDER_OPTIONS } from '../utils/taskSelectOptions';
-import { LuxuryButton, LuxurySelect } from './ui';
-
-const ROLE_ICONS: Record<Profession, typeof Sparkles> = {
-  IT_DEV: Laptop,
-  BUSINESS_BA: Briefcase,
-  STUDENT: GraduationCap,
-  CREATIVE: Palette,
-  FITNESS_LIFESTYLE: HeartPulse,
-  HEALTHCARE: Stethoscope,
-  CUSTOM: Sparkles,
-};
 
 export interface AiCompanionStageProps {
   companionName: string;
@@ -41,132 +19,114 @@ export interface AiCompanionStageProps {
   onClearMessages?: () => void;
 }
 
+/** Compact three-dot overflow menu for AI Companion Studio settings, history, and model routing. */
 export function AiCompanionStage({
-  companionName,
-  profession = 'IT_DEV',
   professionLabel,
   aiProvider,
   providerStatus,
-  isUserTyping = false,
   isAiThinking = false,
-  celebrateTrigger = 0,
   hasMessages = false,
   onToggleHistory,
   onChangeProvider,
   onOpenStudio,
   onClearMessages,
 }: AiCompanionStageProps) {
-  const [celebrating, setCelebrating] = useState(false);
-  const RoleIcon = ROLE_ICONS[profession] ?? Sparkles;
-  const displayName = companionName.trim() || 'Claude';
-  const connected = providerStatus[aiProvider]?.connected ?? false;
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!celebrateTrigger) return;
-    setCelebrating(true);
-    const t = window.setTimeout(() => setCelebrating(false), 2400);
-    return () => window.clearTimeout(t);
-  }, [celebrateTrigger]);
-
-  const liveStatus = isAiThinking
-    ? 'Đang xử lý...'
-    : celebrating
-      ? 'Đã cập nhật'
-      : isUserTyping
-        ? 'Đang nhập...'
-        : connected
-          ? 'Sẵn sàng'
-          : 'Ngoại tuyến';
-
-  const providerOptions = AI_PROVIDER_OPTIONS.map((opt) => ({
-    ...opt,
-    description: `${providerStatus[opt.value]?.connected ? 'Đang kết nối' : 'Chưa kết nối'} · ${opt.description}`,
-  }));
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [open]);
 
   return (
-    <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
-      {/* Left: History Toggle + Claude Identity + Role Badge + Customize */}
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-        <LuxuryButton
-          variant="secondary"
-          size="sm"
-          onClick={onToggleHistory}
-          title="Lịch sử hội thoại (Ctrl+Shift+O để tạo mới)"
-          aria-label="Mở lịch sử hội thoại"
-          className="!min-w-[44px] !px-2.5 sm:!min-w-0 sm:!px-3"
-          leftIcon={<History className="h-3.5 w-3.5" strokeWidth={1.7} />}
-        >
-          <span className="hidden md:inline">Lịch sử</span>
-        </LuxuryButton>
+    <div ref={menuRef} className="relative shrink-0">
+      <button
+        type="button"
+        data-attr="studio-menu-toggle"
+        aria-label="Tùy chọn AI Companion Studio"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#6E655F] transition-colors hover:bg-[#FAF8F5] hover:text-[#1F1B18]"
+      >
+        <MoreVertical className="h-4 w-4" strokeWidth={1.9} />
+      </button>
 
-        <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-          <RoleIcon className="h-4 w-4" strokeWidth={1.7} />
-          <span
-            title={liveStatus}
-            className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-elevated)] ${
-              isAiThinking
-                ? 'animate-ping bg-[var(--accent-primary)]'
-                : connected
-                  ? 'bg-emerald-500'
-                  : 'bg-amber-400'
-            }`}
-          />
-        </span>
+      {open && (
+        <div className="absolute right-0 top-11 z-40 w-64 space-y-2 rounded-2xl border border-[#E8E2D9] bg-white p-2 text-xs shadow-xl">
+          <button
+            type="button"
+            onClick={() => { setOpen(false); onToggleHistory(); }}
+            className="flex min-h-[38px] w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 font-medium text-[#1F1B18] hover:bg-[#FAF8F5]"
+          >
+            <History className="h-3.5 w-3.5 text-[#D96B43]" />
+            <span>Lịch sử hội thoại</span>
+          </button>
 
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-display truncate text-sm font-bold text-[var(--text-primary)] sm:shrink-0">
-            {displayName}
-          </span>
-          {professionLabel && (
-            <span className="hidden truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary)] sm:inline-block">
-              {professionLabel}
+          <button
+            type="button"
+            disabled={isAiThinking}
+            onClick={() => { setOpen(false); onOpenStudio(); }}
+            className="flex min-h-[38px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 font-medium text-[#1F1B18] hover:bg-[#FAF8F5] disabled:opacity-50"
+          >
+            <span className="inline-flex items-center gap-2">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#D96B43]" />
+              <span>Lĩnh vực &amp; Nhịp sống</span>
             </span>
+            {professionLabel && (
+              <span className="rounded-full bg-[#F5EAE2] px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">
+                {professionLabel}
+              </span>
+            )}
+          </button>
+
+          <div className="border-t border-[#EFE9E1] pt-1.5">
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#6E655F]">
+              Mô hình AI
+            </div>
+            {AI_PROVIDER_OPTIONS.map((opt) => {
+              const selected = aiProvider === opt.value;
+              const online = providerStatus[opt.value]?.connected ?? false;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  disabled={isAiThinking}
+                  onClick={() => {
+                    onChangeProvider(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`flex min-h-[36px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 text-left transition-colors ${
+                    selected ? 'bg-[#F5EAE2]/80 font-semibold text-[#1F1B18]' : 'text-[#6E655F] hover:bg-[#FAF8F5] hover:text-[#1F1B18]'
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#D96B43]" />}
+                </button>
+              );
+            })}
+          </div>
+
+          {hasMessages && onClearMessages && (
+            <button
+              type="button"
+              disabled={isAiThinking}
+              onClick={() => { setOpen(false); onClearMessages(); }}
+              className="flex min-h-[36px] w-full cursor-pointer items-center gap-2 rounded-xl border-t border-[#EFE9E1] px-2.5 pt-1 text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Làm mới hội thoại</span>
+            </button>
           )}
         </div>
-
-        <LuxuryButton
-          variant="secondary"
-          size="sm"
-          disabled={isAiThinking}
-          onClick={onOpenStudio}
-          title="Tùy chỉnh Người bạn AI & Ngữ cảnh"
-          aria-label="Tùy chỉnh Người bạn AI"
-          className="!min-w-[44px] !px-2.5 sm:!min-w-0 sm:!px-3"
-          leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />}
-        >
-          <span className="hidden xl:inline">Tùy chỉnh</span>
-        </LuxuryButton>
-      </div>
-
-      {/* Right: LuxurySelect Model Switcher + Reset Conversation */}
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <div className="w-[132px] sm:w-[154px]">
-          <LuxurySelect
-            size="sm"
-            label="Chọn mô hình AI"
-            ariaLabel="Chọn mô hình AI"
-            disabled={isAiThinking}
-            value={aiProvider}
-            onChange={onChangeProvider}
-            options={providerOptions}
-          />
-        </div>
-
-        {hasMessages && onClearMessages && (
-          <LuxuryButton
-            variant="ghost"
-            size="sm"
-            disabled={isAiThinking}
-            onClick={onClearMessages}
-            title="Làm mới hội thoại hiện tại"
-            aria-label="Làm mới hội thoại"
-            className="!min-w-[44px] !px-2.5 sm:!min-w-0 sm:!px-3"
-            leftIcon={<RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />}
-          >
-            <span className="hidden xl:inline">Làm mới</span>
-          </LuxuryButton>
-        )}
-      </div>
+      )}
     </div>
   );
 }

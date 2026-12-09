@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { Lock, Paperclip, Send, Square } from 'lucide-react';
+import { Paperclip, Send, Square } from 'lucide-react';
 import { useLocalVoice } from '../../hooks/useLocalVoice';
 import type { ParsedAttachment } from '../../types/models';
-import { LuxuryButton } from '../ui';
 import { AttachmentChip } from './AttachmentChip';
-import { VoiceDailyBriefButton, VoiceMicButton } from './VoiceControlBar';
+import { VoiceMicButton } from './VoiceControlBar';
 
 export function ChatInputForm({
   companionName,
@@ -19,8 +18,6 @@ export function ChatInputForm({
   onNewSession,
   onTypingChange,
   onSubmitText,
-  isSpeakingBrief = false,
-  onToggleSpeakBrief,
 }: {
   companionName: string;
   disabled: boolean;
@@ -34,8 +31,6 @@ export function ChatInputForm({
   onNewSession?: () => void;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
-  isSpeakingBrief?: boolean;
-  onToggleSpeakBrief?: () => void;
 }) {
   const [draft, setDraft] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -160,88 +155,69 @@ export function ChatInputForm({
         </div>
       )}
 
-      <textarea
-        ref={textareaRef}
-        rows={1}
-        disabled={disabled}
-        value={draft}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        onFocus={() => {
-          window.setTimeout(() => {
-            textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }, 180);
-        }}
-        onChange={(e) => handleDraftChange(e.target.value)}
-        placeholder={
-          disabled
-            ? `${companionName} đang phản hồi...`
-            : pendingAttachment
-              ? `Hỏi về ${pendingAttachment.fileName} hoặc gửi...`
-              : `Nhắn cho ${companionName}, dán ảnh hoặc thả file...`
-        }
-        className="max-h-[132px] min-h-[48px] w-full resize-none bg-transparent px-2 py-2.5 text-sm leading-[1.55] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:py-1.5"
-      />
-      <div className="flex items-center justify-between gap-2 px-1 pt-1">
-        <div className="flex min-w-0 items-center gap-2 text-[11px] text-[var(--text-muted)]">
-          {onPickFile && (
-            <LuxuryButton
-              variant="secondary"
-              size="icon"
-              disabled={disabled || isParsingFile}
-              onClick={() => fileInputRef.current?.click()}
-              title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh lịch (.png, .jpg)"
-              aria-label="Đính kèm tài liệu hoặc ảnh"
-            >
-              <Paperclip className="h-4 w-4" strokeWidth={1.7} />
-            </LuxuryButton>
-          )}
-          <VoiceMicButton
-            isListening={isListening}
-            sttSupported={sttSupported}
-            disabled={disabled}
-            onToggle={toggleListening}
-          />
-          {onToggleSpeakBrief && (
-            <VoiceDailyBriefButton
-              isSpeakingBrief={isSpeakingBrief}
-              disabled={disabled}
-              onToggleBrief={onToggleSpeakBrief}
-            />
-          )}
-          {disabled ? (
-            <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)]">
-              <Lock className="h-3 w-3 shrink-0" />
-              <span className="truncate">Execution Lock đang bật</span>
-            </span>
-          ) : (
-            <span className="hidden truncate sm:inline">Word · Excel · Ảnh · Giọng nói</span>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {disabled && onAbort ? (
-            <LuxuryButton
-              variant="danger"
-              dangerProminent
-              size="sm"
-              onClick={onAbort}
-              leftIcon={<Square className="h-3 w-3 fill-current" />}
-            >
-              Dừng
-            </LuxuryButton>
-          ) : (
-            <LuxuryButton
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={!canSubmit}
-              className="!min-w-[44px] sm:!min-w-[40px]"
-              aria-label="Gửi lệnh cho AI Agent"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </LuxuryButton>
-          )}
-        </div>
+      <div className="flex items-center gap-1.5 px-1">
+        {onPickFile && (
+          <button
+            type="button"
+            disabled={disabled || isParsingFile}
+            onClick={() => fileInputRef.current?.click()}
+            title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh"
+            aria-label="Đính kèm tài liệu hoặc ảnh"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6E655F] transition-colors hover:bg-[#FAF8F5] hover:text-[#1F1B18] disabled:opacity-45"
+          >
+            <Paperclip className="h-4 w-4" strokeWidth={1.8} />
+          </button>
+        )}
+
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          disabled={disabled}
+          value={draft}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          onFocus={() => {
+            window.setTimeout(() => {
+              textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }, 180);
+          }}
+          onChange={(e) => handleDraftChange(e.target.value)}
+          placeholder={
+            disabled
+              ? `${companionName} đang phản hồi...`
+              : pendingAttachment
+                ? `Hỏi về ${pendingAttachment.fileName} hoặc gửi...`
+                : `Nhắn tin cho ${companionName}...`
+          }
+          className="max-h-[120px] min-h-[40px] min-w-0 flex-1 resize-none bg-transparent py-2 text-sm leading-[1.5] text-[#1F1B18] placeholder:text-[#6E655F] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
+        />
+
+        <VoiceMicButton
+          isListening={isListening}
+          sttSupported={sttSupported}
+          disabled={disabled}
+          onToggle={toggleListening}
+        />
+
+        {disabled && onAbort ? (
+          <button
+            type="button"
+            onClick={onAbort}
+            aria-label="Dừng phản hồi"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+          </button>
+        ) : (
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            aria-label="Gửi lệnh cho AI Agent"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B43] text-white shadow-xs transition-colors hover:bg-[#C55B34] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <Send className="h-4 w-4" />
+          </button>
+        )}
       </div>
     </form>
   );

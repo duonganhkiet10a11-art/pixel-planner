@@ -32,22 +32,26 @@ export function getGoldenHourRange(energyPeak: EnergyPeak): {
 
 export function parseRestWindows(note?: string | null): RestWindow[] {
   const windows: RestWindow[] = [];
-  if (!note) return windows;
-  const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
-  for (const m of note.matchAll(rangeRe)) {
-    const start = Number(m[1]) * 60 + Number(m[2] ?? 0);
-    const end = Number(m[3]) * 60 + Number(m[4] ?? 0);
-    if (end > start && start >= 0 && end <= 24 * 60) {
-      windows.push({ start, end, label: `Khung nghỉ (${formatMinutes(start)}–${formatMinutes(end)})` });
+  if (note) {
+    const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
+    for (const m of note.matchAll(rangeRe)) {
+      const start = Number(m[1]) * 60 + Number(m[2] ?? 0);
+      const end = Number(m[3]) * 60 + Number(m[4] ?? 0);
+      if (end > start && start >= 0 && end <= 24 * 60) {
+        windows.push({ start, end, label: `Khung nghỉ (${formatMinutes(start)}–${formatMinutes(end)})` });
+      }
+    }
+    const cutoffRe = /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)/i;
+    const cut = note.match(cutoffRe);
+    if (cut?.[1]) {
+      const start = Number(cut[1]) * 60 + Number(cut[2] ?? 0);
+      if (start >= 0 && start < 24 * 60) {
+        windows.push({ start, end: 24 * 60, label: `Nghỉ sau ${formatMinutes(start)}` });
+      }
     }
   }
-  const cutoffRe = /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)/i;
-  const cut = note.match(cutoffRe);
-  if (cut?.[1]) {
-    const start = Number(cut[1]) * 60 + Number(cut[2] ?? 0);
-    if (start >= 0 && start < 24 * 60) {
-      windows.push({ start, end: 24 * 60, label: `Nghỉ sau ${formatMinutes(start)}` });
-    }
+  if (windows.length === 0) {
+    windows.push({ start: 12 * 60, end: 13 * 60 + 30, label: 'Nghỉ trưa 12:00 – 13:30' });
   }
   return windows;
 }

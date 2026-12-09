@@ -12,7 +12,7 @@ import type { AgentReceipt, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
 import { soundManager } from '../utils/soundManager';
-import { DEFAULT_USER_SETTING, getProfessionOption } from '../utils/professionPrompts';
+import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import {
   persistViewState,
   readGuestEntered,
@@ -26,8 +26,6 @@ import { DashboardModals } from '../components/DashboardModals';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
 import { CompanionChatCard } from '../components/CompanionChatCard';
 import { IosInstallAndPushBanner } from '../components/IosInstallAndPushBanner';
-import { ClockProgressCard } from '../components/dashboard/ClockProgressCard';
-import { ImportantCountdownCard } from '../components/dashboard/ImportantCountdownCard';
 import { LuxuryHeader, type DashboardTab } from '../components/dashboard/LuxuryHeader';
 import { type MobileDockTab } from '../components/dashboard/MobileBottomDock';
 import { MobileFloatingAiBar, MobileModePillBar } from '../components/dashboard/MobileWorkspaceNav';
@@ -42,7 +40,7 @@ const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 export function Dashboard() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const {
-    isConnected, onlineCount, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setMessages, syncNow, highlightTasks,
+    isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setMessages, syncNow, highlightTasks,
   } = useRealtimeSync({ activeSessionId });
   const receiptRestoreRef = useRef<(r: AgentReceipt | null) => void>(() => {});
   const chatSessions = useChatSessions({
@@ -54,7 +52,6 @@ export function Dashboard() {
   const [scheduleViewMode, setScheduleViewMode] = useState<ScheduleViewMode>('timeline');
   const [mobileDockTab, setMobileDockTab] = useState<MobileDockTab>('schedule');
   const [celebrateTrigger, setCelebrateTrigger] = useState(0);
-  const [taskInputTyping, setTaskInputTyping] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [createDateModal, setCreateDateModal] = useState<string | null>(null);
   const [focusTask, setFocusTask] = useState<Task | null>(null);
@@ -79,7 +76,6 @@ export function Dashboard() {
   const activeImportantTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudImportantTasks : importantTasks;
   const activeSettings = (cloud.cloudEnabled ? cloud.cloudSettings : settings) ?? DEFAULT_USER_SETTING;
   const settingsReady = cloud.cloudEnabled ? cloud.settingsLoaded : settings !== null;
-  const professionMeta = getProfessionOption(activeSettings.profession, activeSettings.customRoleTitle);
   const today = useMemo(() => getVietnamToday(), []);
 
   useEffect(() => {
@@ -104,9 +100,9 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    schedulingAi, isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, setLatestReceipt, providerStatus,
+    isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
-    handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleAiScheduleToday, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
+    handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
     cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, syncNow, highlightTasks,
@@ -119,8 +115,7 @@ export function Dashboard() {
   });
   receiptRestoreRef.current = setLatestReceipt;
 
-  const todayTasks = useMemo(() => activeTasks.filter((t) => t.dueDate === today), [activeTasks, today]);
-  const completedToday = todayTasks.filter((t) => t.isCompleted).length;
+  const isWeekFullWidth = activeTab === 'today' && scheduleViewMode === 'week';
 
   const handleHeaderTabChange = (tab: DashboardTab) => {
     setActiveTab(tab);
@@ -178,22 +173,11 @@ export function Dashboard() {
             onChangeTab={handleHeaderTabChange}
             scheduleViewMode={scheduleViewMode}
             onChangeScheduleView={(mode) => { setScheduleViewMode(mode); setActiveTab('today'); }}
-            activeTheme={activeSettings.theme}
-            onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
-            sfxEnabled={activeSettings.sfxEnabled}
-            onToggleSfx={() => void handleUpdateSettings({ sfxEnabled: !activeSettings.sfxEnabled })}
-            isConnected={isConnected}
-            onlineCount={onlineCount}
-            syncStatus={cloud.cloudEnabled ? cloud.syncStatus : isConnected ? 'synced' : 'queued'}
-            professionLabel={professionMeta.shortLabel}
-            workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
             localOnlyLock={Boolean(activeSettings.localOnlyLock)}
-            onOpenOnboarding={() => setOnboardingOpen(true)}
-            onOpenLanding={openLandingView}
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
-          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-24 pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-6">
+          <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-3 pb-24 pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-6">
             <MobileModePillBar activeTab={mobileDockTab} onSelect={handleDockSelect} />
             <IosInstallAndPushBanner />
 
@@ -203,33 +187,35 @@ export function Dashboard() {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, ease: VIEW_EASE }}
-                className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] lg:gap-5"
+                className={isWeekFullWidth ? 'grid grid-cols-1' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] lg:gap-5'}
               >
-                  <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
-                    <CompanionChatCard
-                      vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
-                      companionPersona={activeSettings.companionPersona} userAddressing={activeSettings.userAddressing}
-                      profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
-                      aiProvider={activeSettings.aiProvider} providerStatus={providerStatus}
-                      expandSignal={expandChatSignal} messages={messages}
-                      streamingText={streamingText} followUpChips={followUpChips}
-                      sessions={chatSessions.sessions} activeSessionId={activeSessionId}
-                      celebrateTrigger={celebrateTrigger} externalTyping={taskInputTyping}
-                      isAgentExecuting={isAgentExecuting} agentStage={agentStage} latestReceipt={latestReceipt}
-                      onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
-                      onSelectCompanion={(companionName) => void handleUpdateSettings({ companionName })}
-                      onOpenStudio={() => setOnboardingOpen(true)}
-                      onSendMessage={handleSendMessage} onRegenerateMessage={handleRegenerateMessage}
-                      onEditAndResend={handleEditAndResend}
-                      onSelectSession={chatSessions.selectSession}
-                      onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
-                      onRenameSession={chatSessions.renameSession} onDeleteSession={chatSessions.deleteSession}
-                      onAbortAgent={handleAbortAgent} onUndoAgent={handleUndoAgent} onClearMessages={handleClearMessages}
-                      onBatchAddTasks={handleBatchAddPlanTasks}
-                    />
-                  </div>
+                  {!isWeekFullWidth && (
+                    <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
+                      <CompanionChatCard
+                        vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
+                        companionPersona={activeSettings.companionPersona} userAddressing={activeSettings.userAddressing}
+                        profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
+                        aiProvider={activeSettings.aiProvider} providerStatus={providerStatus}
+                        expandSignal={expandChatSignal} messages={messages}
+                        streamingText={streamingText} followUpChips={followUpChips}
+                        sessions={chatSessions.sessions} activeSessionId={activeSessionId}
+                        celebrateTrigger={celebrateTrigger} externalTyping={false}
+                        isAgentExecuting={isAgentExecuting} agentStage={agentStage} latestReceipt={latestReceipt}
+                        onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
+                        onSelectCompanion={(companionName) => void handleUpdateSettings({ companionName })}
+                        onOpenStudio={() => setOnboardingOpen(true)}
+                        onSendMessage={handleSendMessage} onRegenerateMessage={handleRegenerateMessage}
+                        onEditAndResend={handleEditAndResend}
+                        onSelectSession={chatSessions.selectSession}
+                        onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
+                        onRenameSession={chatSessions.renameSession} onDeleteSession={chatSessions.deleteSession}
+                        onAbortAgent={handleAbortAgent} onUndoAgent={handleUndoAgent} onClearMessages={handleClearMessages}
+                        onBatchAddTasks={handleBatchAddPlanTasks}
+                      />
+                    </div>
+                  )}
 
-                  <div className={`${mobileDockTab === 'schedule' ? 'block' : 'hidden'} min-w-0 space-y-4 lg:block`}>
+                  <div className={`${mobileDockTab === 'schedule' || isWeekFullWidth ? 'block' : 'hidden'} min-w-0 lg:block`}>
                     <TaskListCard
                       tasks={activeTasks} defaultDate={today}
                       profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
@@ -237,15 +223,11 @@ export function Dashboard() {
                       dailyFocusGoal={activeSettings.dailyFocusGoal} dailyBriefingNote={activeSettings.dailyBriefingNote}
                       workStartHour={activeSettings.workStartHour} workEndHour={activeSettings.workEndHour}
                       viewMode={scheduleViewMode} onChangeViewMode={setScheduleViewMode}
-                      schedulingAi={schedulingAi} highlightedTaskIds={highlightedTaskIds}
-                      onAiSchedule={handleAiScheduleToday} onOpenDailyRitual={() => setDailyRitualOpen(true)}
+                      highlightedTaskIds={highlightedTaskIds}
                       onFocusTask={setFocusTask} onQuickCreateDate={(d) => setCreateDateModal(d)}
-                      onTypingChange={setTaskInputTyping}
-                      onCreate={handleCreateTask} onToggle={handleToggleTask} onToggleImportant={handleToggleImportant}
+                      onToggle={handleToggleTask} onToggleImportant={handleToggleImportant}
                       onEdit={setEditingTask} onDelete={handleDeleteTask} onReorder={handleReorderTasks}
                     />
-                    <ClockProgressCard completedCount={completedToday} totalCount={todayTasks.length} />
-                    <ImportantCountdownCard importantTasks={activeImportantTasks} onOpenCalendar={() => handleHeaderTabChange('calendar')} />
                   </div>
                 </motion.main>
               )}

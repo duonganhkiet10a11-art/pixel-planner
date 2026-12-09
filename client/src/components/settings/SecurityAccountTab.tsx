@@ -163,43 +163,63 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         )}
 
         {qrSvg && (
-          <form onSubmit={(e) => void handleEnable2fa(e)} className="grid grid-cols-1 gap-6 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-4 md:grid-cols-[220px_minmax(0,1fr)]">
-            <div className="flex flex-col items-center gap-2.5">
-              <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="Mã QR 2FA Pixel Planner" className="h-44 w-44 rounded-2xl border border-[#E8E2D9] bg-white p-2.5" />
+          <form onSubmit={(e) => void handleEnable2fa(e)} className="grid grid-cols-1 gap-6 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-4 md:grid-cols-[240px_minmax(0,1fr)]">
+            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-[#E8E2D9] bg-white p-3.5">
+              <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="Mã QR 2FA Pixel Planner" className="h-44 w-44 rounded-xl bg-white p-1" />
               {manualKey && (
-                <button
-                  type="button"
-                  onClick={() => { void navigator.clipboard?.writeText(manualKey); setCopiedKey(true); window.setTimeout(() => setCopiedKey(false), 1800); }}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#E8E2D9] bg-white px-3 py-2 text-left text-[11px] hover:border-[#D96B43]"
-                >
-                  <span className="font-mono-num truncate font-semibold text-[#1F1B18]">{manualKey}</span>
-                  {copiedKey ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 shrink-0 text-[#6E655F]" />}
-                </button>
+                <div className="w-full space-y-1 text-left">
+                  <div className="text-[10px] text-[#6E655F]">Khóa thủ công:</div>
+                  <button
+                    type="button"
+                    onClick={() => { void navigator.clipboard?.writeText(manualKey); setCopiedKey(true); window.setTimeout(() => setCopiedKey(false), 1800); }}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] px-2.5 py-2 text-left text-[11px] hover:border-[#D96B43]"
+                  >
+                    <span className="font-mono-num truncate font-semibold text-[#1F1B18]">{manualKey}</span>
+                    {copiedKey ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 shrink-0 text-[#6E655F]" />}
+                  </button>
+                </div>
               )}
             </div>
-            <div className="min-w-0 space-y-3">
-              <div className="text-xs font-bold text-[#1F1B18]">Nhập mã xác thực 6 số</div>
-              <TotpCodeInput value={totpCode} onChange={setTotpCode} />
-              <LuxuryButton type="submit" variant="primary" size="md" loading={busy} data-attr="2fa-confirm-enable">Xác nhận &amp; Bật 2FA</LuxuryButton>
+            <div className="min-w-0 space-y-4">
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-[#1F1B18]">Nhập mã xác thực 6 số</div>
+                <TotpCodeInput value={totpCode} onChange={setTotpCode} />
+              </div>
+              <LuxuryButton type="submit" variant="primary" size="md" loading={busy} data-attr="2fa-confirm-enable">
+                Xác nhận &amp; Bật 2FA
+              </LuxuryButton>
             </div>
           </form>
         )}
 
         {backupCodes && backupCodes.length > 0 && (
-          <div className="space-y-3 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-4" data-attr="2fa-backup-codes-box">
-            <div className="text-xs font-bold text-[#1F1B18]">Mã khôi phục (8 mã dự phòng — mỗi mã chỉ dùng 1 lần):</div>
-            <div className="font-mono-num grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {backupCodes.map((c, i) => (
-                <div key={c} className="rounded-xl border border-[#E8E2D9] bg-white px-2.5 py-2 text-xs font-semibold text-[#1F1B18]">
-                  <span className="mr-1.5 text-[#6E655F]">{i + 1}.</span>{c}
-                </div>
-              ))}
+          <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-4 md:grid-cols-[220px_minmax(0,1fr)]" data-attr="2fa-backup-codes-box">
+            <div className="flex flex-col justify-between rounded-2xl border border-[#E8E2D9] bg-white p-3.5 text-xs">
+              <div className="space-y-1">
+                <div className="font-bold text-emerald-700">2FA TOTP đã kích hoạt</div>
+                <p className="text-[11px] leading-relaxed text-[#6E655F]">
+                  Lưu 8 mã khôi phục ở nơi an toàn. Mỗi mã chỉ sử dụng một lần khi mất điện thoại.
+                </p>
+              </div>
+              <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                <Check className="h-3 w-3" /> Đã bảo vệ
+              </span>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <LuxuryButton variant="secondary" size="sm" onClick={() => { void navigator.clipboard?.writeText(backupCodes.join('\n')); setCopiedCodes(true); window.setTimeout(() => setCopiedCodes(false), 1800); }} leftIcon={copiedCodes ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}>
-                {copiedCodes ? 'Đã chép' : 'Sao chép'}
-              </LuxuryButton>
-              <LuxuryButton variant="primary" size="sm" onClick={handleDownloadBackupTxt} leftIcon={<Download className="h-3.5 w-3.5" />}>Tải .txt</LuxuryButton>
+            <div className="space-y-3">
+              <div className="text-xs font-bold text-[#1F1B18]">Mã khôi phục (8 mã dự phòng):</div>
+              <div className="font-mono-num grid grid-cols-2 gap-2">
+                {backupCodes.map((c, i) => (
+                  <div key={c} className="rounded-xl border border-[#E8E2D9] bg-white px-2.5 py-2 text-xs font-semibold text-[#1F1B18]">
+                    <span className="mr-1.5 text-[#6E655F]">{i + 1}.</span>{c}
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <LuxuryButton variant="secondary" size="sm" onClick={() => { void navigator.clipboard?.writeText(backupCodes.join('\n')); setCopiedCodes(true); window.setTimeout(() => setCopiedCodes(false), 1800); }} leftIcon={copiedCodes ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}>
+                  {copiedCodes ? 'Đã chép' : 'Sao chép'}
+                </LuxuryButton>
+                <LuxuryButton variant="primary" size="sm" onClick={handleDownloadBackupTxt} leftIcon={<Download className="h-3.5 w-3.5" />}>Tải .txt</LuxuryButton>
+              </div>
             </div>
           </div>
         )}
@@ -248,7 +268,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       </BentoCard>
 
       {/* Danger Zone */}
-      <BentoCard hoverable={false} className="space-y-4 !border-[#FECACA] !bg-[#FEF2F2]">
+      <BentoCard hoverable={false} className="space-y-4 !border-[#F5C2BE] !bg-[#FDF3F2]">
         <div className="flex items-center gap-2.5">
           <ShieldAlert className="h-5 w-5 text-rose-600" strokeWidth={1.7} />
           <div>
