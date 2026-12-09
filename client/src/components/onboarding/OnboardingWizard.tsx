@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, FileDown, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, FileDown, X } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 import type { UserSetting } from '../../types/models';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { LuxuryButton } from '../ui';
@@ -116,9 +117,7 @@ export function OnboardingWizard({
         >
           <div className="flex shrink-0 items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
-                <Sparkles className="h-4 w-4" strokeWidth={1.6} />
-              </div>
+              <BrandLogo size="lg" />
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
                   Bước {step} / 4 · Thiết lập AI Cá nhân hóa

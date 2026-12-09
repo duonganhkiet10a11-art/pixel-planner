@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Download, Maximize2, Pause, Play, Sparkles } from 'lucide-react';
+import { Download, Maximize2, Pause, Play } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 import { BentoCard, LuxuryButton } from '../ui';
 
 const VIDEO_CHAPTERS = [
@@ -116,9 +117,7 @@ export function PortfolioVideoShowcase() {
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-                <Sparkles className="h-6 w-6" strokeWidth={1.6} />
-              </span>
+              <BrandLogo size="lg" className="h-12 w-12" />
               <div className="font-display text-base font-bold text-[var(--text-primary)]">
                 Video giới thiệu Pixel Planner
               </div>

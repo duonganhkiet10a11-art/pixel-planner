@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Eye, EyeOff, Lock, Mail, Sparkles, User, X } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User, X } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 import { mapFirebaseAuthError, useAuth } from '../../contexts/AuthContext';
 import { ShimmerButton } from '../ui';
 
@@ -123,9 +124,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
-                <Sparkles className="h-4 w-4" strokeWidth={1.6} />
-              </div>
+              <BrandLogo size="lg" />
               <div>
                 <h2 id="auth-modal-title" className="font-display text-lg font-bold text-[var(--text-primary)]">
                   Đồng bộ Pixel Planner

@@ -5,8 +5,8 @@ import {
   FileDown,
   LogIn,
   Smartphone,
-  Sparkles,
 } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme, Profession } from '../../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../../utils/analytics';
@@ -84,9 +84,7 @@ export function LandingShowcase({
       <header className="sticky top-0 z-40 w-full border-b border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] backdrop-blur-xl">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:h-16 sm:px-6 lg:px-8">
           <div className="flex min-w-0 shrink items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
-              <Sparkles className="h-4 w-4" strokeWidth={1.7} />
-            </div>
+            <BrandLogo size="sm" />
             <span className="font-display truncate text-sm font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
               Pixel Planner
             </span>

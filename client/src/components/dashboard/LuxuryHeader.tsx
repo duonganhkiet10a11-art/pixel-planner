@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { BookOpen, Briefcase, CalendarDays, ListTodo, MoonStar, ShieldCheck, SlidersHorizontal, Sparkles, Timer, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Briefcase, CalendarDays, ListTodo, MoonStar, ShieldCheck, SlidersHorizontal, Timer, Volume2, VolumeX } from 'lucide-react';
+import { BrandLogo } from '../common/BrandLogo';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -63,9 +64,7 @@ export function LuxuryHeader({
       <div className="mx-auto flex h-12 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:h-14 sm:px-6 lg:px-8">
         {/* Left: Minimal Brand & Workspace Role */}
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.6} />
-          </div>
+          <BrandLogo size="xs" />
           <span className="font-display shrink-0 whitespace-nowrap text-[13px] font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-base">
             Pixel Planner
           </span>

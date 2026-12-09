@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import Lenis from 'lenis';
-import { Sparkles } from 'lucide-react';
+import { BrandLogo } from '../components/common/BrandLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { getStoredSessionId, useChatSessions } from '../hooks/useChatSessions';
 import { useFirestoreSync } from '../hooks/useFirestoreSync';
@@ -138,9 +138,7 @@ export function Dashboard() {
   return isAuthInitializing && viewMode === 'auto' ? (
         <motion.div key="auth-splash" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: VIEW_EASE }} className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
           <div className="luxury-glass flex items-center gap-3 rounded-3xl px-5 py-3.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
-              <Sparkles className="h-4 w-4 animate-pulse" strokeWidth={1.6} />
-            </span>
+            <BrandLogo size="md" className="animate-pulse" />
             <div>
               <div className="font-display text-sm font-bold text-[var(--text-primary)]">Pixel Planner</div>
               <div className="text-xs text-[var(--text-muted)]">Đang khôi phục phiên làm việc...</div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { LuxuryButton } from '../ui';
 import type { LegalModalTab } from './LegalInfoModal';
 
@@ -32,9 +32,7 @@ export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'work
     <div className={spacingClass}>
       <footer className="flex flex-col gap-3 border-t border-[#E8E2D9] pt-5 md:flex-row md:items-center md:justify-between">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.7} />
-          </span>
+          <BrandLogo size="xs" />
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             <strong className="font-semibold text-[var(--text-primary)]">Pixel Planner</strong>
             <span className="mx-1.5 text-[var(--text-muted)]">·</span>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Copy, Download, MonitorDown, PlusSquare, Share, X } from 'lucide-react';
 import { LuxuryButton } from '../ui';
+import { BrandLogo } from '../common/BrandLogo';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -122,11 +123,7 @@ export function PwaInstallControl() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <img
-                    src="/icons/apple-touch-icon.png?v=2"
-                    alt="Pixel Planner Icon"
-                    className="h-11 w-11 shrink-0 rounded-2xl border border-[var(--border-hairline)] shadow-xs"
-                  />
+                  <BrandLogo size="lg" className="h-11 w-11 rounded-2xl" />
                   <div>
                     <h2
                       id="pwa-install-title"
