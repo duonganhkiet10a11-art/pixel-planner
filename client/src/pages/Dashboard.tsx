@@ -190,7 +190,7 @@ export function Dashboard() {
                 className={isWeekFullWidth ? 'grid grid-cols-1' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] lg:gap-5'}
               >
                   {!isWeekFullWidth && (
-                    <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-18 lg:block`}>
+                    <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-16 lg:block`}>
                       <CompanionChatCard
                         vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
                         companionPersona={activeSettings.companionPersona} userAddressing={activeSettings.userAddressing}

@@ -24,6 +24,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onBatchAddTasks,
   speakingId = null,
   onToggleSpeak,
+  receiptKey = '',
 }: {
   messages: ChatMessage[];
   streamingText?: string;
@@ -37,15 +38,17 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
   speakingId?: string | null;
   onToggleSpeak?: (id: string, text: string) => void;
+  receiptKey?: string;
 }) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages.length, messages[messages.length - 1]?.id, streamingText]);
+    const el = scrollContainerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [messages.length, messages[messages.length - 1]?.id, streamingText, receiptKey]);
 
   const handleCopy = (id: string, text: string) => {
     void navigator.clipboard?.writeText(text).then(() => {
@@ -64,7 +67,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   const showFollowUps = !disabled && !streamingText && lastMsg?.role === 'assistant' && followUpChips.length > 0;
 
   return (
-    <div data-lenis-prevent className="mobile-scroll-touch min-h-[260px] flex-1 space-y-3.5 overflow-y-auto pr-1 lg:min-h-[380px]">
+    <div ref={scrollContainerRef} data-lenis-prevent className="mobile-scroll-touch min-h-0 flex-1 space-y-3.5 overflow-y-auto pb-2 pr-1">
       {messages.length === 0 && !streamingText && (
         <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-4 text-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
@@ -246,7 +249,6 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           ))}
         </div>
       )}
-      <div ref={endRef} />
     </div>
   );
 });

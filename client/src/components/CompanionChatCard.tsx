@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Cloud, Sparkles, UploadCloud, User } from 'lucide-react';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
@@ -12,101 +12,71 @@ import { AgentActionReceipt, AgentStepperBanner } from './companion/AgentConsole
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
 import type { PlanTaskCandidate } from './companion/ResearchSourceCard';
-import { BentoCard } from './ui';
 
 interface CompanionChatCardProps {
-  vibe?: AIVibe;
-  companionName: string;
-  companionPersona?: string;
-  userAddressing?: string;
-  profession?: Profession;
-  customRoleTitle?: string | null;
-  aiProvider: AIProvider;
-  providerStatus: AiProviderStatusMap;
-  expandSignal?: number;
-  messages: ChatMessage[];
-  streamingText?: string;
-  followUpChips?: string[];
-  sessions: ChatSession[];
-  activeSessionId: string | null;
-  celebrateTrigger: number;
-  externalTyping?: boolean;
-  isAgentExecuting: boolean;
-  agentStage: AgentStage;
-  latestReceipt: AgentReceipt | null;
-  onChangeProvider: (provider: AIProvider) => Promise<void>;
-  onSelectCompanion?: (name: string) => void;
-  onOpenStudio: () => void;
-  onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
+  vibe?: AIVibe; companionName: string; companionPersona?: string; userAddressing?: string;
+  profession?: Profession; customRoleTitle?: string | null; aiProvider: AIProvider; providerStatus: AiProviderStatusMap;
+  expandSignal?: number; messages: ChatMessage[]; streamingText?: string; followUpChips?: string[];
+  sessions: ChatSession[]; activeSessionId: string | null; celebrateTrigger: number; externalTyping?: boolean;
+  isAgentExecuting: boolean; agentStage: AgentStage; latestReceipt: AgentReceipt | null;
+  onChangeProvider: (provider: AIProvider) => Promise<void>; onSelectCompanion?: (name: string) => void;
+  onOpenStudio: () => void; onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
   onEditAndResend: (userMessageId: string, nextContent: string) => Promise<void>;
-  onSelectSession: (id: string) => Promise<void>;
-  onCreateSession: () => Promise<void>;
-  onRenameSession: (id: string, title: string) => Promise<void>;
-  onDeleteSession: (id: string) => Promise<void>;
-  onAbortAgent: () => Promise<void>;
-  onUndoAgent: () => Promise<void>;
-  onClearMessages: () => Promise<void>;
+  onSelectSession: (id: string) => Promise<void>; onCreateSession: () => Promise<void>;
+  onRenameSession: (id: string, title: string) => Promise<void>; onDeleteSession: (id: string) => Promise<void>;
+  onAbortAgent: () => Promise<void>; onUndoAgent: () => Promise<void>; onClearMessages: () => Promise<void>;
   onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
 }
 
-const COMPANION_PILLS = [
-  { name: 'An', Icon: User },
-  { name: 'Claude', Icon: Sparkles },
-  { name: 'Mây', Icon: Cloud },
-] as const;
+const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const;
 
 export function CompanionChatCard({
-  companionName,
-  profession,
-  customRoleTitle,
-  aiProvider,
-  providerStatus,
-  messages,
-  streamingText = '',
-  followUpChips = [],
-  sessions,
-  activeSessionId,
-  celebrateTrigger,
-  externalTyping = false,
-  isAgentExecuting,
-  agentStage,
-  latestReceipt,
-  onChangeProvider,
-  onSelectCompanion,
-  onOpenStudio,
-  onSendMessage,
-  onRegenerateMessage,
-  onEditAndResend,
-  onSelectSession,
-  onCreateSession,
-  onRenameSession,
-  onDeleteSession,
-  onAbortAgent,
-  onUndoAgent,
-  onClearMessages,
-  onBatchAddTasks,
+  companionName, profession, customRoleTitle, aiProvider, providerStatus, messages,
+  streamingText = '', followUpChips = [], sessions, activeSessionId, celebrateTrigger,
+  externalTyping = false, isAgentExecuting, agentStage, latestReceipt,
+  onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
+  onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
+  onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks,
 }: CompanionChatCardProps) {
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [showChipsOverride, setShowChipsOverride] = useState(false);
   const [historyDesktopOpen, setHistoryDesktopOpen] = useState(false);
   const [historyMobileOpen, setHistoryMobileOpen] = useState(false);
+  const [focusInputSignal, setFocusInputSignal] = useState(0);
+  const prevBusyRef = useRef(isAgentExecuting);
   const professionMeta = getProfessionOption(profession, customRoleTitle);
   const displayName = companionName.trim() || 'An';
   const hasUserStarted = messages.some((m) => m.role === 'user');
   const showChips = !hasUserStarted || showChipsOverride;
   const { speakingId, speak } = useLocalVoice();
 
-  const {
-    pendingAttachment,
-    isParsingFile,
-    parsingFileName,
-    attachmentError,
-    isDragActive,
-    processSelectedFile,
-    clearAttachment,
-    dragHandlers,
-  } = useChatAttachment({ activeSessionId, disabled: isAgentExecuting });
+  useEffect(() => {
+    if (prevBusyRef.current && !isAgentExecuting) {
+      setFocusInputSignal((n) => n + 1);
+    }
+    prevBusyRef.current = isAgentExecuting;
+  }, [isAgentExecuting]);
+
+  const handleBatchApply = async (tasks: PlanTaskCandidate[]) => {
+    if (!onBatchAddTasks) return;
+    try {
+      await onBatchAddTasks(tasks);
+    } finally {
+      setFocusInputSignal((n) => n + 1);
+    }
+  };
+
+  const handleUndo = async () => {
+    try {
+      await onUndoAgent();
+    } finally {
+      setFocusInputSignal((n) => n + 1);
+    }
+  };
+
+  const { pendingAttachment, isParsingFile, parsingFileName, attachmentError, isDragActive, processSelectedFile, clearAttachment, dragHandlers } =
+    useChatAttachment({ activeSessionId, disabled: isAgentExecuting });
 
   const sendText = async (text: string) => {
     const trimmed = text.trim();
@@ -136,12 +106,11 @@ export function CompanionChatCard({
   };
 
   return (
-    <BentoCard
-      hoverable={false}
-      spotlight={false}
-      padding="none"
+    <section
+      aria-label="AI Companion Studio"
+      data-attr="companion-studio-card"
       {...dragHandlers}
-      className="relative flex min-h-[540px] min-w-0 max-w-full flex-col gap-3 overflow-hidden !rounded-3xl !border-[#E8E2D9] !bg-white p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-5 lg:h-[calc(100dvh-6.5rem)] lg:min-h-[600px]"
+      className="relative flex h-[calc(100dvh-10.5rem)] max-h-[calc(100dvh-10.5rem)] min-h-[400px] w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-3xl border border-[#E8E2D9] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-5 lg:h-[calc(100dvh-108px)] lg:max-h-[calc(100dvh-108px)]"
     >
       {isDragActive && (
         <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#D96B43] bg-[#F5EAE2]/90 px-6 text-center backdrop-blur-xs">
@@ -158,7 +127,7 @@ export function CompanionChatCard({
       )}
 
       {/* Top Header: Editorial Title + Overflow Menu + 3 AI Personality Pills */}
-      <div className="space-y-2.5 border-b border-[#EFE9E1] pb-3">
+      <div className="shrink-0 space-y-2.5 border-b border-[#EFE9E1] pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-editorial text-xl font-semibold text-[#1F1B18] sm:text-2xl">
@@ -209,7 +178,7 @@ export function CompanionChatCard({
         )}
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
         <ChatHistoryDrawer
           openDesktop={historyDesktopOpen}
           openMobile={historyMobileOpen}
@@ -223,7 +192,7 @@ export function CompanionChatCard({
           onDeleteSession={onDeleteSession}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <ChatMessageStream
             messages={messages}
             streamingText={streamingText}
@@ -231,18 +200,20 @@ export function CompanionChatCard({
             companionName={displayName}
             greeting={professionMeta.greeting}
             disabled={isAgentExecuting}
+            receiptKey={latestReceipt?.id ?? ''}
             onRegenerate={handleRegenerate}
             onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
             onQuickPrompt={(txt) => void sendText(txt)}
-            onBatchAddTasks={onBatchAddTasks}
+            onBatchAddTasks={handleBatchApply}
             speakingId={speakingId}
             onToggleSpeak={(id, text) => speak(text, id)}
           />
 
-          <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
-          <AgentActionReceipt receipt={latestReceipt} disabled={isAgentExecuting} onUndo={() => void onUndoAgent()} />
+          {/* Pinned Footer: Action Receipt + Quick Chips + Always-Visible Composer */}
+          <div className="shrink-0 space-y-2 border-t border-[#E8E2D9] bg-white pt-2.5">
+            <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
+            <AgentActionReceipt receipt={latestReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} />
 
-          <div className="space-y-2 pt-0.5">
             {showChips ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 {professionMeta.promptChips.map((chip) => (
@@ -262,7 +233,7 @@ export function CompanionChatCard({
                 <button
                   type="button"
                   onClick={() => setShowChipsOverride(true)}
-                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B43] hover:underline"
+                  className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B43] hover:underline"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Gợi ý lệnh nhanh</span>
@@ -273,6 +244,7 @@ export function CompanionChatCard({
             <ChatInputForm
               companionName={displayName}
               disabled={isAgentExecuting}
+              autoFocusSignal={focusInputSignal}
               pendingAttachment={pendingAttachment}
               isParsingFile={isParsingFile}
               parsingFileName={parsingFileName}
@@ -287,6 +259,6 @@ export function CompanionChatCard({
           </div>
         </div>
       </div>
-    </BentoCard>
+    </section>
   );
 }

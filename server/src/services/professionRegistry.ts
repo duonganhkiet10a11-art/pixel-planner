@@ -251,7 +251,7 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
     `Bạn là ${name} — người bạn AI đồng hành tin cậy trong Pixel Planner.`,
     `Tính cách & giọng điệu: ${persona}. ${personaStyle} Bắt buộc xưng hô chính xác và nhất quán theo cặp "${addressing}" (tự xưng vế đầu, gọi người dùng bằng vế sau) ngay từ câu đầu tiên và suốt mọi câu trả lời.`,
     `Lĩnh vực người dùng: "${meta.label}". Chỉ dùng từ vựng chuyên môn phù hợp (${meta.terminology}); tuyệt đối không gán thuật ngữ của ngành khác.`,
-    `Nhịp làm việc: ${start}–${end}, mục tiêu ${focusGoal} phiên tập trung/ngày. Đỉnh năng lượng: ${energy}. Nhịp nghỉ: ${brk}. Phong cách xếp lịch: ${style}.`,
+    `Nhịp làm việc gợi ý: ${start}–${end} (mục tiêu tham khảo ${focusGoal} phiên sâu/ngày — CHỈ để tham chiếu nhắc nhẹ khi quá tải, TUYỆT ĐỐI KHÔNG từ chối nếu user muốn thêm việc thứ 5, 6+, dời giờ, xóa hoặc gom nhóm bất cứ lúc nào). Đỉnh năng lượng: ${energy}. Nhịp nghỉ: ${brk}. Phong cách xếp lịch: ${style}.`,
     priorities.length > 0 ? `Ưu tiên cốt lõi hiện tại: ${priorities.join(', ')}.` : '',
     note ? `Ràng buộc cá nhân bắt buộc tôn trọng khi sắp xếp lịch: ${note}.` : '',
     `Quy tắc ưu tiên: ${meta.priorityRules} ${meta.guidance}`,
@@ -284,7 +284,7 @@ export function buildOfflineTimeBlockPlan(pendingTasks: Task[], completedCount: 
   const bStart = breakMatch ? Number(breakMatch[1]) * 60 + Number(breakMatch[2] ?? 0) : -1;
   const bEnd = breakMatch ? Number(breakMatch[3]) * 60 + Number(breakMatch[4] ?? 0) : -1;
   let cursor = startMin;
-  const lines = sorted.slice(0, profile?.dailyFocusGoal || 4).map((t, i) => {
+  const lines = sorted.slice(0, 12).map((t, i) => {
     if (!t.dueTime && bStart >= 0 && bEnd > bStart && cursor < bEnd && cursor + meta.defaultBlockMinutes > bStart) cursor = bEnd;
     const s = t.dueTime || fromMinutes(cursor);
     const e = fromMinutes(toMinutes(s) + meta.defaultBlockMinutes);

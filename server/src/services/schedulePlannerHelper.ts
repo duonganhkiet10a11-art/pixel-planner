@@ -5,24 +5,28 @@ export function parseBlockedRanges(note?: string | null): {
   hardCutoff?: number;
 } {
   const blocked: Array<[number, number]> = [];
-  if (!note) return { blocked };
-  const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
-  for (const m of note.matchAll(rangeRe)) {
-    const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
-    const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
-    if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
+  if (note) {
+    const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
+    for (const m of note.matchAll(rangeRe)) {
+      const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
+      const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
+      if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
+    }
+    const cutoffRe =
+      /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|hạn chế)(?!\s*(?:[-–—~]|đến|tới))|(?:không|ngừng|hạn chế)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?(?!\s*(?:[-–—~]|đến|tới))/i;
+    const cutoffMatch = note.match(cutoffRe);
+    const ch = cutoffMatch?.[1] ?? cutoffMatch?.[3];
+    const cm = cutoffMatch?.[2] ?? cutoffMatch?.[4];
+    const hardCutoff = ch ? Number(ch) * 60 + Number(cm ?? 0) : undefined;
+    if (hardCutoff !== undefined && hardCutoff >= 0 && hardCutoff < 24 * 60) {
+      blocked.push([hardCutoff, 24 * 60]);
+    }
+    if (blocked.length === 0) blocked.push([12 * 60, 13 * 60 + 30]);
+    blocked.sort((a, b) => a[0] - b[0]);
+    return { blocked, hardCutoff };
   }
-  const cutoffRe =
-    /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|hạn chế)(?!\s*(?:[-–—~]|đến|tới))|(?:không|ngừng|hạn chế)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?(?!\s*(?:[-–—~]|đến|tới))/i;
-  const cutoffMatch = note.match(cutoffRe);
-  const ch = cutoffMatch?.[1] ?? cutoffMatch?.[3];
-  const cm = cutoffMatch?.[2] ?? cutoffMatch?.[4];
-  const hardCutoff = ch ? Number(ch) * 60 + Number(cm ?? 0) : undefined;
-  if (hardCutoff !== undefined && hardCutoff >= 0 && hardCutoff < 24 * 60) {
-    blocked.push([hardCutoff, 24 * 60]);
-  }
-  blocked.sort((a, b) => a[0] - b[0]);
-  return { blocked, hardCutoff };
+  blocked.push([12 * 60, 13 * 60 + 30]);
+  return { blocked };
 }
 
 export function resolveCadence(

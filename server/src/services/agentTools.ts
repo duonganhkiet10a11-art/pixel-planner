@@ -67,8 +67,8 @@ export const AGENT_TOOL_DEFINITIONS = [
   },
   {
     name: 'reschedule_tasks',
-    description: 'Time-blocking tự động theo energyPeak, breakPreference, planningStyle và dailyBriefingNote.',
-    parameters: { type: 'object', properties: { dueDate: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } } } },
+    description: 'Time-blocking tự động hoặc dời công việc sang giờ cụ thể (scheduledTime HH:mm).',
+    parameters: { type: 'object', properties: { dueDate: { type: 'string' }, scheduledTime: { type: 'string' }, titles: { type: 'array', items: { type: 'string' } }, taskIds: { type: 'array', items: { type: 'string' } } } },
   },
   {
     name: 'complete_tasks',
@@ -124,7 +124,7 @@ async function ensureSnapshot(ctx: AgentExecutionContext, label: string): Promis
 /** Context-aware Time-blocking using energyPeak, breakPreference, planningStyle, and dailyBriefingNote. */
 export async function runTimeBlockSchedule(
   ctx: AgentExecutionContext,
-  args: { dueDate?: string; titles?: string[]; taskIds?: string[] }
+  args: { dueDate?: string; scheduledTime?: string; titles?: string[]; taskIds?: string[] }
 ): Promise<ExecutedAction> {
   const targetDate = args.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(args.dueDate) ? args.dueDate : ctx.today;
   const meta = getProfessionMeta(ctx.profile);
@@ -140,7 +140,7 @@ export async function runTimeBlockSchedule(
   await ensureSnapshot(ctx, `reschedule:${targetDate}`);
   const weight: Record<string, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
   const sorted = [...candidates].sort((a, b) => ((weight[b.priority] ?? 2) - (weight[a.priority] ?? 2)) || a.orderIndex - b.orderIndex);
-  const toSchedule = ctx.profile.planningStyle === 'TOP_3_PRIORITY' ? sorted.slice(0, 3) : sorted;
+  const toSchedule = sorted;
 
   const { block: baseBlock, gap: baseGap } = resolveCadence(ctx.profile, meta.defaultBlockMinutes, meta.defaultBreakMinutes);
   const candidateIds = new Set(toSchedule.map((c) => c.id));
@@ -163,11 +163,14 @@ export async function runTimeBlockSchedule(
   }
 
   const [peakStart, peakEnd] = getEnergyPeakWindow(ctx.profile.energyPeak, startMin, endMin);
+  const explicitTargetMin = isValidTime(args.scheduledTime) ? toMinutes(args.scheduledTime) : null;
   const slots: Array<{ id: string; title: string; dueTime: string }> = [];
   await prisma.$transaction(async (tx) => {
     for (let i = 0; i < toSchedule.length; i += 1) {
       const taskDur = inferTaskDuration(toSchedule[i].title, toSchedule[i].description, block);
-      const startHint = resolveEnergyCursor(toSchedule[i].priority, peakStart, peakEnd, startMin, endMin, taskDur);
+      const startHint = explicitTargetMin !== null
+        ? explicitTargetMin
+        : resolveEnergyCursor(toSchedule[i].priority, peakStart, peakEnd, startMin, endMin, taskDur);
       const slot = findFreeTimeSlot(startHint, taskDur, blocked, fixedOccupied, gap, startMin, endMin);
       const dueTime = fromMinutes(slot);
       await tx.task.update({ where: { id: toSchedule[i].id }, data: { dueTime, reminderAt: buildVietnamReminderDate(targetDate, dueTime), orderIndex: i } });

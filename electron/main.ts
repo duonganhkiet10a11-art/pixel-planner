@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createAppTray, resolveResourcePath, type ElectronWindowBasic } from './trayHelper';
+import { initDesktopAutoUpdater } from './updaterHelper';
 
 interface ElectronModuleLike {
   app: {
@@ -156,6 +157,13 @@ if (!electron.app.requestSingleInstanceLock()) {
     attachChromiumOfflineFirewall();
     createMainWindow();
     createAppTray(electron, () => mainWindow, () => { isQuitting = true; });
+    initDesktopAutoUpdater(
+      electron.app.isPackaged,
+      () => offlineLockActive,
+      () => mainWindow,
+      electron.ipcMain,
+      () => { isQuitting = true; }
+    );
     electron.globalShortcut.register('CommandOrControl+Shift+Space', () => {
       if (!mainWindow) return;
       if (mainWindow.isVisible()) mainWindow.hide();

@@ -18,6 +18,7 @@ export function ChatInputForm({
   onNewSession,
   onTypingChange,
   onSubmitText,
+  autoFocusSignal = 0,
 }: {
   companionName: string;
   disabled: boolean;
@@ -31,8 +32,10 @@ export function ChatInputForm({
   onNewSession?: () => void;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
+  autoFocusSignal?: number;
 }) {
   const [draft, setDraft] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -94,7 +97,13 @@ export function ChatInputForm({
     if (hasText) typingTimeoutRef.current = window.setTimeout(() => setTypingState(false), 900);
   };
 
-  const canSubmit = !disabled && !isParsingFile && (draft.trim().length > 0 || Boolean(pendingAttachment));
+  useEffect(() => {
+    if (autoFocusSignal > 0 && !disabled && !submitting) {
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }, [autoFocusSignal, disabled, submitting]);
+
+  const canSubmit = !disabled && !submitting && !isParsingFile && (draft.trim().length > 0 || Boolean(pendingAttachment));
 
   const submitNow = async () => {
     const trimmed = draft.trim();
@@ -102,8 +111,14 @@ export function ChatInputForm({
     const textToSend = trimmed || `Phân tích tài liệu "${pendingAttachment?.fileName ?? 'đính kèm'}" và trích xuất đầu việc quan trọng.`;
     setDraft('');
     setTypingState(false);
+    setSubmitting(true);
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
-    await onSubmitText(textToSend);
+    try {
+      await onSubmitText(textToSend);
+    } finally {
+      setSubmitting(false);
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    }
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -155,7 +170,7 @@ export function ChatInputForm({
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 px-1">
+      <div className="flex items-center gap-1 px-0.5 sm:gap-1.5 sm:px-1">
         {onPickFile && (
           <button
             type="button"
@@ -163,7 +178,7 @@ export function ChatInputForm({
             onClick={() => fileInputRef.current?.click()}
             title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh"
             aria-label="Đính kèm tài liệu hoặc ảnh"
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6E655F] transition-colors hover:bg-[#FAF8F5] hover:text-[#1F1B18] disabled:opacity-45"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6E655F] transition-colors hover:bg-[#FAF8F5] hover:text-[#1F1B18] disabled:opacity-45 sm:h-10 sm:w-10"
           >
             <Paperclip className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -177,19 +192,21 @@ export function ChatInputForm({
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           onFocus={() => {
-            window.setTimeout(() => {
-              textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }, 180);
+            if (window.innerWidth < 1024) {
+              window.setTimeout(() => {
+                textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }, 180);
+            }
           }}
           onChange={(e) => handleDraftChange(e.target.value)}
           placeholder={
             disabled
-              ? `${companionName} đang phản hồi...`
+              ? `${companionName} đang trả lời...`
               : pendingAttachment
-                ? `Hỏi về ${pendingAttachment.fileName} hoặc gửi...`
-                : `Nhắn tin cho ${companionName}...`
+                ? `Hỏi về ${pendingAttachment.fileName}...`
+                : `Nhắn cho ${companionName}...`
           }
-          className="max-h-[120px] min-h-[40px] min-w-0 flex-1 resize-none bg-transparent py-2 text-sm leading-[1.5] text-[#1F1B18] placeholder:text-[#6E655F] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65"
+          className="max-h-[120px] min-h-[38px] min-w-0 flex-1 resize-none bg-transparent py-2 text-[13px] leading-[1.45] text-[#1F1B18] placeholder:truncate placeholder:text-[#6E655F] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:text-sm"
         />
 
         <VoiceMicButton
@@ -204,7 +221,7 @@ export function ChatInputForm({
             type="button"
             onClick={onAbort}
             aria-label="Dừng phản hồi"
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700 sm:h-10 sm:w-10"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
           </button>
@@ -213,7 +230,7 @@ export function ChatInputForm({
             type="submit"
             disabled={!canSubmit}
             aria-label="Gửi lệnh cho AI Agent"
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B43] text-white shadow-xs transition-colors hover:bg-[#C55B34] disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B43] text-white shadow-xs transition-colors hover:bg-[#C55B34] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:w-10"
           >
             <Send className="h-4 w-4" />
           </button>

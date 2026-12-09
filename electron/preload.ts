@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('pixelDesktop', {
   isDesktop: true,
   getOfflineLock: () => ipcRenderer.invoke('offline-lock:get'),
   setOfflineLock: (enabled: boolean) => ipcRenderer.invoke('offline-lock:set', Boolean(enabled)),
+  installUpdate: () => ipcRenderer.invoke('app-update:install'),
+  onUpdateStatus: (cb: (payload: { status: string; version?: string }) => void) => {
+    const handler = (_e: unknown, payload: unknown) => cb(payload as { status: string; version?: string });
+    ipcRenderer.on('pixel:update-status', handler);
+    return () => ipcRenderer.removeListener('pixel:update-status', handler);
+  },
   onTrayAction: (cb: (action: string) => void) => {
     const handler = (_e: unknown, action: unknown) => cb(String(action));
     ipcRenderer.on('pixel:tray-action', handler);

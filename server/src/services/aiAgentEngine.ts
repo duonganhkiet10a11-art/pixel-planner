@@ -78,7 +78,7 @@ function buildAgentInstruction(
   webSources: WebSourceDoc[] = [],
   ragSection = ''
 ): string {
-  const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 12);
+  const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 24);
   const taskLines = pruned.length === 0
     ? 'Chưa có công việc nào hôm nay.'
     : pruned.map((t) => `- [${t.id.slice(0, 6)}] ${t.title} (${t.priority}, ${t.dueTime ?? '--:--'}, ${t.isCompleted ? 'XONG' : 'CHỜ'})`).join('\n');
@@ -86,9 +86,9 @@ function buildAgentInstruction(
   const sections = [
     UNTRUSTED_DATA_SYSTEM_RULE,
     buildDynamicSystemPrompt(vibe, profile),
-    'Công cụ lịch: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed. Gọi tool khi user yêu cầu thao tác lịch; không gọi tool nếu chỉ hỏi đáp/tâm sự. Khi thêm cuộc họp/hẹn giờ cố định (vd 14:00–16:00), truyền scheduledTime, durationMinutes và fixed=true để tự dời các việc bị trùng. Nếu ngày quá tải, cảnh báo rõ và đề xuất dời bớt sang ngày mai.',
+    'Công cụ lịch: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed. Gọi tool khi user yêu cầu thao tác lịch; không gọi tool nếu chỉ hỏi đáp/tâm sự. KHÔNG giới hạn 4 việc/ngày: luôn cho phép tạo việc thứ 5, 6+, dời giờ, xóa hoặc gom nhóm theo yêu cầu. Khi thêm cuộc họp/hẹn giờ cố định (vd 14:00–16:00), truyền scheduledTime, durationMinutes và fixed=true để tự dời các việc bị trùng. Nếu tổng thời lượng vượt giờ khả dụng, chỉ nhắc nhẹ nhưng vẫn thực thi hoặc xuất đề xuất để người dùng chủ động quyết định.',
     'Khi trả lời hoặc đề xuất kế hoạch, trình bày súc tích bằng tiếng Việt tự nhiên, đúng xưng hô; nếu đề xuất danh sách việc kèm giờ, viết rõ mục "### Kế hoạch đề xuất" với từng dòng "- HH:mm Tên việc" để giao diện hiển thị thẻ Áp dụng lịch & Action Receipt. Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay tiếng Anh.',
-    `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Tối đa ${tasks.length} việc:\n${taskLines}`,
+    `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Hiện có ${tasks.length} việc:\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {
     sections.push(wrapUntrustedDocument(attachmentName || 'attachment', buildAttachmentSystemSection(attachmentName, attachmentContext.trim(), profile.energyPeak, profile.breakPreference)));

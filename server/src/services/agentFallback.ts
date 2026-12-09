@@ -28,7 +28,7 @@ function extractItemsFromAttachment(context: string): Array<{ title: string; sch
     const scheduledTime = timeMatch ? `${timeMatch[1].padStart(2, '0')}:${(timeMatch[2] ?? '00').padStart(2, '0')}` : undefined;
     const priority: 'HIGH' | 'MEDIUM' | 'LOW' = /cao|high|khẩn|gấp/i.test(rawTitle) ? 'HIGH' : /thấp|low/i.test(rawTitle) ? 'LOW' : 'MEDIUM';
     items.push({ title: rawTitle.slice(0, 120), scheduledTime, priority });
-    if (items.length >= 6) break;
+    if (items.length >= 12) break;
   }
   return items;
 }
@@ -79,7 +79,7 @@ export async function runOfflineAgentFallback(
   const wantsSchedule = /chia\s*(?:lại\s*)?(?:lịch|giờ)|tự\s*(?:động\s*)?(?:chia|xếp)\s*(?:lại\s*)?(?:giờ|lịch)|time.?block|sắp\s*xếp\s*(?:lại\s*)?lịch|xếp\s*(?:lại\s*)?lịch|dời\s*(?:lịch|các việc)/.test(lower);
   if (wantsCreate) {
     const countMatch = text.match(/\b(\d+)\s*(?:task|việc|công việc|mục|đầu việc)\b/i);
-    const requestedCount = countMatch ? Math.min(6, Math.max(1, Number(countMatch[1]))) : 1;
+    const requestedCount = countMatch ? Math.min(12, Math.max(1, Number(countMatch[1]))) : 1;
     const isTomorrow = /\b(ngày\s+mai|chiều\s+mai|sáng\s+mai|tối\s+mai|mai)\b/i.test(lower);
     const [yy, mm, dd] = ctx.today.split('-').map(Number);
     const dueDate = isTomorrow ? new Date(Date.UTC(yy, mm - 1, dd + 1)).toISOString().slice(0, 10) : ctx.today;
@@ -120,6 +120,15 @@ export async function runOfflineAgentFallback(
   }
 
   if (wantsSchedule) {
+    const moveMatch = text.match(/(?:dời|chuyển|đổi giờ)\s+(?:việc|task|công việc\s+)?(.+?)\s+(?:sang|tới|đến|vào|lúc)\s+(\d{1,2})[:h](\d{2})?/i);
+    if (moveMatch?.[1] && moveMatch[2]) {
+      let h = Number(moveMatch[2]);
+      if (h >= 1 && h <= 11 && /\b(chiều|tối)\b/i.test(lower)) h += 12;
+      const scheduledTime = `${String(Math.min(23, Math.max(0, h))).padStart(2, '0')}:${String(Number(moveMatch[3] ?? 0)).padStart(2, '0')}`;
+      const act = await executeAgentTool('reschedule_tasks', { dueDate: ctx.today, titles: [moveMatch[1].trim()], scheduledTime }, ctx);
+      trace.push({ step: trace.length + 1, phase: 'fallback', detail: act.summary });
+      return act.summary;
+    }
     const act = await executeAgentTool('reschedule_tasks', { dueDate: ctx.today }, ctx);
     trace.push({ step: trace.length + 1, phase: 'fallback', detail: act.summary });
     return act.summary;

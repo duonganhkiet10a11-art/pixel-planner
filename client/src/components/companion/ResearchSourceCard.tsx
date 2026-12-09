@@ -55,7 +55,7 @@ export function extractPlanTasksFromMarkdown(content: string): PlanTaskCandidate
     }
     const priority: TaskPriority = /ưu tiên|khẩn|quan trọng|high/i.test(clean) ? 'HIGH' : 'MEDIUM';
     if (clean) tasks.push({ title: clean.slice(0, 120), scheduledTime, priority });
-    if (tasks.length >= 8) break;
+    if (tasks.length >= 16) break;
   }
   return tasks;
 }
