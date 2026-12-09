@@ -1,4 +1,5 @@
 import { Bot, CalendarCheck2, SlidersHorizontal } from 'lucide-react';
+import { useMobileKeyboardViewport } from '../../hooks/useMobileKeyboardViewport';
 
 export type MobileDockTab = 'ai' | 'schedule' | 'settings';
 
@@ -21,10 +22,14 @@ export function MobileBottomDock({
   pendingCount,
   onSelect,
 }: MobileBottomDockProps) {
+  const keyboardOpen = useMobileKeyboardViewport();
+
   return (
     <nav
       aria-label="Thanh điều hướng di động"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl lg:hidden"
+      className={`fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-xl transition-transform duration-200 lg:hidden ${
+        keyboardOpen ? 'pointer-events-none translate-y-full' : 'translate-y-0'
+      }`}
     >
       <div className="mx-auto grid max-w-md grid-cols-3 gap-1.5">
         {DOCK_ITEMS.map(({ id, label, Icon }) => {

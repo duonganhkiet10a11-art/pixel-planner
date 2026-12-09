@@ -167,18 +167,23 @@ export function ChatInputForm({
         value={draft}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
+        onFocus={() => {
+          window.setTimeout(() => {
+            textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 180);
+        }}
         onChange={(e) => handleDraftChange(e.target.value)}
         placeholder={
           disabled
             ? `${companionName} đang phản hồi...`
             : pendingAttachment
-              ? `Hỏi về ${pendingAttachment.fileName} hoặc nhấn gửi...`
-              : `Nhắn, dán ảnh lịch, hoặc kéo thả .docx/.xlsx... (Ctrl+K)`
+              ? `Hỏi về ${pendingAttachment.fileName} hoặc gửi...`
+              : `Nhắn cho ${companionName}, dán ảnh hoặc thả file...`
         }
-        className="max-h-[132px] min-h-[44px] w-full resize-none bg-transparent px-2 py-2 text-sm leading-[1.6] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:py-1.5"
+        className="max-h-[132px] min-h-[48px] w-full resize-none bg-transparent px-2 py-2.5 text-sm leading-[1.55] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:py-1.5"
       />
       <div className="flex items-center justify-between gap-2 px-1 pt-1">
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+        <div className="flex min-w-0 items-center gap-2 text-[11px] text-[var(--text-muted)]">
           {onPickFile && (
             <LuxuryButton
               variant="secondary"

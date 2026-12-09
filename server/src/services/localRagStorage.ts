@@ -5,6 +5,7 @@ import {
   AttachmentValidationError,
   MAX_ATTACHMENT_BYTES,
   parseDocumentAttachment,
+  validateDocumentMagicBytes,
 } from './documentParserService';
 
 export const ALLOWED_RAG_EXTS = new Set(['.docx', '.xlsx', '.xls', '.csv', '.md', '.txt']);
@@ -124,6 +125,7 @@ export async function extractRagTextFromBuffer(buffer: Buffer, fileName: string)
     throw new AttachmentValidationError('Tệp vượt quá giới hạn 5MB cho RAG cục bộ.');
   }
   if (ext === '.md' || ext === '.txt') {
+    validateDocumentMagicBytes(buffer, ext);
     return buffer.toString('utf8').slice(0, 40000);
   }
   const parsed = await parseDocumentAttachment(fileName, buffer);

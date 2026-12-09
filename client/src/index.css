@@ -164,11 +164,26 @@ html {
     background-image:
       radial-gradient(at 10% 6%, var(--bg-mesh-1) 0px, transparent 54%),
       radial-gradient(at 90% 14%, var(--bg-mesh-2) 0px, transparent 50%);
-    background-attachment: fixed;
+    background-attachment: scroll;
     color: var(--text-primary);
     overflow-x: hidden;
     overflow-x: clip;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
     line-height: 1.6;
+  }
+
+  @media (min-width: 1024px) {
+    body {
+      background-attachment: fixed;
+    }
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body::before {
@@ -238,6 +253,11 @@ html {
 
 .shimmer-sweep {
   animation: shimmer-sweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.mobile-scroll-touch {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 .scrollbar-none::-webkit-scrollbar,

@@ -1,9 +1,40 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Check, Copy } from 'lucide-react';
 
+function sanitizeMarkdownHref(rawHref: string): string | null {
+  const trimmed = rawHref.trim();
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    // block relative javascript:/data:/malformed links
+  }
+  return null;
+}
+
 function renderInline(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  const parts = text.split(/(\[[^\]\n]+\]\([^)\s]+\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
   return parts.map((part, idx) => {
+    const linkMatch = part.match(/^\[([^\]\n]+)\]\(([^)\s]+)\)$/);
+    if (linkMatch) {
+      const safeHref = sanitizeMarkdownHref(linkMatch[2]);
+      if (safeHref) {
+        return (
+          <a
+            key={idx}
+            href={safeHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-[var(--accent-primary)] underline decoration-[var(--accent-primary)]/40 underline-offset-2 hover:opacity-80"
+          >
+            {linkMatch[1]}
+          </a>
+        );
+      }
+      return <span key={idx}>{linkMatch[1]}</span>;
+    }
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return <strong key={idx} className="font-semibold text-[var(--text-primary)]">{part.slice(2, -2)}</strong>;
     }

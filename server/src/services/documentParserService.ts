@@ -46,6 +46,31 @@ function resolveFileType(ext: string): SupportedAttachmentType {
   );
 }
 
+export function validateDocumentMagicBytes(buffer: Buffer, ext: string): void {
+  if (ext === '.docx' || ext === '.xlsx') {
+    const isZip = buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && (buffer[2] === 0x03 || buffer[2] === 0x05);
+    if (!isZip) {
+      throw new AttachmentValidationError(`Tệp ${ext} không đúng chữ ký định dạng Office Open XML.`);
+    }
+    return;
+  }
+  if (ext === '.xls') {
+    const isOle2 = buffer.length >= 8 && buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0;
+    const isZip = buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b;
+    const head = buffer.subarray(0, 64).toString('utf8').trimStart().toLowerCase();
+    const isTextXml = head.startsWith('<?xml') || head.startsWith('<html') || head.startsWith('<workbook');
+    if (!isOle2 && !isZip && !isTextXml) {
+      throw new AttachmentValidationError('Tệp .xls không đúng cấu trúc nhị phân hợp lệ.');
+    }
+    return;
+  }
+  if (ext === '.csv' || ext === '.md' || ext === '.txt') {
+    if (buffer.includes(0x00)) {
+      throw new AttachmentValidationError(`Tệp ${ext} chứa dữ liệu nhị phân không hợp lệ.`);
+    }
+  }
+}
+
 function truncateForContext(rawText: string, maxChars = MAX_EXTRACTED_CHARS): { text: string; truncated: boolean } {
   const normalized = rawText.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   if (normalized.length <= maxChars) {
@@ -148,13 +173,14 @@ export async function parseDocumentAttachment(
     throw new AttachmentValidationError('Tệp vượt quá giới hạn tối đa 5MB.');
   }
 
-  const fileName = decodeMulterFilename(path.basename(originalName || 'document'));
+  const fileName = decodeMulterFilename(path.basename(originalName || 'document')).replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_');
   const ext = path.extname(fileName).toLowerCase();
   if (!SUPPORTED_EXTS.has(ext)) {
     throw new AttachmentValidationError(
       'Định dạng tệp chưa được hỗ trợ. Vui lòng chọn tệp Word (.docx) hoặc Excel/CSV (.xlsx, .xls, .csv).'
     );
   }
+  validateDocumentMagicBytes(buffer, ext);
 
   const fileType = resolveFileType(ext);
 

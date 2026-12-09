@@ -9,6 +9,8 @@ import morgan from 'morgan';
 import { ZodError } from 'zod';
 import { initSocketServer } from './lib/socket';
 import { isAllowedOrigin } from './lib/security';
+import { createRateLimiter } from './lib/rateLimit';
+import { attachVerifiedAuth, guardSessionOwnership, rejectSpoofedUserId } from './lib/requestAuth';
 import { initVapid } from './lib/vapid';
 import { startReminderCron } from './cron/reminderCron';
 import { startBackupCron } from './cron/backupCron';
@@ -35,7 +37,25 @@ initSocketServer(httpServer);
 const PORT = Number(process.env.PORT) || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'blob:'],
+        connectSrc: ["'self'", 'https:', 'wss:'],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
+      },
+    },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 app.use(
   cors({
     origin: (origin, callback) => {
@@ -49,22 +69,29 @@ app.use(
   })
 );
 app.use(morgan('dev'));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+
+const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 180 });
+const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 40, message: 'Bạn gửi yêu cầu AI hơi nhanh, vui lòng đợi vài giây.' });
+const uploadLimiter = createRateLimiter({ windowMs: 60_000, max: 20, message: 'Giới hạn tải tệp tối đa 20 lần/phút.' });
+const feedbackLimiter = createRateLimiter({ windowMs: 60_000, max: 10, message: 'Bạn gửi góp ý quá nhanh, vui lòng đợi 1 phút.' });
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
 
+app.use('/api', apiLimiter, attachVerifiedAuth, rejectSpoofedUserId, guardSessionOwnership);
+
 app.use('/api/tasks', taskRouter);
-app.use('/api/ai', aiRouter);
-app.use('/api/ai', localAiRouter);
+app.use('/api/ai', aiLimiter, aiRouter);
+app.use('/api/ai', aiLimiter, localAiRouter);
 app.use('/api/settings', settingRouter);
 app.use('/api/push', pushRouter);
-app.use('/api/backup', backupRouter);
+app.use('/api/backup', uploadLimiter, backupRouter);
 app.use('/api/guide', guideRouter);
 app.use('/api/chat', chatSessionRouter);
-app.use('/api/chat', fileParseRouter);
-app.use('/api/feedback', feedbackRouter);
+app.use('/api/chat', uploadLimiter, fileParseRouter);
+app.use('/api/feedback', feedbackLimiter, feedbackRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   const candidates = [
@@ -95,8 +122,9 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     return;
   }
   console.error('[server error]', err);
+  const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
   res.status(500).json({
-    error: err instanceof Error ? err.message : 'Internal server error',
+    error: isProd ? 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.' : err instanceof Error ? err.message : 'Internal server error',
   });
 });
 

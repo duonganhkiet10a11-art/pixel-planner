@@ -68,7 +68,7 @@ export function VoiceDailyBriefButton({
           <Volume2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
         )
       }
-      className="!px-2 text-[11px]"
+      className="!min-w-[44px] !px-2 text-[11px] sm:!min-w-0"
     >
       <span className="hidden sm:inline">{isSpeakingBrief ? 'Dừng đọc' : 'Đọc điểm tin'}</span>
     </LuxuryButton>

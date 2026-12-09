@@ -33,7 +33,7 @@ function isPrivateIpAddress(ip: string): boolean {
   const clean = ip.replace(/^::ffff:/i, '');
   if (net.isIPv4(clean)) {
     const [a, b] = clean.split('.').map(Number);
-    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
     if (a === 169 && b === 254) return true;
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
@@ -56,6 +56,9 @@ export async function isSafePublicUrl(rawUrl: string): Promise<{ ok: true; url: 
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return { ok: false, reason: 'Chỉ hỗ trợ HTTP/HTTPS' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: 'Đã chặn URL chứa thông tin xác thực nhúng' };
   }
   const host = parsed.hostname.toLowerCase();
   if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host === 'metadata.google.internal') {
@@ -132,15 +135,38 @@ async function fetchViaFirecrawl(url: string, apiKey: string, signal?: AbortSign
   };
 }
 
+async function fetchWithSafeRedirects(startUrl: string, signal?: AbortSignal): Promise<Response> {
+  let currentUrl = startUrl;
+  const maxRedirects = 3;
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const check = await isSafePublicUrl(currentUrl);
+    if (!check.ok) {
+      throw new Error(check.reason);
+    }
+    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(8_500)]) : AbortSignal.timeout(8_500);
+    const res = await fetch(check.url.toString(), {
+      signal: reqSignal,
+      redirect: 'manual',
+      headers: {
+        'User-Agent': 'PixelPlanner-Research/1.0 (+https://pixelplanner.app)',
+        Accept: 'text/html,text/plain,application/xhtml+xml',
+      },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      if (!loc) throw new Error('Redirect thiếu Location header');
+      currentUrl = new URL(loc, check.url).toString();
+      continue;
+    }
+    return res;
+  }
+  throw new Error('Đã chặn chuỗi chuyển hướng (redirect) vượt quá giới hạn');
+}
+
 async function fetchViaBuiltin(url: string, signal?: AbortSignal): Promise<WebSourceDoc> {
   const parsed = new URL(url);
   const domain = parsed.hostname.replace(/^www\./, '');
-  const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(8_500)]) : AbortSignal.timeout(8_500);
-  const res = await fetch(url, {
-    signal: reqSignal,
-    redirect: 'follow',
-    headers: { 'User-Agent': 'PixelPlanner-Research/1.0 (+https://pixelplanner.app)', Accept: 'text/html,text/plain,application/xhtml+xml' },
-  });
+  const res = await fetchWithSafeRedirects(url, signal);
   if (!res.ok) {
     return { url, domain, title: domain, via: 'error', markdown: '', error: `HTTP ${res.status}` };
   }

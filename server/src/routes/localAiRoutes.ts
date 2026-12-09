@@ -29,6 +29,16 @@ const visionUpload = multer({
 
 const ALLOWED_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
+function validateImageMagicBytes(buf: Buffer): boolean {
+  if (buf.length < 12) return false;
+  const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isJpg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  const isWebp = buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  return isPng || isJpg || isWebp;
+}
+
+const isCloudRestricted = () => process.env.RENDER === 'true' && !isDesktopModeEnabled();
+
 // GET /api/ai/capabilities
 localAiRouter.get('/capabilities', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -38,7 +48,7 @@ localAiRouter.get('/capabilities', async (_req: Request, res: Response, next: Ne
     ]);
     res.json({
       desktopMode: isDesktopModeEnabled(),
-      ragStorageDir: getSandboxRagDir(),
+      ragStorageDir: isDesktopModeEnabled() ? getSandboxRagDir() : 'sandbox/rag-docs',
       fts5Ready: ragState.fts5,
       localOnlyLock: Boolean(setting.localOnlyLock),
     });
@@ -50,6 +60,18 @@ localAiRouter.get('/capabilities', async (_req: Request, res: Response, next: Ne
 // GET /api/ai/local-models
 localAiRouter.get('/local-models', async (_req: Request, res: Response, next: NextFunction) => {
   try {
+    if (isCloudRestricted()) {
+      res.json({
+        providers: {
+          ollama: { connected: false, count: 0 },
+          lmstudio: { connected: false, count: 0 },
+          freellmapi: { connected: false, count: 0 },
+        },
+        models: [],
+        visionModels: [],
+      });
+      return;
+    }
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const result = await probeLocalModels(setting.localAiUrl);
     res.json(result);
@@ -62,7 +84,11 @@ localAiRouter.get('/local-models', async (_req: Request, res: Response, next: Ne
 localAiRouter.get('/rag/documents', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const documents = await listRagDocuments();
-    res.json({ documents, desktopMode: isDesktopModeEnabled(), ragStorageDir: getSandboxRagDir() });
+    res.json({
+      documents,
+      desktopMode: isDesktopModeEnabled(),
+      ragStorageDir: isDesktopModeEnabled() ? getSandboxRagDir() : 'sandbox/rag-docs',
+    });
   } catch (err) {
     next(err);
   }
@@ -72,6 +98,10 @@ localAiRouter.get('/rag/documents', async (_req: Request, res: Response, next: N
 localAiRouter.post('/rag/index', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const folderPath = typeof req.body?.folderPath === 'string' ? req.body.folderPath.trim() : undefined;
+    if (folderPath && (folderPath.includes('\0') || /(^|[\\/])\.\.($|[\\/])/.test(folderPath))) {
+      res.status(400).json({ error: 'Đường dẫn thư mục không hợp lệ.' });
+      return;
+    }
     if (folderPath && isDesktopModeEnabled()) {
       await prisma.userSetting.upsert({
         where: { id: 1 },
@@ -79,9 +109,9 @@ localAiRouter.post('/rag/index', async (req: Request, res: Response, next: NextF
         create: { id: 1, ragFolderPath: folderPath },
       });
     }
-    const summary = await scanAndIndexDirectory(folderPath);
+    const summary = await scanAndIndexDirectory(isCloudRestricted() ? undefined : folderPath);
     const documents = await listRagDocuments();
-    res.json({ summary, documents });
+    res.json({ summary: { ...summary, folderUsed: isDesktopModeEnabled() ? summary.folderUsed : 'sandbox/rag-docs' }, documents });
   } catch (err) {
     next(err);
   }
@@ -124,8 +154,18 @@ localAiRouter.post('/vision-parse', visionUpload.single('image'), async (req: Re
       return;
     }
     const ext = path.extname(req.file.originalname).toLowerCase();
-    if (!ALLOWED_IMAGE_EXTS.has(ext) && !req.file.mimetype.startsWith('image/')) {
-      res.status(400).json({ error: 'Chỉ hỗ trợ ảnh PNG, JPG, JPEG hoặc WebP.' });
+    if ((!ALLOWED_IMAGE_EXTS.has(ext) && !req.file.mimetype.startsWith('image/')) || !validateImageMagicBytes(req.file.buffer)) {
+      res.status(400).json({ error: 'Ảnh không đúng chữ ký PNG, JPG hoặc WebP hợp lệ.' });
+      return;
+    }
+    if (isCloudRestricted()) {
+      res.json({
+        ok: false,
+        modelUsed: null,
+        engine: null,
+        suggestedTasks: [],
+        markdown: 'Local Vision chỉ hoạt động khi chạy Pixel Planner Desktop (`PIXEL_DESKTOP_MODE=1`) với Ollama/LM Studio nội bộ.',
+      });
       return;
     }
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });

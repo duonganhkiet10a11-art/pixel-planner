@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import Lenis from 'lenis';
 import { Sparkles } from 'lucide-react';
@@ -25,13 +25,14 @@ import { DashboardModals } from '../components/DashboardModals';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
 import { CompanionChatCard } from '../components/CompanionChatCard';
 import { IosInstallAndPushBanner } from '../components/IosInstallAndPushBanner';
-import { CalendarView } from './CalendarView';
 import { ClockProgressCard } from '../components/dashboard/ClockProgressCard';
 import { ImportantCountdownCard } from '../components/dashboard/ImportantCountdownCard';
 import { LuxuryHeader, type DashboardTab } from '../components/dashboard/LuxuryHeader';
 import { MobileBottomDock, type MobileDockTab } from '../components/dashboard/MobileBottomDock';
-import { Settings } from './Settings';
 import { TaskListCard } from '../components/dashboard/TaskListCard';
+
+const CalendarView = lazy(() => import('./CalendarView').then((m) => ({ default: m.CalendarView })));
+const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
 
 const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -139,13 +140,7 @@ export function Dashboard() {
   };
 
   return isAuthInitializing && viewMode === 'auto' ? (
-        <motion.div
-          key="auth-splash"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.18, ease: VIEW_EASE }}
-          className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4"
-        >
+        <motion.div key="auth-splash" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18, ease: VIEW_EASE }} className="flex min-h-dvh flex-col items-center justify-center gap-3 px-4">
           <div className="luxury-glass flex items-center gap-3 rounded-3xl px-5 py-3.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs">
               <Sparkles className="h-4 w-4 animate-pulse" strokeWidth={1.6} />
@@ -257,13 +252,17 @@ export function Dashboard() {
 
               {activeTab === 'calendar' && (
                 <motion.main key="calendar-tab" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
-                  <CalendarView tasks={activeTasks} importantTasks={activeImportantTasks} onOpenCreateForDate={(d) => setCreateDateModal(d)} onToggleTask={handleToggleTask} onEditTask={setEditingTask} onDeleteTask={handleDeleteTask} />
+                  <Suspense fallback={null}>
+                    <CalendarView tasks={activeTasks} importantTasks={activeImportantTasks} onOpenCreateForDate={(d) => setCreateDateModal(d)} onToggleTask={handleToggleTask} onEditTask={setEditingTask} onDeleteTask={handleDeleteTask} />
+                  </Suspense>
                 </motion.main>
               )}
 
               {activeTab === 'settings' && (
                 <motion.main key="settings-tab" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
-                  <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} onOpenLanding={openLandingView} />
+                  <Suspense fallback={null}>
+                    <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} onOpenLanding={openLandingView} />
+                  </Suspense>
                 </motion.main>
               )}
           </div>

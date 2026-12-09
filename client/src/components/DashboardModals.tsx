@@ -1,9 +1,12 @@
+import { lazy, Suspense } from 'react';
 import type { Task, UserSetting } from '../types/models';
-import { CreateTaskModal } from './CreateTaskModal';
-import { DailyRitualModal } from './dashboard/DailyRitualModal';
-import { FocusSessionModal } from './dashboard/FocusSessionModal';
-import { EditTaskModal } from './EditTaskModal';
-import { OnboardingWizard } from './onboarding/OnboardingWizard';
+import type { CreateTaskModal as CreateTaskModalType } from './CreateTaskModal';
+
+const EditTaskModal = lazy(() => import('./EditTaskModal').then((m) => ({ default: m.EditTaskModal })));
+const CreateTaskModal = lazy(() => import('./CreateTaskModal').then((m) => ({ default: m.CreateTaskModal })));
+const FocusSessionModal = lazy(() => import('./dashboard/FocusSessionModal').then((m) => ({ default: m.FocusSessionModal })));
+const DailyRitualModal = lazy(() => import('./dashboard/DailyRitualModal').then((m) => ({ default: m.DailyRitualModal })));
+const OnboardingWizard = lazy(() => import('./onboarding/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard })));
 
 interface DashboardModalsProps {
   today: string;
@@ -17,7 +20,7 @@ interface DashboardModalsProps {
   onCloseEdit: () => void;
   onSaveEdit: (id: string, patch: Partial<Task>) => Promise<void>;
   onCloseCreate: () => void;
-  onCreateTask: Parameters<typeof CreateTaskModal>[0]['onCreate'];
+  onCreateTask: Parameters<typeof CreateTaskModalType>[0]['onCreate'];
   onCloseFocus: () => void;
   onToggleTask: (task: Task) => Promise<void>;
   onCloseDailyRitual: () => void;
@@ -47,35 +50,43 @@ export function DashboardModals({
   onDismissOnboarding,
 }: DashboardModalsProps) {
   return (
-    <>
-      <EditTaskModal task={editingTask} onClose={onCloseEdit} onSave={onSaveEdit} />
-      <CreateTaskModal
-        open={Boolean(createDateModal)}
-        defaultDate={createDateModal ?? today}
-        onClose={onCloseCreate}
-        onCreate={onCreateTask}
-      />
-      <FocusSessionModal
-        task={focusTask}
-        today={today}
-        breakPreference={activeSettings.breakPreference}
-        onClose={onCloseFocus}
-        onCompleteTask={onToggleTask}
-      />
-      <DailyRitualModal
-        open={dailyRitualOpen}
-        today={today}
-        tasks={activeTasks}
-        energyPeak={activeSettings.energyPeak}
-        onClose={onCloseDailyRitual}
-        onMovePendingToTomorrow={onMovePendingToTomorrow}
-      />
-      <OnboardingWizard
-        open={onboardingOpen}
-        initialSettings={activeSettings}
-        onComplete={onCompleteOnboarding}
-        onDismiss={onDismissOnboarding}
-      />
-    </>
+    <Suspense fallback={null}>
+      {editingTask && <EditTaskModal task={editingTask} onClose={onCloseEdit} onSave={onSaveEdit} />}
+      {Boolean(createDateModal) && (
+        <CreateTaskModal
+          open={Boolean(createDateModal)}
+          defaultDate={createDateModal ?? today}
+          onClose={onCloseCreate}
+          onCreate={onCreateTask}
+        />
+      )}
+      {focusTask && (
+        <FocusSessionModal
+          task={focusTask}
+          today={today}
+          breakPreference={activeSettings.breakPreference}
+          onClose={onCloseFocus}
+          onCompleteTask={onToggleTask}
+        />
+      )}
+      {dailyRitualOpen && (
+        <DailyRitualModal
+          open={dailyRitualOpen}
+          today={today}
+          tasks={activeTasks}
+          energyPeak={activeSettings.energyPeak}
+          onClose={onCloseDailyRitual}
+          onMovePendingToTomorrow={onMovePendingToTomorrow}
+        />
+      )}
+      {onboardingOpen && (
+        <OnboardingWizard
+          open={onboardingOpen}
+          initialSettings={activeSettings}
+          onComplete={onCompleteOnboarding}
+          onDismiss={onDismissOnboarding}
+        />
+      )}
+    </Suspense>
   );
 }

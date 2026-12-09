@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { LuxuryButton } from '../ui';
-import { LegalInfoModal, type LegalModalTab } from './LegalInfoModal';
+import type { LegalModalTab } from './LegalInfoModal';
+
+const LegalInfoModal = lazy(() =>
+  import('./LegalInfoModal').then((m) => ({ default: m.LegalInfoModal }))
+);
 
 const FOOTER_LINKS: { id: LegalModalTab; label: string; attr: string }[] = [
   { id: 'about', label: 'Giới thiệu', attr: 'footer-about' },
@@ -22,7 +26,7 @@ export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'work
   const spacingClass =
     variant === 'workspace'
       ? 'mx-auto w-full max-w-7xl px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:px-8 lg:pb-6'
-      : 'w-full pt-2 pb-6';
+      : 'w-full pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]';
 
   return (
     <div className={spacingClass}>
@@ -38,7 +42,7 @@ export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'work
           </p>
         </div>
 
-        <nav aria-label="Thông tin pháp lý và hỗ trợ" className="flex flex-wrap items-center gap-1">
+        <nav aria-label="Thông tin pháp lý và hỗ trợ" className="flex flex-wrap items-center gap-2">
           {FOOTER_LINKS.map((item) => (
             <LuxuryButton
               key={item.id}
@@ -54,12 +58,16 @@ export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'work
         </nav>
       </footer>
 
-      <LegalInfoModal
-        open={modalOpen}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onClose={() => setModalOpen(false)}
-      />
+      {modalOpen && (
+        <Suspense fallback={null}>
+          <LegalInfoModal
+            open={modalOpen}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            onClose={() => setModalOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

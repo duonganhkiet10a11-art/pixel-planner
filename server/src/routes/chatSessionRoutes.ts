@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { canAccessChatSession } from '../lib/requestAuth';
 import { ensureDefaultChatSession } from '../services/chatSessionService';
 
 export const chatSessionRouter = Router();
@@ -21,6 +22,9 @@ chatSessionRouter.get('/sessions', async (req: Request, res: Response, next: Nex
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
 
     const sessions = await prisma.chatSession.findMany({
+      where: req.verifiedUid
+        ? { OR: [{ userId: req.verifiedUid }, { userId: null }] }
+        : { userId: null },
       orderBy: { updatedAt: 'desc' },
       include: {
         _count: { select: { messages: true } },
@@ -57,7 +61,7 @@ chatSessionRouter.post('/sessions', async (req: Request, res: Response, next: Ne
     const session = await prisma.chatSession.create({
       data: {
         title: parsed.title || 'Cuộc trò chuyện mới',
-        userId: parsed.userId ?? null,
+        userId: req.verifiedUid ?? null,
       },
     });
     res.status(201).json({
@@ -76,6 +80,10 @@ chatSessionRouter.post('/sessions', async (req: Request, res: Response, next: Ne
 chatSessionRouter.get('/sessions/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
+    if (!(await canAccessChatSession(id, req.verifiedUid))) {
+      res.status(403).json({ error: 'Forbidden: session belongs to another user' });
+      return;
+    }
     const session = await prisma.chatSession.findUnique({ where: { id } });
     if (!session) {
       res.status(404).json({ error: 'Không tìm thấy cuộc trò chuyện.' });
@@ -95,6 +103,10 @@ chatSessionRouter.get('/sessions/:id', async (req: Request, res: Response, next:
 chatSessionRouter.patch('/sessions/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
+    if (!(await canAccessChatSession(id, req.verifiedUid))) {
+      res.status(403).json({ error: 'Forbidden: session belongs to another user' });
+      return;
+    }
     const parsed = renameSessionSchema.parse(req.body);
     const session = await prisma.chatSession.update({
       where: { id },
@@ -110,6 +122,10 @@ chatSessionRouter.patch('/sessions/:id', async (req: Request, res: Response, nex
 chatSessionRouter.delete('/sessions/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = String(req.params.id);
+    if (!(await canAccessChatSession(id, req.verifiedUid))) {
+      res.status(403).json({ error: 'Forbidden: session belongs to another user' });
+      return;
+    }
     await prisma.chatSession.delete({ where: { id } });
     const nextActive = await ensureDefaultChatSession();
     res.json({ deleted: true, id, nextActiveSessionId: nextActive.id });

@@ -64,7 +64,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   const showFollowUps = !disabled && !streamingText && lastMsg?.role === 'assistant' && followUpChips.length > 0;
 
   return (
-    <div data-lenis-prevent className="min-h-[260px] flex-1 space-y-3.5 overflow-y-auto pr-1 lg:min-h-[380px]">
+    <div data-lenis-prevent className="mobile-scroll-touch min-h-[260px] flex-1 space-y-3.5 overflow-y-auto pr-1 lg:min-h-[380px]">
       {messages.length === 0 && !streamingText && (
         <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-4 text-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">

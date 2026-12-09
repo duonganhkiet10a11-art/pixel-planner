@@ -8,6 +8,8 @@
 }
 
 .tactile-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition-property: background-color, border-color, color, box-shadow, transform, opacity, filter;
   transition-duration: 180ms;
   transition-timing-function: var(--btn-ease);
