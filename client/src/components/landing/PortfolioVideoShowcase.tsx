@@ -2,10 +2,19 @@ import { useRef, useState } from 'react';
 import { Download, Maximize2, Pause, Play, Sparkles } from 'lucide-react';
 import { BentoCard, LuxuryButton } from '../ui';
 
+const VIDEO_CHAPTERS = [
+  { id: '01', label: '01. Cá nhân hóa', startSec: 0, endSec: 6 },
+  { id: '02', label: '02. Đọc File & Xếp lịch', startSec: 6, endSec: 14 },
+  { id: '03', label: '03. Focus & Local AI', startSec: 14, endSec: 20 },
+  { id: '04', label: '04. Đa thiết bị', startSec: 20, endSec: 27 },
+] as const;
+
 export function PortfolioVideoShowcase() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [videoError, setVideoError] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(26);
 
   const togglePlay = async () => {
     const el = videoRef.current;
@@ -23,6 +32,21 @@ export function PortfolioVideoShowcase() {
     }
   };
 
+  const seekToChapter = async (startSec: number) => {
+    const el = videoRef.current;
+    if (!el || videoError) return;
+    el.currentTime = startSec;
+    setCurrentTime(startSec);
+    if (el.paused) {
+      try {
+        await el.play();
+        setIsPlaying(true);
+      } catch {
+        // autoplay policy
+      }
+    }
+  };
+
   const handleFullscreen = () => {
     const el = videoRef.current;
     if (!el) return;
@@ -30,6 +54,8 @@ export function PortfolioVideoShowcase() {
       void el.requestFullscreen().catch(() => {});
     }
   };
+
+  const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
 
   return (
     <section aria-label="Video giới thiệu Pixel Planner" className="space-y-4">
@@ -39,11 +65,11 @@ export function PortfolioVideoShowcase() {
             Xem trực tiếp luồng làm việc
           </span>
           <h2 className="font-display text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
-            Pixel Planner vận hành thực tế trong 16 giây
+            Pixel Planner vận hành thực tế trong 26 giây
           </h2>
         </div>
         <span className="font-mono-num text-xs text-[var(--text-muted)]">
-          1280×720 · MP4 H.264
+          1280×720 · 60fps H.264
         </span>
       </div>
 
@@ -78,6 +104,11 @@ export function PortfolioVideoShowcase() {
               muted
               playsInline
               preload="metadata"
+              onLoadedMetadata={(e) => {
+                const d = e.currentTarget.duration;
+                if (Number.isFinite(d) && d > 0) setDuration(d);
+              }}
+              onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
               onError={() => setVideoError(true)}
@@ -98,7 +129,36 @@ export function PortfolioVideoShowcase() {
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {/* Interactive Progress Bar + 4 Chapter Pills */}
+        <div className="mt-3 space-y-2.5">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+            <div
+              className="h-full rounded-full bg-[var(--accent-primary)] transition-[width] duration-150 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            {VIDEO_CHAPTERS.map((chap) => {
+              const active = currentTime >= chap.startSec && currentTime < chap.endSec;
+              return (
+                <LuxuryButton
+                  key={chap.id}
+                  variant={active ? 'primary' : 'secondary'}
+                  size="sm"
+                  disabled={videoError}
+                  data-attr={`video-chapter-${chap.id}`}
+                  onClick={() => void seekToChapter(chap.startSec)}
+                  className="w-full justify-start !px-3 text-left text-[11px]"
+                >
+                  <span className="truncate">{chap.label}</span>
+                </LuxuryButton>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
           <div className="flex flex-wrap items-center gap-2">
             <LuxuryButton
               variant="secondary"

@@ -97,60 +97,13 @@ function matchesTaskSemantic(task: Task, ids?: string[], titles?: string[], quer
   });
 }
 
-function parseBlockedRanges(note?: string | null): { blocked: Array<[number, number]>; hardCutoff?: number } {
-  const blocked: Array<[number, number]> = [];
-  if (!note) return { blocked };
-  const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
-  for (const m of note.matchAll(rangeRe)) {
-    const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
-    const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
-    if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
-  }
-  const cutoffRe = /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)|(?:không|ngừng|nghỉ)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?/i;
-  const cutoffMatch = note.match(cutoffRe);
-  const ch = cutoffMatch?.[1] ?? cutoffMatch?.[3];
-  const cm = cutoffMatch?.[2] ?? cutoffMatch?.[4];
-  const hardCutoff = ch ? Number(ch) * 60 + Number(cm ?? 0) : undefined;
-  if (hardCutoff !== undefined && hardCutoff >= 0 && hardCutoff < 24 * 60) {
-    blocked.push([hardCutoff, 24 * 60]);
-  }
-  blocked.sort((a, b) => a[0] - b[0]);
-  return { blocked, hardCutoff };
-}
-
-function resolveCadence(profile: UserProfileContext, defaultBlock: number, defaultBreak: number): { block: number; gap: number } {
-  let block = defaultBlock;
-  let gap = defaultBreak;
-  if (profile.breakPreference === 'POMODORO_25_5') { block = 25; gap = 5; }
-  else if (profile.breakPreference === 'DEEP_50_10') { block = 50; gap = 10; }
-  if (profile.planningStyle === 'GENTLE_REMINDER') gap += 15;
-  return { block, gap };
-}
-
-function overlapsRange(pos: number, dur: number, ranges: Array<[number, number]>): number | null {
-  for (const [rStart, rEnd] of ranges) {
-    if (pos < rEnd && pos + dur > rStart) return rEnd;
-  }
-  return null;
-}
-
-function findFreeTimeSlot(
-  cursor: number,
-  block: number,
-  blocked: Array<[number, number]>,
-  occupied: Array<[number, number]> = [],
-  gap = 10
-): number {
-  let pos = Math.max(0, cursor);
-  const combined = [...blocked, ...occupied].sort((a, b) => a[0] - b[0]);
-  for (let guard = 0; guard < 64; guard += 1) {
-    const jumpTo = overlapsRange(pos, block, combined);
-    if (jumpTo === null) break;
-    const hitOccupied = occupied.some(([, e]) => e === jumpTo);
-    pos = hitOccupied ? jumpTo + gap : jumpTo;
-  }
-  return Math.min(23 * 60 + 45, pos);
-}
+import {
+  buildOverloadWarning,
+  computeAvailableMinutes,
+  findFreeTimeSlot,
+  parseBlockedRanges,
+  resolveCadence,
+} from './schedulePlannerHelper';
 
 async function ensureSnapshot(ctx: AgentExecutionContext, label: string): Promise<void> {
   if (!ctx.snapshotId) ctx.snapshotId = await capturePreviousSnapshot(label);
@@ -182,6 +135,17 @@ export async function runTimeBlockSchedule(
   const toSchedule = ctx.profile.planningStyle === 'TOP_3_PRIORITY' ? sorted.slice(0, 3) : sorted;
 
   const { block: baseBlock, gap: baseGap } = resolveCadence(ctx.profile, meta.defaultBlockMinutes, meta.defaultBreakMinutes);
+  const candidateIds = new Set(toSchedule.map((c) => c.id));
+  const fixedOccupied: Array<[number, number]> = pending
+    .filter((t) => !candidateIds.has(t.id) && isValidTime(t.dueTime))
+    .map((t) => {
+      const s = toMinutes(t.dueTime!);
+      return [s, s + baseBlock] as [number, number];
+    });
+
+  const availMin = computeAvailableMinutes(startMin, endMin, blocked, fixedOccupied);
+  const { overloaded, warning: overloadMsg } = buildOverloadWarning(toSchedule.length, baseBlock, availMin, startMin, endMin);
+
   const span = Math.max(30, endMin - startMin);
   let block = baseBlock;
   let gap = baseGap;
@@ -194,9 +158,10 @@ export async function runTimeBlockSchedule(
   const slots: Array<{ id: string; title: string; dueTime: string }> = [];
   await prisma.$transaction(async (tx) => {
     for (let i = 0; i < toSchedule.length; i += 1) {
-      cursor = findFreeTimeSlot(cursor, block, blocked, [], gap);
+      cursor = findFreeTimeSlot(cursor, block, blocked, fixedOccupied, gap, startMin, endMin);
       const dueTime = fromMinutes(cursor);
       await tx.task.update({ where: { id: toSchedule[i].id }, data: { dueTime, reminderAt: buildVietnamReminderDate(targetDate, dueTime), orderIndex: i } });
+      fixedOccupied.push([cursor, cursor + block]);
       slots.push({ id: toSchedule[i].id, title: toSchedule[i].title, dueTime });
       cursor += block + gap;
     }
@@ -204,9 +169,9 @@ export async function runTimeBlockSchedule(
 
   const action: ExecutedAction = {
     tool: 'reschedule_tasks',
-    summary: `Đã xếp ${slots.length} việc (${ctx.profile.planningStyle || 'STRICT_TIMEBLOCK'}) theo giờ vàng ${ctx.profile.energyPeak || 'MORNING'} trong khung ${fromMinutes(startMin)}–${fromMinutes(endMin)}.`,
+    summary: `Đã xếp ${slots.length} việc (${ctx.profile.planningStyle || 'STRICT_TIMEBLOCK'}) theo giờ vàng ${ctx.profile.energyPeak || 'MORNING'} trong khung ${fromMinutes(startMin)}–${fromMinutes(endMin)}.${overloadMsg}`,
     affectedTaskIds: slots.map((s) => s.id),
-    details: { slots },
+    details: { slots, overloaded },
   };
   ctx.executedActions.push(action);
   return action;

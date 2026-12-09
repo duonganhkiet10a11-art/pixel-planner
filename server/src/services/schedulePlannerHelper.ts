@@ -1,0 +1,112 @@
+import { fromMinutes, type UserProfileContext } from './professionRegistry';
+
+export function parseBlockedRanges(note?: string | null): {
+  blocked: Array<[number, number]>;
+  hardCutoff?: number;
+} {
+  const blocked: Array<[number, number]> = [];
+  if (!note) return { blocked };
+  const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
+  for (const m of note.matchAll(rangeRe)) {
+    const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
+    const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
+    if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
+  }
+  const cutoffRe =
+    /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)|(?:không|ngừng|nghỉ)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?/i;
+  const cutoffMatch = note.match(cutoffRe);
+  const ch = cutoffMatch?.[1] ?? cutoffMatch?.[3];
+  const cm = cutoffMatch?.[2] ?? cutoffMatch?.[4];
+  const hardCutoff = ch ? Number(ch) * 60 + Number(cm ?? 0) : undefined;
+  if (hardCutoff !== undefined && hardCutoff >= 0 && hardCutoff < 24 * 60) {
+    blocked.push([hardCutoff, 24 * 60]);
+  }
+  blocked.sort((a, b) => a[0] - b[0]);
+  return { blocked, hardCutoff };
+}
+
+export function resolveCadence(
+  profile: UserProfileContext,
+  defaultBlock: number,
+  defaultBreak: number
+): { block: number; gap: number } {
+  let block = defaultBlock;
+  let gap = defaultBreak;
+  if (profile.breakPreference === 'POMODORO_25_5') {
+    block = 25;
+    gap = 5;
+  } else if (profile.breakPreference === 'DEEP_50_10') {
+    block = 50;
+    gap = 10;
+  }
+  if (profile.planningStyle === 'GENTLE_REMINDER') gap += 15;
+  return { block, gap };
+}
+
+function overlapsRange(pos: number, dur: number, ranges: Array<[number, number]>): number | null {
+  for (const [rStart, rEnd] of ranges) {
+    if (pos < rEnd && pos + dur > rStart) return rEnd;
+  }
+  return null;
+}
+
+export function findFreeTimeSlot(
+  cursor: number,
+  block: number,
+  blocked: Array<[number, number]>,
+  occupied: Array<[number, number]> = [],
+  gap = 10,
+  wrapMin?: number,
+  endLimit?: number
+): number {
+  let pos = Math.max(0, cursor);
+  const combined = [...blocked, ...occupied].sort((a, b) => a[0] - b[0]);
+  for (let guard = 0; guard < 72; guard += 1) {
+    const jumpTo = overlapsRange(pos, block, combined);
+    if (jumpTo === null) {
+      if (endLimit !== undefined && wrapMin !== undefined && pos + block > endLimit && wrapMin < cursor) {
+        pos = wrapMin;
+        wrapMin = undefined;
+        continue;
+      }
+      break;
+    }
+    const hitOccupied = occupied.some(([, e]) => e === jumpTo);
+    pos = hitOccupied ? jumpTo + gap : jumpTo;
+  }
+  return Math.min(23 * 60 + 45, pos);
+}
+
+export function computeAvailableMinutes(
+  startMin: number,
+  endMin: number,
+  blocked: Array<[number, number]>,
+  occupied: Array<[number, number]>
+): number {
+  let free = Math.max(0, endMin - startMin);
+  for (const [s, e] of [...blocked, ...occupied]) {
+    const os = Math.max(startMin, s);
+    const oe = Math.min(endMin, e);
+    if (oe > os) free -= oe - os;
+  }
+  return Math.max(0, free);
+}
+
+export function buildOverloadWarning(
+  taskCount: number,
+  baseBlock: number,
+  availableMin: number,
+  startMin = 510,
+  endMin = 1080
+): { overloaded: boolean; warning: string } {
+  const requiredMin = taskCount * baseBlock;
+  if (requiredMin <= availableMin || availableMin <= 0) {
+    return { overloaded: false, warning: '' };
+  }
+  const reqH = (requiredMin / 60).toFixed(1);
+  const availH = (availableMin / 60).toFixed(1);
+  return {
+    overloaded: true,
+    warning: ` ⚠️ Cảnh báo quá tải: cần ~${reqH}h cho ${taskCount} việc nhưng quỹ giờ trống chỉ còn ${availH}h (khung ${fromMinutes(startMin)}–${fromMinutes(endMin)}). Đề xuất giữ việc HIGH và dời bớt việc nhẹ sang ngày mai.`,
+  };
+}

@@ -126,6 +126,29 @@ export async function runOfflineAgentFallback(
     }
   }
 
+  if (/mệt|nên làm gì|bắt đầu từ|nên bắt đầu|quá tải|nản|chọn việc/.test(lower) && !wantsSchedule) {
+    const aiName = profile.companionName?.trim() || 'Claude';
+    const [selfPronoun, userPronoun] = (profile.userAddressing || `${aiName} – Bạn`)
+      .split(/\s*[-–—]\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const me = selfPronoun || aiName;
+    const you = (userPronoun || 'bạn').toLowerCase();
+    const nextTask = todayTasks.find((t) => !t.isCompleted);
+    const startAdvice = nextTask
+      ? `bắt đầu nhẹ 15 phút với **"${nextTask.title}"**`
+      : `chọn đúng **1 việc ${meta.vocabulary[0] ?? 'trọng tâm'} nhỏ nhất** để lấy đà`;
+    const toneLine = /mây/i.test(aiName)
+      ? `${me} hiểu hôm nay ${you} đang hơi đuối sức. Đừng tự ép mình giải quyết hết mọi thứ cùng lúc — hãy ${startAdvice}, rồi nghỉ ngắn 5 phút uống nước nhé.`
+      : /an/i.test(aiName)
+        ? `Khi năng lượng xuống thấp, ${me} khuyên ${you} giảm nhiễu ngay: tạm gác việc phụ, chỉ ${startAdvice} trong không gian yên tĩnh.`
+        : `${me} gợi ý ${you} cắt bớt ma sát ra quyết định: khoanh đúng 1 đầu việc đòn bẩy cao và ${startAdvice}, sau đó đánh giá lại sức lực ở khung ${profile.energyPeak === 'AFTERNOON' ? 'buổi chiều' : 'giờ vàng'}.`;
+    return [
+      toneLine,
+      `- **Nhịp nghỉ phù hợp:** ${profile.breakPreference === 'POMODORO_25_5' ? 'Pomodoro 25/5' : 'Deep Work 50/10 (hoặc 15 phút khởi động)'}.`,
+    ].join('\n');
+  }
+
   if (/bảng|markdown|mẹo|bí quyết|tập trung|gợi ý/.test(lower) && !wantsSchedule) {
     const aiName = profile.companionName?.trim() || 'Claude';
     return [
