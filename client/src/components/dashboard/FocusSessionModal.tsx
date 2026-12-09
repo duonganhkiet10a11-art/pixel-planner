@@ -4,6 +4,7 @@ import type { BreakPreference, Task } from '../../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../../utils/analytics';
 import { addDailyFocusMinutes } from '../../utils/calendarExport';
 import { soundManager } from '../../utils/soundManager';
+import { cancelFocusNotification, scheduleFocusCompleteNotification } from '../../utils/nativeBridge';
 import { getCadenceMinutes } from '../../utils/timeScheduleUtils';
 
 interface FocusSessionModalProps {
@@ -39,6 +40,10 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
     setPhase('focus');
     setSecondsLeft(c.focus * 60);
     setRunning(true);
+    void scheduleFocusCompleteNotification(task.title, c.focus);
+    return () => {
+      void cancelFocusNotification();
+    };
   }, [task?.id, breakPreference]);
 
   useEffect(() => {

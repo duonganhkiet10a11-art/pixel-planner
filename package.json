@@ -2,15 +2,30 @@
   "name": "pixel-planner",
   "version": "1.0.0",
   "private": true,
-  "description": "Fullstack personal time management monorepo",
+  "description": "Fullstack personal time management & Zero-Trust Local-First AI studio",
+  "main": "electron/dist/main.js",
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "build": "npm --prefix server run build && npm --prefix client run build",
+    "build:electron": "node server/node_modules/typescript/bin/tsc -p electron/tsconfig.json",
+    "build:windows": "npm --prefix server run build && cross-env VITE_API_URL=http://127.0.0.1:3001 npm --prefix client run build && npm run build:electron && npx electron-builder --win --config electron-builder.yml",
+    "build:android": "cross-env VITE_API_URL=https://pixel-planner-m6uw.onrender.com npm --prefix client run build && npx cap sync android",
+    "build:ios": "cross-env VITE_API_URL=https://pixel-planner-m6uw.onrender.com npm --prefix client run build && npx cap sync ios",
+    "icons": "node scripts/generateIcons.mjs",
     "test:e2e": "npm run build && npm --prefix server run test:e2e",
     "install:all": "npm install && npm --prefix server install && npm --prefix client install"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.3.0",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.3.0",
+    "@capacitor/ios": "^8.3.0",
     "concurrently": "^9.1.2",
-    "cross-env": "^7.0.3"
+    "cross-env": "^7.0.3",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.8.1",
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.34.5",
+    "typescript": "^7.0.2"
   }
 }

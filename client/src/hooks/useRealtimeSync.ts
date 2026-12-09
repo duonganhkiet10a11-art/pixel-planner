@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { getSocket } from '../lib/socket';
+import {
+  clearOfflineTaskQueue,
+  readOfflineTaskQueue,
+  readOfflineTasksCache,
+  writeOfflineTasksCache,
+} from '../utils/offlineTaskStore';
 import type {
   ChatMessage,
   Task,
@@ -53,7 +59,7 @@ export function useRealtimeSync(
   );
   const [onlineCount, setOnlineCount] = useState<number>(1);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [tasks, setTasks] = useState<Task[]>([]);
+  const [tasks, setTasks] = useState<Task[]>(() => readOfflineTasksCache());
   const [importantTasks, setImportantTasks] = useState<Task[]>([]);
   const [settings, setSettings] = useState<UserSetting | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -77,7 +83,9 @@ export function useRealtimeSync(
       apiFetch('/api/tasks/upcoming-important'),
     ]);
     if (tasksRes.ok) {
-      setTasks((await tasksRes.json()) as Task[]);
+      const list = (await tasksRes.json()) as Task[];
+      setTasks(list);
+      writeOfflineTasksCache(list);
     }
     if (importantRes.ok) {
       setImportantTasks((await importantRes.json()) as Task[]);
@@ -98,6 +106,21 @@ export function useRealtimeSync(
     if (isSyncingRef.current) return;
     isSyncingRef.current = true;
     try {
+      const q = readOfflineTaskQueue();
+      if (q.length > 0 && navigator.onLine) {
+        for (const op of q) {
+          if (op.type === 'create') {
+            await apiFetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(op.payload) });
+          } else if (op.type === 'update' && !op.id.startsWith('local-')) {
+            await apiFetch(`/api/tasks/${op.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(op.patch) });
+          } else if (op.type === 'toggle' && !op.id.startsWith('local-')) {
+            await apiFetch(`/api/tasks/${op.id}/toggle`, { method: 'PATCH' });
+          } else if (op.type === 'delete' && !op.id.startsWith('local-')) {
+            await apiFetch(`/api/tasks/${op.id}`, { method: 'DELETE' });
+          }
+        }
+        clearOfflineTaskQueue();
+      }
       if (autoFetch) {
         const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
         const sid = activeSessionRef.current;
@@ -110,7 +133,11 @@ export function useRealtimeSync(
             apiFetch(`/api/ai/messages${msgQuery}`),
           ]);
 
-        if (tasksRes.ok) setTasks((await tasksRes.json()) as Task[]);
+        if (tasksRes.ok) {
+          const list = (await tasksRes.json()) as Task[];
+          setTasks(list);
+          writeOfflineTasksCache(list);
+        }
         if (importantRes.ok)
           setImportantTasks((await importantRes.json()) as Task[]);
         if (settingsRes.ok) setSettings((await settingsRes.json()) as UserSetting);

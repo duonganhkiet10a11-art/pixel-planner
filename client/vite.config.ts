@@ -31,17 +31,17 @@ export default defineConfig({
         description: 'Quản lý thời gian cá nhân thông minh cùng trợ lý AI',
         start_url: '/',
         display: 'standalone',
-        background_color: '#FDF8F3',
-        theme_color: '#FDF8F3',
+        background_color: '#FAF8F5',
+        theme_color: '#D96B43',
         icons: [
           {
-            src: '/icons/icon-192.png?v=3',
+            src: '/icons/icon-192.png?v=4',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/icon-512.png?v=3',
+            src: '/icons/icon-512.png?v=4',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any maskable',

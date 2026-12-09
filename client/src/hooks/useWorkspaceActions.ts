@@ -3,6 +3,7 @@ import { apiFetch } from '../lib/api';
 import { applyThemeToDocument } from '../styles/themes';
 import type { Task, UserSetting } from '../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
+import { enqueueOfflineTaskOp, writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import { soundManager } from '../utils/soundManager';
 import { useAgentExecution, type AgentStage } from './useAgentExecution';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
@@ -89,23 +90,64 @@ export function useWorkspaceActions({
 
   const handleCreateTask = useCallback(async (payload: CreateCloudTaskInput) => {
     if (cloud.cloudEnabled) return cloud.createCloudTask(payload);
-    await apiFetch('/api/tasks', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!isConnected) await syncNow();
-  }, [cloud, isConnected, syncNow]);
+    try {
+      const res = await apiFetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('offline-fallback');
+      if (!isConnected) await syncNow();
+    } catch {
+      const nowIso = new Date().toISOString();
+      const tempId = `local-${Date.now()}`;
+      const localTask: Task = {
+        id: tempId,
+        title: payload.title,
+        description: payload.description ?? null,
+        category: payload.category,
+        priority: payload.priority,
+        dueDate: payload.dueDate,
+        dueTime: payload.dueTime ?? null,
+        isCompleted: false,
+        completedAt: null,
+        reminderAt: null,
+        isNotified: false,
+        isImportantDay: payload.isImportantDay ?? false,
+        repeatType: payload.repeatType ?? 'NONE',
+        orderIndex: activeTasks.length,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setTasks((prev) => {
+        const next = [...prev, localTask];
+        writeOfflineTasksCache(next);
+        return next;
+      });
+      enqueueOfflineTaskOp({ type: 'create', tempId, payload });
+    }
+  }, [activeTasks.length, cloud, isConnected, setTasks, syncNow]);
 
   const handleEditSave = useCallback(async (id: string, patch: Partial<Task>) => {
     if (cloud.cloudEnabled) return cloud.updateCloudTask(id, patch);
-    await apiFetch(`/api/tasks/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    });
-    if (!isConnected) await syncNow();
-  }, [cloud, isConnected, syncNow]);
+    try {
+      if (id.startsWith('local-')) throw new Error('local-only');
+      const res = await apiFetch(`/api/tasks/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw new Error('offline-fallback');
+      if (!isConnected) await syncNow();
+    } catch {
+      setTasks((prev) => {
+        const next = prev.map((t) => (t.id === id ? { ...t, ...patch, updatedAt: new Date().toISOString() } : t));
+        writeOfflineTasksCache(next);
+        return next;
+      });
+      enqueueOfflineTaskOp({ type: 'update', id, patch });
+    }
+  }, [cloud, isConnected, setTasks, syncNow]);
 
   const handleToggleTask = useCallback(async (task: Task) => {
     if (cloud.cloudEnabled) {
@@ -113,28 +155,46 @@ export function useWorkspaceActions({
       if (result.isCompleted) triggerSuccessSound(result.remainingCount);
       return;
     }
-    const res = await apiFetch(`/api/tasks/${task.id}/toggle`, { method: 'PATCH' });
-    if (!res.ok) return;
-    const payload = (await res.json()) as { task: Task; remainingCount?: number };
-    if (payload.task.isCompleted) triggerSuccessSound(payload.remainingCount);
-    if (!isConnected) await syncNow();
-  }, [cloud, isConnected, syncNow, triggerSuccessSound]);
+    try {
+      if (task.id.startsWith('local-')) throw new Error('local-only');
+      const res = await apiFetch(`/api/tasks/${task.id}/toggle`, { method: 'PATCH' });
+      if (!res.ok) throw new Error('offline-fallback');
+      const payload = (await res.json()) as { task: Task; remainingCount?: number };
+      if (payload.task.isCompleted) triggerSuccessSound(payload.remainingCount);
+      if (!isConnected) await syncNow();
+    } catch {
+      const nextCompleted = !task.isCompleted;
+      setTasks((prev) => {
+        const next = prev.map((t) => (t.id === task.id ? { ...t, isCompleted: nextCompleted } : t));
+        writeOfflineTasksCache(next);
+        return next;
+      });
+      if (nextCompleted) triggerSuccessSound(1);
+      enqueueOfflineTaskOp({ type: 'toggle', id: task.id });
+    }
+  }, [cloud, isConnected, setTasks, syncNow, triggerSuccessSound]);
 
   const handleToggleImportant = useCallback(async (task: Task) => {
     if (cloud.cloudEnabled) return cloud.updateCloudTask(task.id, { isImportantDay: !task.isImportantDay });
-    await apiFetch(`/api/tasks/${task.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isImportantDay: !task.isImportantDay }),
-    });
-    if (!isConnected) await syncNow();
-  }, [cloud, isConnected, syncNow]);
+    await handleEditSave(task.id, { isImportantDay: !task.isImportantDay });
+  }, [cloud, handleEditSave]);
 
   const handleDeleteTask = useCallback(async (id: string) => {
     if (cloud.cloudEnabled) return cloud.deleteCloudTask(id);
-    await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' });
-    if (!isConnected) await syncNow();
-  }, [cloud, isConnected, syncNow]);
+    try {
+      if (id.startsWith('local-')) throw new Error('local-only');
+      const res = await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('offline-fallback');
+      if (!isConnected) await syncNow();
+    } catch {
+      setTasks((prev) => {
+        const next = prev.filter((t) => t.id !== id);
+        writeOfflineTasksCache(next);
+        return next;
+      });
+      enqueueOfflineTaskOp({ type: 'delete', id });
+    }
+  }, [cloud, isConnected, setTasks, syncNow]);
 
   const handleReorderTasks = useCallback(async (nextOrdered: Task[]) => {
     if (cloud.cloudEnabled) return cloud.reorderCloudTasks(nextOrdered);

@@ -1,0 +1,43 @@
+appId: com.pixelplanner.desktop
+productName: Pixel Planner
+copyright: Copyright © 2026 Pixel Planner Studio
+directories:
+  output: release/windows
+  buildResources: client/public/icons
+files:
+  - electron/dist/**/*
+  - client/dist/**/*
+  - server/dist/**/*
+  - server/package.json
+  - server/prisma/**/*
+  - server/node_modules/**/*
+  - package.json
+extraMetadata:
+  main: electron/dist/main.js
+asar: true
+asarUnpack:
+  - "**/node_modules/.prisma/**"
+  - "**/node_modules/@prisma/**"
+  - "**/server/prisma/**"
+win:
+  icon: client/public/icons/icon.ico
+  artifactName: Pixel-Planner-${version}-${arch}.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Pixel Planner
+  installerIcon: client/public/icons/icon.ico
+  uninstallerIcon: client/public/icons/icon.ico
+  artifactName: Pixel-Planner-Setup-${version}.${ext}
+portable:
+  artifactName: Pixel-Planner-Portable-${version}.exe
