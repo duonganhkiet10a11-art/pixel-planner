@@ -1,14 +1,16 @@
 # Pixel Planner Release Notes
 
-## v1.0.1 — Pinned Chat Composer, Unlimited Tasks & Multi-Platform Auto-Update
-- **Ghim cố định thanh nhập Chat & Tự động Focus (`CompanionChatCard` / `ChatWidgets` / `ChatInputForm`):** Loại bỏ wrapper không phải flex gây tràn chiều cao, cấu trúc Flexbox cố định (`100dvh - 108px` Desktop & bounded height trên Mobile `390x844` / `360x800`), cuộn mượt nội bộ vùng tin nhắn và tự động focus lại ô nhập liệu sau khi AI trả lời hoặc bấm `Áp dụng lịch` / `Hoàn tác (Undo)`.
+## v1.0.1 — Unified Dynamic Theme Sync, Pinned Chat, Unlimited Tasks, Auto-Update & SEO Launch Kit
+- **Đồng bộ Màu Sắc Toàn Cục Tức Thì (`themes.ts` / `useThemeSync.ts` / `index.css`):** Chuẩn hóa 100% biến màu CSS (`--accent-primary`, `--accent-hover`, `--accent-soft`, `--accent-border`, `--bg-canvas`, `--bg-surface`, `--text-primary`), loại bỏ mã màu cứng trên Header, AI Companion Studio, bong bóng chat, thẻ Action Receipt/Praise, Trục giờ, Lịch tuần, Deep Work Focus vòng đếm ngược, Cài đặt 2FA, UpdateToastBanner và Mobile UI — đổi bảng màu qua `localStorage` (`pp_theme_v1`) + sự kiện `pp:theme-change` / `storage` tức thì không cần tải lại trang.
+- **Ghim cố định thanh nhập Chat & Tự động Focus (`CompanionChatCard` / `ChatWidgets` / `ChatInputForm`):** Cấu trúc Flexbox cố định (`100dvh - 108px` Desktop & bounded height trên Mobile `390x844` / `360x800`), cuộn mượt nội bộ vùng tin nhắn và tự động focus lại ô nhập liệu sau khi AI trả lời hoặc bấm `Áp dụng lịch` / `Hoàn tác (Undo)`.
 - **Gỡ bỏ giới hạn cứng 4 việc/ngày & Dời giờ trực tiếp (`aiAgentEngine` / `agentTools` / `professionRegistry` / `agentFallback`):** Cho phép thêm việc thứ 5, 6+, né mặc định khung nghỉ trưa `12:00 – 13:30` và hỗ trợ dời lịch trực tiếp theo giờ chỉ định (`Dời <tên việc> sang HH:mm`).
 - **Hệ thống Tự động Cập nhật Đa nền tảng (`Auto-Update System`):**
   - Sinh `client/public/version.json` tự động mỗi lần build kèm header `Cache-Control: no-cache, no-store, must-revalidate` trên Firebase Hosting.
   - **Web & PWA:** Kiểm tra phiên bản mỗi 5 phút, khi quay lại tab hoặc qua Service Worker (`autoUpdate` + `UpdateToastBanner.tsx`), tự động làm mới mượt mà khi người dùng rảnh và hiển thị nút `Cập nhật ngay (1 chạm)` khi đang thao tác.
   - **Windows Desktop:** Tích hợp `electron-updater` tải ngầm bản mới từ GitHub Releases (`autoDownload = true`, `autoInstallOnAppQuit = true`).
   - **Mobile Android & iOS:** Hook `useAppVersionCheck.ts` kiểm tra trực tiếp `version.json` và hiển thị thông báo nâng cấp ngay trên màn hình điện thoại.
-- **Kiểm thử toàn diện (`PASS`):** Đạt kiểm thử trên Desktop `1440x900`, Android `360x800`, iPhone `390x844` và luồng giả lập nâng cấp `version.json` (`0` lỗi Console, `0px` tràn ngang).
+- **Hạ tầng SEO, OpenGraph & Launch Marketing Kit:** Bổ sung `<meta name="description">`, OpenGraph (`og:image` `pixel-planner-poster.png`), Twitter Card, JSON-LD `SoftwareApplication` trong `client/index.html`, kèm `robots.txt`, `sitemap.xml` và bộ nội dung ra mắt `LAUNCH_MARKETING_KIT.md`.
+- **Kiểm thử toàn diện (`PASS`):** Xác thực trên Firebase Hosting (`https://pixel-planner-153.web.app`) qua Desktop `1440x900`, Android `360x800`, iPhone `390x844`: đồng bộ tức thì `PASTEL_MATCHA`/`PASTEL_SAKURA`/`PASTEL_CREAM`, chat 5+ tin liên tiếp ô nhập vẫn ghim đáy thẻ, video demo 4 chương, `robots.txt`/`sitemap.xml`/`version.json` HTTP `200`, `0` lỗi Console sau reload `1.0.1` và `0px` tràn ngang.
 
 ---
 

@@ -154,13 +154,13 @@ export function LocalAiDiscoveryPanel({
         </div>
 
         <div className="flex flex-wrap gap-1.5 text-[11px]">
-          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${discovery?.providers.ollama.connected ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700' : 'border-[var(--border-hairline)] text-[var(--text-muted)]'}`}>
+          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${discovery?.providers.ollama.connected ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'border-[var(--border-hairline)] text-[var(--text-muted)]'}`}>
             Ollama · {discovery?.providers.ollama.connected ? `${discovery.providers.ollama.count} model` : 'Chưa bật'}
           </span>
-          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${discovery?.providers.lmstudio.connected ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700' : 'border-[var(--border-hairline)] text-[var(--text-muted)]'}`}>
+          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${discovery?.providers.lmstudio.connected ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'border-[var(--border-hairline)] text-[var(--text-muted)]'}`}>
             LM Studio · {discovery?.providers.lmstudio.connected ? `${discovery.providers.lmstudio.count} model` : 'Chưa bật'}
           </span>
-          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${discovery?.providers.freellmapi.connected ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700' : 'border-[var(--border-hairline)] text-[var(--text-muted)]'}`}>
+          <span className={`rounded-full border px-2.5 py-0.5 font-medium ${discovery?.providers.freellmapi.connected ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'border-[var(--border-hairline)] text-[var(--text-muted)]'}`}>
             FreeLLMAPI · {discovery?.providers.freellmapi.connected ? `${discovery.providers.freellmapi.count} model` : 'Chưa bật'}
           </span>
         </div>
@@ -237,10 +237,10 @@ export function LocalAiDiscoveryPanel({
       </div>
 
       {/* Air-Gapped Local-Only Lock */}
-      <div className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${isLocked ? 'border-emerald-500/40 bg-emerald-500/[0.08]' : 'border-[var(--border-hairline)] bg-[var(--surface-soft)]'}`}>
+      <div className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-colors ${isLocked ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]' : 'border-[var(--border-hairline)] bg-[var(--surface-subtle)]'}`}>
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-            {isLocked ? <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" /> : <Lock className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />}
+            {isLocked ? <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" /> : <Lock className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />}
             <span>Khóa Ngoại Tuyến 100% (Local-Only Lock)</span>
           </div>
           <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
@@ -253,7 +253,7 @@ export function LocalAiDiscoveryPanel({
           aria-checked={isLocked}
           data-attr="local-only-lock-toggle"
           onClick={() => void onUpdate({ localOnlyLock: !isLocked })}
-          className={`relative inline-flex h-11 w-16 shrink-0 items-center rounded-full border transition-colors ${isLocked ? 'border-emerald-600 bg-emerald-600' : 'border-[var(--border-hairline)] bg-[var(--surface-elevated)]'}`}
+          className={`relative inline-flex h-11 w-16 shrink-0 items-center rounded-full border transition-colors ${isLocked ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]' : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'}`}
         >
           <span className={`inline-block h-8 w-8 rounded-full bg-white shadow-xs transition-transform ${isLocked ? 'translate-x-7' : 'translate-x-1'}`} />
         </button>

@@ -17,7 +17,7 @@ export function MobileModePillBar({
   onSelect: (tab: MobileDockTab) => void;
 }) {
   return (
-    <nav aria-label="Chuyển chế độ di động" className="flex items-center justify-between gap-1 rounded-full border border-[#E8E2D9] bg-white p-1 shadow-2xs lg:hidden">
+    <nav aria-label="Chuyển chế độ di động" className="flex items-center justify-between gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shadow-2xs lg:hidden">
       {MOBILE_MODES.map(({ id, label, Icon }) => {
         const active = activeTab === id;
         return (
@@ -27,7 +27,7 @@ export function MobileModePillBar({
             data-attr={`mobile-mode-${id}`}
             onClick={() => onSelect(id)}
             className={`flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold transition-colors ${
-              active ? 'bg-[#D96B43] px-3 text-white shadow-xs' : 'text-[#6E655F] hover:text-[#1F1B18]'
+              active ? 'bg-[var(--accent-primary)] px-3 text-[var(--accent-contrast)] shadow-xs' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
@@ -72,22 +72,22 @@ export function MobileFloatingAiBar({
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-[#E8E2D9] bg-white/95 py-1.5 pl-3.5 pr-1.5 shadow-[0_12px_32px_-8px_rgba(31,27,24,0.18)] backdrop-blur-xl"
+        className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 py-1.5 pl-3.5 pr-1.5 shadow-[0_12px_32px_-8px_rgba(31,27,24,0.18)] backdrop-blur-xl"
       >
-        <Sparkles className="h-4 w-4 shrink-0 text-[#D96B43]" />
+        <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
         <input
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Nhắn AI sắp xếp lại lịch..."
           aria-label="Nhắn AI sắp xếp lại lịch"
-          className="min-h-[40px] min-w-0 flex-1 bg-transparent text-sm text-[#1F1B18] placeholder:text-[#6E655F] focus:outline-none"
+          className="min-h-[40px] min-w-0 flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
         <button
           type="button"
           onClick={onOpenAiTab}
           aria-label="Mở khung đính kèm tệp và AI"
-          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6E655F] hover:bg-[#FAF8F5]"
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-canvas)]"
         >
           <Paperclip className="h-4 w-4" />
         </button>
@@ -95,7 +95,7 @@ export function MobileFloatingAiBar({
           type="submit"
           disabled={busy}
           aria-label="Gửi lệnh cho AI"
-          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B43] text-white shadow-xs transition-colors hover:bg-[#C55B34] disabled:opacity-50"
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
         >
           <Send className="h-4 w-4" />
         </button>

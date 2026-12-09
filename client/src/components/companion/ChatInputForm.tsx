@@ -178,7 +178,7 @@ export function ChatInputForm({
             onClick={() => fileInputRef.current?.click()}
             title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh"
             aria-label="Đính kèm tài liệu hoặc ảnh"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6E655F] transition-colors hover:bg-[#FAF8F5] hover:text-[#1F1B18] disabled:opacity-45 sm:h-10 sm:w-10"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:h-10 sm:w-10"
           >
             <Paperclip className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -206,7 +206,7 @@ export function ChatInputForm({
                 ? `Hỏi về ${pendingAttachment.fileName}...`
                 : `Nhắn cho ${companionName}...`
           }
-          className="max-h-[120px] min-h-[38px] min-w-0 flex-1 resize-none bg-transparent py-2 text-[13px] leading-[1.45] text-[#1F1B18] placeholder:truncate placeholder:text-[#6E655F] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:text-sm"
+          className="max-h-[120px] min-h-[38px] min-w-0 flex-1 resize-none bg-transparent py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:text-sm"
         />
 
         <VoiceMicButton
@@ -230,7 +230,7 @@ export function ChatInputForm({
             type="submit"
             disabled={!canSubmit}
             aria-label="Gửi lệnh cho AI Agent"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B43] text-white shadow-xs transition-colors hover:bg-[#C55B34] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:w-10"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:w-10"
           >
             <Send className="h-4 w-4" />
           </button>

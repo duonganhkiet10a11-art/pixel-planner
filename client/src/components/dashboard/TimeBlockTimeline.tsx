@@ -68,8 +68,8 @@ export function TimeBlockTimeline({
   return (
     <div className="space-y-3">
       {unscheduled.length > 0 && (
-        <div className="rounded-2xl border border-dashed border-[#D9CFC2] bg-[#FAF8F5] p-3">
-          <div className="mb-2 text-[11px] font-semibold text-[#6E655F]">
+        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3">
+          <div className="mb-2 text-[11px] font-semibold text-[var(--text-muted)]">
             Chưa gán giờ ({unscheduled.length} việc — bấm để chọn giờ)
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -78,7 +78,7 @@ export function TimeBlockTimeline({
                 key={t.id}
                 type="button"
                 onClick={() => onEdit(t)}
-                className="min-h-[36px] cursor-pointer rounded-xl border border-[#E8E2D9] bg-white px-3 py-1 text-xs font-medium text-[#1F1B18] hover:border-[#D96B43]"
+                className="min-h-[36px] cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
               >
                 {t.title}
               </button>
@@ -87,7 +87,7 @@ export function TimeBlockTimeline({
         </div>
       )}
 
-      <div className="divide-y divide-[#F0EAE2] overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white">
+      <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
         {HOURS.map((hour) => {
           const slotStart = hour * 60;
           const slotEnd = slotStart + 60;
@@ -112,16 +112,16 @@ export function TimeBlockTimeline({
               }`}
             >
               <div className="w-11 shrink-0 pt-1">
-                <span className="font-mono-num text-xs font-medium text-[#6E655F]">
+                <span className="font-mono-num text-xs font-medium text-[var(--text-muted)]">
                   {String(hour).padStart(2, '0')}:00
                 </span>
               </div>
 
               <div className="min-w-0 flex-1 space-y-2">
                 {hour === 6 && hourTasks.length === 0 && (
-                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#EFE9E1] bg-[#FAF8F5] px-3 py-1.5 text-xs font-medium text-[#6E655F]">
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)]">
                     <span>Buổi sáng nhẹ nhàng</span>
-                    <Sprout className="h-3.5 w-3.5 text-emerald-600" />
+                    <Sprout className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                   </div>
                 )}
 
@@ -141,9 +141,9 @@ export function TimeBlockTimeline({
 
                 {hourTasks.length === 0 ? (
                   restHit && slotStart === Math.floor(restHit.start / 60) * 60 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-[#6E655F]">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1B18]">
-                        <Utensils className="h-3.5 w-3.5 text-[#6E655F]" />
+                    <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                        <Utensils className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                         {restHit.label}
                       </span>
                       <span className="text-[11px]">Ăn trưa, nghỉ ngơi, nạp lại năng lượng</span>
@@ -161,7 +161,7 @@ export function TimeBlockTimeline({
                           hasConflict
                             ? 'border-amber-400 bg-amber-50'
                             : task.priority === 'HIGH'
-                              ? 'border-[#F2CFC0] bg-[#FFF4EE]'
+                              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]'
                               : style.card
                         }`}
                       >
@@ -172,10 +172,10 @@ export function TimeBlockTimeline({
                             onChange={() => onToggle(task)}
                           />
                           <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 cursor-pointer text-left">
-                            <div className="font-mono-num text-[11px] font-medium text-[#6E655F]">
+                            <div className="font-mono-num text-[11px] font-medium text-[var(--text-muted)]">
                               {fmtRange(task.dueTime ?? '09:00', durMin)}
                             </div>
-                            <div className={`truncate text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[#6E655F]' : 'text-[#1F1B18]'}`}>
+                            <div className={`truncate text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                               {task.title}
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -183,7 +183,7 @@ export function TimeBlockTimeline({
                                 {style.label}
                               </span>
                               {task.priority === 'HIGH' && (
-                                <span className="rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">
+                                <span className="rounded-full bg-[var(--bg-surface)]/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
                                   Quan trọng
                                 </span>
                               )}
@@ -198,7 +198,7 @@ export function TimeBlockTimeline({
 
                         {!task.isCompleted && (
                           <div className="flex shrink-0 flex-col items-end gap-1">
-                            <span className="font-mono-num inline-flex items-center gap-1 text-[10px] font-medium text-[#6E655F]">
+                            <span className="font-mono-num inline-flex items-center gap-1 text-[10px] font-medium text-[var(--text-muted)]">
                               <Clock className="h-2.5 w-2.5" />
                               {fmtDurShort(durMin)}
                             </span>
@@ -206,7 +206,7 @@ export function TimeBlockTimeline({
                               type="button"
                               data-attr="timeline-focus-start"
                               onClick={() => onFocusTask(task)}
-                              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B43] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#C55B34]"
+                              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--accent-contrast)] shadow-2xs transition-colors hover:bg-[var(--accent-hover)]"
                             >
                               <Play className="h-3 w-3 fill-current" />
                               <span>Tập trung</span>

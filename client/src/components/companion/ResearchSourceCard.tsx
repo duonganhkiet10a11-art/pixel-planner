@@ -100,7 +100,7 @@ export function ResearchSourceBar({
                 data-attr="rag-source-pill"
                 className="tactile-btn tactile-btn-secondary inline-flex min-h-[34px] max-w-[240px] items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
               >
-                <FileText className="h-3 w-3 shrink-0 text-emerald-600" />
+                <FileText className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
                 <span className="truncate">{src.title}</span>
               </span>
             ) : (
@@ -123,26 +123,26 @@ export function ResearchSourceBar({
       )}
 
       {planTasks.length > 0 && onBatchAddTasks && (
-        <div className="rounded-2xl border border-[#E8E2D9] bg-white p-3.5 shadow-2xs">
-          <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[#1F1B18]">
-            <Check className="h-4 w-4 rounded-full bg-emerald-600 p-0.5 text-white" />
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 shadow-2xs">
+          <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
+            <Check className="h-4 w-4 rounded-full bg-[var(--accent-primary)] p-0.5 text-[var(--accent-contrast)]" />
             <span>Kế hoạch đề xuất ({planTasks.length} đầu việc)</span>
           </div>
           <ul className="space-y-1.5 text-xs">
             {(expanded ? planTasks : planTasks.slice(0, 4)).map((pt, idx) => {
-              const dotColors = ['bg-[#3B82F6]', 'bg-[#8B5CF6]', 'bg-[#10B981]', 'bg-[#EC4899]'];
+              const dotColors = ['bg-[var(--accent-primary)]', 'bg-[var(--accent-secondary)]', 'bg-[#3B82F6]', 'bg-[#8B5CF6]'];
               return (
                 <li key={`${pt.title}-${idx}`} className="flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2 text-[#1F1B18]">
+                  <span className="flex min-w-0 items-center gap-2 text-[var(--text-primary)]">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${dotColors[idx % dotColors.length]}`} />
                     <span className="truncate font-medium">{pt.title}</span>
                   </span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {expanded && pt.priority === 'HIGH' && (
-                      <span className="rounded-full bg-[#F5EAE2] px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">Ưu tiên</span>
+                      <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">Ưu tiên</span>
                     )}
                     {pt.scheduledTime && (
-                      <span className="font-mono-num text-[11px] text-[#6E655F]">{pt.scheduledTime}</span>
+                      <span className="font-mono-num text-[11px] text-[var(--text-muted)]">{pt.scheduledTime}</span>
                     )}
                   </div>
                 </li>
@@ -158,14 +158,14 @@ export function ResearchSourceBar({
               data-attr="research-add-all-tasks"
               onClick={() => void handleAddAll()}
               className="flex-1 sm:flex-none"
-              leftIcon={added ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <CalendarPlus className="h-3.5 w-3.5" />}
+              leftIcon={added ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <CalendarPlus className="h-3.5 w-3.5" />}
             >
               {added ? `Đã áp dụng ${planTasks.length} việc` : 'Áp dụng lịch'}
             </LuxuryButton>
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="min-h-[36px] cursor-pointer rounded-xl border border-[#E8E2D9] bg-white px-3 text-xs font-semibold text-[#1F1B18] transition-colors hover:border-[#D96B43]/50"
+              className="min-h-[36px] cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)]"
             >
               {expanded ? 'Thu gọn' : 'Xem chi tiết'}
             </button>

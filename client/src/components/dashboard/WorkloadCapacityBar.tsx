@@ -37,17 +37,17 @@ export function WorkloadCapacityBar({
   return (
     <div className="space-y-1.5 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-[#1F1B18]">
-          Đã xếp <span className="font-mono-num font-bold text-[#1F1B18]">{estHours}h</span>{' '}
-          <span className="text-[#6E655F]">/ {availHours}h khả dụng</span>
+        <span className="font-medium text-[var(--text-primary)]">
+          Đã xếp <span className="font-mono-num font-bold text-[var(--text-primary)]">{estHours}h</span>{' '}
+          <span className="text-[var(--text-muted)]">/ {availHours}h khả dụng</span>
         </span>
-        <span className="font-mono-num font-semibold text-[#6E655F]">{pct}%</span>
+        <span className="font-mono-num font-semibold text-[var(--text-muted)]">{pct}%</span>
       </div>
 
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFE9E1]">
+      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
         <div
           style={{ width: `${pct}%` }}
-          className="h-full rounded-full bg-[#D96B43] transition-all duration-300"
+          className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
         />
       </div>
     </div>

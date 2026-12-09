@@ -41,12 +41,12 @@ export function WeekScheduleGrid({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6E655F]">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1B18]">
-          <Calendar className="h-4 w-4 text-[#D96B43]" />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+          <Calendar className="h-4 w-4 text-[var(--accent-primary)]" />
           <span>Lịch tuần 7 ngày</span>
         </span>
-        <span className="font-mono-num rounded-full border border-[#E8E2D9] bg-white px-3 py-1 text-[11px]">
+        <span className="font-mono-num rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-[11px]">
           {days[0].dayNum} – {days[6].dayNum}
         </span>
       </div>
@@ -56,15 +56,15 @@ export function WeekScheduleGrid({
           <div
             key={date}
             className={`flex flex-col rounded-2xl border p-2.5 ${
-              isToday ? 'border-[#D96B43]/50 bg-[#FDF7F3]' : 'border-[#E8E2D9] bg-white'
+              isToday ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]' : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
             }`}
           >
-            <div className="mb-2 flex items-center justify-between gap-1 border-b border-[#EFE9E1] pb-2">
+            <div className="mb-2 flex items-center justify-between gap-1 border-b border-[var(--border-hairline)] pb-2">
               <div className="min-w-0">
-                <div className={`truncate text-xs font-bold capitalize ${isToday ? 'text-[#D96B43]' : 'text-[#1F1B18]'}`}>
+                <div className={`truncate text-xs font-bold capitalize ${isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`}>
                   {weekday}
                 </div>
-                <div className="font-mono-num text-[10px] text-[#6E655F]">
+                <div className="font-mono-num text-[10px] text-[var(--text-muted)]">
                   {isToday ? `Hôm nay · ${dayNum}` : dayNum}
                 </div>
               </div>
@@ -73,7 +73,7 @@ export function WeekScheduleGrid({
                   type="button"
                   onClick={() => onQuickCreateDate(date)}
                   aria-label={`Thêm việc ngày ${date}`}
-                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#E8E2D9] text-[#6E655F] hover:border-[#D96B43] hover:text-[#D96B43]"
+                  className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] text-[var(--text-muted)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -81,7 +81,7 @@ export function WeekScheduleGrid({
             </div>
 
             {dayTasks.length === 0 ? (
-              <p className="py-4 text-center text-[11px] text-[#6E655F]">Trống lịch</p>
+              <p className="py-4 text-center text-[11px] text-[var(--text-muted)]">Trống lịch</p>
             ) : (
               <div className="space-y-1.5">
                 {dayTasks.slice(0, 6).map((task) => {
@@ -96,12 +96,12 @@ export function WeekScheduleGrid({
                         />
                         <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 cursor-pointer text-left">
                           {task.dueTime && (
-                            <div className="font-mono-num inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#6E655F]">
-                              <Clock className="h-2.5 w-2.5 text-[#D96B43]" />
+                            <div className="font-mono-num inline-flex items-center gap-0.5 text-[10px] font-semibold text-[var(--text-muted)]">
+                              <Clock className="h-2.5 w-2.5 text-[var(--accent-primary)]" />
                               <span>{task.dueTime}</span>
                             </div>
                           )}
-                          <div className={`line-clamp-2 text-[11px] font-semibold leading-snug ${task.isCompleted ? 'line-through text-[#6E655F]' : 'text-[#1F1B18]'}`}>
+                          <div className={`line-clamp-2 text-[11px] font-semibold leading-snug ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                             {task.title}
                           </div>
                         </button>
@@ -111,7 +111,7 @@ export function WeekScheduleGrid({
                   );
                 })}
                 {dayTasks.length > 6 && (
-                  <div className="font-mono-num px-1 text-[10px] text-[#6E655F]">
+                  <div className="font-mono-num px-1 text-[10px] text-[var(--text-muted)]">
                     +{dayTasks.length - 6} việc khác
                   </div>
                 )}

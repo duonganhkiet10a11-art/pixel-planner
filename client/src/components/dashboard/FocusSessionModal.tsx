@@ -140,27 +140,25 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md space-y-5 rounded-3xl border border-[#E8E2D9] bg-white p-5 shadow-2xl sm:p-6"
+        className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5EAE2] text-[#D96B43]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--accent-primary)]">
               <Target className="h-4 w-4" />
             </span>
             <div>
-              <h3 id="focus-session-title" className="font-editorial text-xl font-semibold text-[#1F1B18]">
+              <h3 id="focus-session-title" className="font-editorial text-xl font-semibold text-[var(--text-primary)]">
                 Deep Work Focus Session
               </h3>
-              <p className="text-xs text-[#6E655F]">
-                Tập trung hôm nay, một phiên bản tốt hơn ngày mai.
-              </p>
+              <p className="text-xs text-[var(--text-muted)]">Tập trung hôm nay, một phiên bản tốt hơn ngày mai.</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng phiên tập trung"
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6E655F] hover:bg-[#FAF8F5] hover:text-[#1F1B18]"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -174,14 +172,11 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
                 key={p.label}
                 type="button"
                 onClick={() => {
-                  setRunning(false);
-                  setFocusMins(p.focus);
-                  setRestMins(p.rest);
-                  setPhase('focus');
-                  setSecondsLeft(p.focus * 60);
+                  setRunning(false); setFocusMins(p.focus); setRestMins(p.rest);
+                  setPhase('focus'); setSecondsLeft(p.focus * 60);
                 }}
                 className={`min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-semibold transition-colors ${
-                  selected ? 'bg-[#D96B43] text-white' : 'border border-[#E8E2D9] bg-[#FAF8F5] text-[#6E655F]'
+                  selected ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)]' : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'
                 }`}
               >
                 {p.label}
@@ -194,13 +189,13 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
         <div className="flex flex-col items-center justify-center">
           <div className="relative flex h-44 w-44 items-center justify-center">
             <svg className="h-44 w-44 -rotate-90" viewBox="0 0 160 160">
-              <circle cx="80" cy="80" r={radius} fill="none" stroke="#F0EAE2" strokeWidth="9" />
+              <circle cx="80" cy="80" r={radius} fill="none" stroke="var(--surface-subtle)" strokeWidth="9" />
               <circle
                 cx="80"
                 cy="80"
                 r={radius}
                 fill="none"
-                stroke="#D96B43"
+                stroke="var(--accent-primary)"
                 strokeWidth="9"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -209,10 +204,10 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="font-editorial text-4xl font-semibold tracking-tight text-[#1F1B18]">
+              <span className="font-editorial text-4xl font-semibold tracking-tight text-[var(--text-primary)]">
                 {mm}:{ss}
               </span>
-              <span className="mt-1 text-xs font-medium text-[#6E655F]">
+              <span className="mt-1 text-xs font-medium text-[var(--text-muted)]">
                 {phase === 'focus' ? (running ? 'Đang tập trung' : 'Đã tạm dừng') : `Nghỉ ${restMins} phút`}
               </span>
             </div>
@@ -220,15 +215,15 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
         </div>
 
         {/* Current Task Card */}
-        <div className="rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] px-4 py-3">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6E655F]">
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--text-muted)]">
             Nhiệm vụ hiện tại
           </div>
           <div className="mt-1 flex items-center gap-2.5">
-            <FileText className="h-4 w-4 shrink-0 text-[#D96B43]" />
+            <FileText className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
             <div className="min-w-0">
-              <div className="truncate text-sm font-bold text-[#1F1B18]">{task.title}</div>
-              <div className="text-[11px] text-[#6E655F]">
+              <div className="truncate text-sm font-bold text-[var(--text-primary)]">{task.title}</div>
+              <div className="text-[11px] text-[var(--text-muted)]">
                 Nhịp {focusMins}p tập trung · {restMins}p nghỉ ngắn
               </div>
             </div>
@@ -236,12 +231,12 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
         </div>
 
         {/* Ambient Sound Row */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E8E2D9] bg-white px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <div className="flex items-center gap-2.5">
-            <Headphones className="h-4 w-4 text-[#1F1B18]" />
+            <Headphones className="h-4 w-4 text-[var(--text-primary)]" />
             <div>
-              <div className="text-xs font-semibold text-[#1F1B18]">Âm thanh nền</div>
-              <div className="text-[11px] text-[#6E655F]">Tiếng mưa nhẹ</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">Âm thanh nền</div>
+              <div className="text-[11px] text-[var(--text-muted)]">Tiếng mưa nhẹ</div>
             </div>
           </div>
           <button
@@ -251,14 +246,10 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
             aria-label="Bật tắt âm thanh tiếng mưa nhẹ"
             onClick={() => setRainOn((v) => !v)}
             className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors ${
-              rainOn ? 'bg-[#D96B43]' : 'bg-[#E2DBD1]'
+              rainOn ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'
             }`}
           >
-            <span
-              className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
-                rainOn ? 'left-6' : 'left-1'
-              }`}
-            />
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${rainOn ? 'left-6' : 'left-1'}`} />
           </button>
         </div>
 
@@ -268,7 +259,7 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
             type="button"
             data-attr="focus-timer-toggle"
             onClick={() => setRunning((r) => !r)}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E8E2D9] bg-white px-4 text-xs font-semibold text-[#1F1B18] hover:border-[#D96B43]"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             <span>{running ? 'Tạm dừng' : 'Tiếp tục'}</span>
@@ -277,11 +268,8 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
           <button
             type="button"
             aria-label="Đặt lại đồng hồ"
-            onClick={() => {
-              setRunning(false);
-              setSecondsLeft((phase === 'focus' ? focusMins : restMins) * 60);
-            }}
-            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#E8E2D9] bg-white text-[#6E655F] hover:text-[#1F1B18]"
+            onClick={() => { setRunning(false); setSecondsLeft((phase === 'focus' ? focusMins : restMins) * 60); }}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
@@ -291,7 +279,7 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
             disabled={completing}
             data-attr="focus-complete-early"
             onClick={() => void handleComplete()}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D96B43] px-4 text-xs font-semibold text-white shadow-[0_8px_18px_-6px_rgba(217,107,67,0.45)] hover:bg-[#C55B34] disabled:opacity-60"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-contrast)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
           >
             <Check className="h-4 w-4" />
             <span>Hoàn thành</span>

@@ -63,7 +63,7 @@ export function WeeklyPlannerView({
     <section
       aria-label="Lịch tuần toàn màn hình"
       data-attr="weekly-planner-view"
-      className="space-y-4 rounded-3xl border border-[#E8E2D9] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-6"
+      className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -71,16 +71,16 @@ export function WeeklyPlannerView({
             type="button"
             onClick={() => setWeekOffset((w) => w - 1)}
             aria-label="Tuần trước"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] text-[#1F1B18] hover:border-[#D96B43]"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <h2 className="font-editorial text-xl font-semibold text-[#1F1B18] sm:text-2xl">{rangeTitle}</h2>
+          <h2 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">{rangeTitle}</h2>
           <button
             type="button"
             onClick={() => setWeekOffset((w) => w + 1)}
             aria-label="Tuần sau"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] text-[#1F1B18] hover:border-[#D96B43]"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -90,7 +90,7 @@ export function WeeklyPlannerView({
           <button
             type="button"
             onClick={() => setWeekOffset(0)}
-            className="min-h-[36px] cursor-pointer rounded-xl border border-[#E8E2D9] bg-white px-3.5 text-xs font-semibold text-[#1F1B18] hover:border-[#D96B43]"
+            className="min-h-[36px] cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             Hôm nay
           </button>
@@ -98,7 +98,7 @@ export function WeeklyPlannerView({
             <button
               type="button"
               onClick={() => onQuickCreateDate(todayDate)}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B43] px-3.5 text-xs font-semibold text-white hover:bg-[#C55B34]"
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Thêm lịch</span>
@@ -107,34 +107,34 @@ export function WeeklyPlannerView({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5]/60">
+      <div className="overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60">
         <div className="min-w-[920px]">
-          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-[#E8E2D9] bg-white">
-            <div className="flex items-center justify-center py-3 text-[11px] font-semibold text-[#6E655F]">
+          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+            <div className="flex items-center justify-center py-3 text-[11px] font-semibold text-[var(--text-muted)]">
               Giờ
             </div>
             {days.map((d) => (
               <div
                 key={d.date}
-                className={`border-l border-[#EFE9E1] px-2 py-2.5 text-center ${
-                  d.isToday ? 'bg-[#FDF7F3]' : ''
+                className={`border-l border-[var(--border-hairline)] px-2 py-2.5 text-center ${
+                  d.isToday ? 'bg-[var(--accent-soft)]' : ''
                 }`}
               >
-                <div className={`text-xs font-bold ${d.isToday ? 'text-[#D96B43]' : 'text-[#1F1B18]'}`}>
+                <div className={`text-xs font-bold ${d.isToday ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`}>
                   {d.weekdayLabel}
                 </div>
-                <div className="font-mono-num text-[11px] text-[#6E655F]">{d.shortDay}</div>
+                <div className="font-mono-num text-[11px] text-[var(--text-muted)]">{d.shortDay}</div>
               </div>
             ))}
           </div>
 
-          <div className="divide-y divide-[#EFE9E1]">
+          <div className="divide-y divide-[var(--border-hairline)]">
             {WEEK_HOURS.map((hour) => {
               const slotStart = hour * 60;
               const slotEnd = slotStart + 60;
               return (
                 <div key={hour} className="grid min-h-[56px] grid-cols-[64px_repeat(7,minmax(0,1fr))]">
-                  <div className="font-mono-num flex items-start justify-center pt-2 text-[11px] font-medium text-[#6E655F]">
+                  <div className="font-mono-num flex items-start justify-center pt-2 text-[11px] font-medium text-[var(--text-muted)]">
                     {String(hour).padStart(2, '0')}:00
                   </div>
                   {days.map((d) => {
@@ -146,12 +146,12 @@ export function WeeklyPlannerView({
                     return (
                       <div
                         key={d.date}
-                        className={`space-y-1 border-l border-[#EFE9E1] p-1 ${
-                          d.isToday ? 'bg-[#FDF7F3]/55' : 'bg-white/70'
+                        className={`space-y-1 border-l border-[var(--border-hairline)] p-1 ${
+                          d.isToday ? 'bg-[var(--accent-soft)]/50' : 'bg-[var(--bg-surface)]/75'
                         }`}
                       >
                         {hour === 12 && cellTasks.length === 0 ? (
-                          <div className="rounded-lg bg-[#EFE9E1]/70 px-2 py-1 text-[10px] font-medium text-[#6E655F]">
+                          <div className="rounded-lg bg-[var(--surface-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-muted)]">
                             12:00 – 13:00 Ăn trưa
                           </div>
                         ) : (
@@ -167,7 +167,7 @@ export function WeeklyPlannerView({
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
-                                <span className="font-mono-num text-[10px] font-semibold text-[#6E655F]">
+                                <span className="font-mono-num text-[10px] font-semibold text-[var(--text-muted)]">
                                   {task.dueTime}
                                 </span>
                                 {!task.isCompleted && (
@@ -177,7 +177,7 @@ export function WeeklyPlannerView({
                                       e.stopPropagation();
                                       onFocusTask(task);
                                     }}
-                                    className="rounded px-1 text-[9px] font-bold text-[#D96B43] hover:bg-white"
+                                    className="rounded px-1 text-[9px] font-bold text-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
                                   >
                                     ▶
                                   </button>

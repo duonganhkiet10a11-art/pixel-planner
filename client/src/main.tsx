@@ -7,7 +7,9 @@ import { initNativeBridge } from './utils/nativeBridge';
 import { registerServiceWorker } from './utils/pushManager';
 import { soundManager } from './utils/soundManager';
 import { runStorageAndCacheMigration } from './utils/storageMigration';
+import { applyThemeToDocument, readStoredTheme } from './styles/themes';
 
+applyThemeToDocument(readStoredTheme(), false);
 initAnalytics();
 runStorageAndCacheMigration();
 void initNativeBridge();

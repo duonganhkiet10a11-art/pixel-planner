@@ -65,7 +65,7 @@ export function DailyRitualModal({
       <div className="space-y-5">
         <div className="grid grid-cols-3 gap-2.5">
           <div className="ceramic-surface rounded-2xl p-3 text-center">
-            <CheckCircle2 className="mx-auto h-4 w-4 text-emerald-600" />
+            <CheckCircle2 className="mx-auto h-4 w-4 text-[var(--accent-primary)]" />
             <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
               {doneList.length}/{todayList.length}
             </div>
@@ -90,7 +90,7 @@ export function DailyRitualModal({
         </div>
 
         {movedCount !== null ? (
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center text-xs font-medium text-emerald-800">
+          <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-4 text-center text-xs font-medium text-[var(--text-primary)]">
             Đã dời {movedCount} công việc chưa xong sang ngày mai ({tomorrow}). Nghỉ ngơi nhẹ nhàng nhé.
           </div>
         ) : pendingList.length === 0 ? (

@@ -110,30 +110,30 @@ export function CompanionChatCard({
       aria-label="AI Companion Studio"
       data-attr="companion-studio-card"
       {...dragHandlers}
-      className="relative flex h-[calc(100dvh-10.5rem)] max-h-[calc(100dvh-10.5rem)] min-h-[400px] w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-3xl border border-[#E8E2D9] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-5 lg:h-[calc(100dvh-108px)] lg:max-h-[calc(100dvh-108px)]"
+      className="relative flex h-[calc(100dvh-10.5rem)] max-h-[calc(100dvh-10.5rem)] min-h-[400px] w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] transition-colors duration-200 sm:p-5 lg:h-[calc(100dvh-108px)] lg:max-h-[calc(100dvh-108px)]"
     >
       {isDragActive && (
-        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#D96B43] bg-[#F5EAE2]/90 px-6 text-center backdrop-blur-xs">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D96B43] text-white shadow-sm">
+        <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent-primary)] bg-[var(--surface-subtle)]/90 px-6 text-center backdrop-blur-xs">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-sm">
             <UploadCloud className="h-6 w-6" />
           </span>
-          <div className="font-display text-sm font-semibold text-[#1F1B18]">
+          <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
             Thả tệp Word, Excel/CSV hoặc ảnh lịch vào đây
           </div>
-          <p className="text-xs text-[#6E655F]">
+          <p className="text-xs text-[var(--text-muted)]">
             {displayName} sẽ đọc dữ liệu hoặc dùng Local Vision phân tích hoàn toàn cục bộ.
           </p>
         </div>
       )}
 
       {/* Top Header: Editorial Title + Overflow Menu + 3 AI Personality Pills */}
-      <div className="shrink-0 space-y-2.5 border-b border-[#EFE9E1] pb-3">
+      <div className="shrink-0 space-y-2.5 border-b border-[var(--border-hairline)] pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="font-editorial text-xl font-semibold text-[#1F1B18] sm:text-2xl">
+            <h2 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
               AI Companion Studio
             </h2>
-            <p className="mt-0.5 text-xs text-[#6E655F]">
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
               Biến ý tưởng thành lịch trình, nhẹ nhàng và thông minh hơn mỗi ngày.
             </p>
           </div>
@@ -166,7 +166,7 @@ export function CompanionChatCard({
                   data-attr={`companion-switch-${name.toLowerCase()}`}
                   onClick={() => onSelectCompanion(name)}
                   className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:min-h-[34px] ${
-                    active ? 'bg-[#D96B43] text-white shadow-xs' : 'border border-[#E8E2D9] bg-[#FAF8F5] text-[#1F1B18] hover:border-[#D96B43]/50'
+                    active ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs' : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-border)]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
@@ -210,7 +210,7 @@ export function CompanionChatCard({
           />
 
           {/* Pinned Footer: Action Receipt + Quick Chips + Always-Visible Composer */}
-          <div className="shrink-0 space-y-2 border-t border-[#E8E2D9] bg-white pt-2.5">
+          <div className="shrink-0 space-y-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pt-2.5">
             <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
             <AgentActionReceipt receipt={latestReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} />
 
@@ -222,7 +222,7 @@ export function CompanionChatCard({
                     type="button"
                     disabled={isAgentExecuting}
                     onClick={() => void sendText(chip)}
-                    className="min-h-[34px] cursor-pointer rounded-full border border-[#E8E2D9] bg-[#FAF8F5] px-3 py-1 text-left text-xs font-medium text-[#1F1B18] transition-colors hover:border-[#D96B43]/50 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="min-h-[34px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {chip}
                   </button>
@@ -233,7 +233,7 @@ export function CompanionChatCard({
                 <button
                   type="button"
                   onClick={() => setShowChipsOverride(true)}
-                  className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B43] hover:underline"
+                  className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>Gợi ý lệnh nhanh</span>

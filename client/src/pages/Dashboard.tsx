@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getStoredSessionId, useChatSessions } from '../hooks/useChatSessions';
 import { useFirestoreSync } from '../hooks/useFirestoreSync';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
+import { useThemeSync } from '../hooks/useThemeSync';
 import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { applyThemeToDocument } from '../styles/themes';
 import type { AgentReceipt, Task } from '../types/models';
@@ -95,7 +96,7 @@ export function Dashboard() {
     return () => { window.cancelAnimationFrame(rafId); lenis.destroy(); };
   }, []);
 
-  useEffect(() => { applyThemeToDocument(activeSettings.theme); }, [activeSettings.theme]);
+  useThemeSync(settingsReady ? activeSettings.theme : undefined);
   useEffect(() => { setAnalyticsLocked(Boolean(activeSettings.localOnlyLock)); }, [activeSettings.localOnlyLock]);
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
@@ -150,7 +151,10 @@ export function Dashboard() {
           <LandingShowcase
             canReturnToWorkspace={canReturnToWorkspace}
             activeTheme={activeSettings.theme}
-            onSelectTheme={(theme) => void handleUpdateSettings({ theme })}
+            onSelectTheme={(theme) => {
+              applyThemeToDocument(theme, true);
+              void handleUpdateSettings({ theme });
+            }}
             onOpenAuth={() => setLandingAuthOpen(true)}
             onEnterWorkspace={enterWorkspaceView}
           />

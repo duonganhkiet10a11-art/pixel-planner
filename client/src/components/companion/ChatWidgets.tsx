@@ -67,7 +67,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   const showFollowUps = !disabled && !streamingText && lastMsg?.role === 'assistant' && followUpChips.length > 0;
 
   return (
-    <div ref={scrollContainerRef} data-lenis-prevent className="mobile-scroll-touch min-h-0 flex-1 space-y-3.5 overflow-y-auto pb-2 pr-1">
+    <div ref={scrollContainerRef} data-lenis-prevent className="custom-scrollbar mobile-scroll-touch min-h-0 flex-1 space-y-3.5 overflow-y-auto pb-2 pr-1">
       {messages.length === 0 && !streamingText && (
         <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-4 text-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
@@ -89,8 +89,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
         if (!isUser && isPraise) {
           return (
             <div key={msg.id} className="flex justify-start">
-              <div className="inline-flex max-w-[94%] items-start gap-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] px-3.5 py-2 text-xs leading-[1.6] text-[var(--text-primary)]">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" strokeWidth={1.8} />
+              <div className="inline-flex max-w-[94%] items-start gap-2 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs leading-[1.6] text-[var(--text-primary)]">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.8} />
                 <span className="min-w-0 break-words whitespace-pre-line">{msg.content}</span>
               </div>
             </div>
@@ -184,7 +184,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                 aria-label="Sao chép câu trả lời"
                 className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium sm:min-h-[32px] sm:px-2"
               >
-                {copiedId === msg.id ? <><Check className="h-3 w-3 text-emerald-600" /><span className="text-emerald-600">Đã chép</span></> : <><Copy className="h-3 w-3" /><span>Sao chép</span></>}
+                {copiedId === msg.id ? <><Check className="h-3 w-3 text-[var(--accent-primary)]" /><span className="text-[var(--accent-primary)]">Đã chép</span></> : <><Copy className="h-3 w-3" /><span>Sao chép</span></>}
               </button>
 
               {onRegenerate && (

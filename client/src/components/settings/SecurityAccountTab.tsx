@@ -26,26 +26,17 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletePhrase, setDeletePhrase] = useState('');
   const [delete2faCode, setDelete2faCode] = useState('');
-
-  const loadStatus = useCallback(async () => {
-    const res = await apiFetch('/api/account/status');
-    if (res.ok) setStatus((await res.json()) as AccountSecurityStatus);
-  }, []);
-
+  const loadStatus = useCallback(async () => { const r = await apiFetch('/api/account/status'); if (r.ok) setStatus((await r.json()) as AccountSecurityStatus); }, []);
   useEffect(() => { void loadStatus(); }, [loadStatus]);
 
   const handleStartSetup = async () => {
     setBusy(true); setErrMsg(null); setMsg(null);
     try {
-      const res = await apiFetch('/api/account/2fa/setup', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ label: user?.email || 'Pixel Planner Workspace' }),
-      });
+      const res = await apiFetch('/api/account/2fa/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label: user?.email || 'Pixel Planner Workspace' }) });
       const data = (await res.json()) as { qrSvg?: string; manualKey?: string };
       if (!res.ok || !data.qrSvg) throw new Error('Không khởi tạo được QR 2FA.');
       setQrSvg(data.qrSvg); setManualKey(data.manualKey || null); setBackupCodes(null);
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Lỗi thiết lập 2FA.'); }
-    finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Lỗi thiết lập 2FA.'); } finally { setBusy(false); }
   };
 
   const handleEnable2fa = async (e: FormEvent) => {
@@ -61,8 +52,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       setBackupCodes(data.backupCodes ?? []); setQrSvg(null); setManualKey(null); setTotpCode('');
       setMsg('Đã bật bảo mật 2 lớp (2FA)! Hãy lưu lại 8 mã dự phòng bên dưới.');
       await loadStatus();
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Không kích hoạt được 2FA.'); }
-    finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Không kích hoạt được 2FA.'); } finally { setBusy(false); }
   };
 
   const handleDisable2fa = async (e: FormEvent) => {
@@ -77,14 +67,12 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       if (!res.ok) throw new Error(data.error || 'Mã xác thực không đúng.');
       setDisableCode(''); setBackupCodes(null); setMsg('Đã tắt bảo mật 2 lớp (2FA).');
       await loadStatus();
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Không tắt được 2FA.'); }
-    finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Không tắt được 2FA.'); } finally { setBusy(false); }
   };
 
   const handleDownloadBackupTxt = () => {
     if (!backupCodes?.length) return;
-    const blob = new Blob([`PIXEL PLANNER - MA DU PHONG 2FA\n\n${backupCodes.join('\n')}\n`], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(new Blob([`PIXEL PLANNER - MA DU PHONG 2FA\n\n${backupCodes.join('\n')}\n`], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = 'pixel-planner-2fa-backup-codes.txt';
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   };
@@ -102,10 +90,8 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
     try {
       const res = await apiFetch('/api/account/reset-workspace', { method: 'POST' });
       if (!res.ok) throw new Error('Không thể đặt lại dữ liệu.');
-      await onSyncAll(); setResetConfirmOpen(false);
-      setMsg('Đã xóa sạch Tasks và Lịch sử Chat, giữ nguyên tài khoản.');
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Lỗi đặt lại dữ liệu.'); }
-    finally { setBusy(false); }
+      await onSyncAll(); setResetConfirmOpen(false); setMsg('Đã xóa sạch Tasks và Lịch sử Chat, giữ nguyên tài khoản.');
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Lỗi đặt lại dữ liệu.'); } finally { setBusy(false); }
   };
 
   const handleDeleteAccount = async (e: FormEvent) => {
@@ -127,31 +113,30 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       }
       window.localStorage.removeItem('pp_guest_entered_v1'); window.sessionStorage.clear();
       setDeleteModalOpen(false); onAccountDeleted();
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Xóa tài khoản thất bại.'); }
-    finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Xóa tài khoản thất bại.'); } finally { setBusy(false); }
   };
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="font-editorial text-2xl font-semibold text-[#1F1B18] sm:text-3xl">Bảo mật &amp; Tài khoản</h1>
-        <p className="text-xs text-[#6E655F] sm:text-sm">Bảo vệ dữ liệu, quản lý thiết bị và kiểm soát tài khoản của bạn.</p>
+        <h1 className="font-editorial text-2xl font-semibold text-[var(--text-primary)] sm:text-3xl">Bảo mật &amp; Tài khoản</h1>
+        <p className="text-xs text-[var(--text-muted)] sm:text-sm">Bảo vệ dữ liệu, quản lý thiết bị và kiểm soát tài khoản của bạn.</p>
       </div>
 
-      {msg && <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-700">{msg}</div>}
+      {msg && <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--accent-primary)]">{msg}</div>}
       {errMsg && <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-700">{errMsg}</div>}
 
       {/* 2FA TOTP Card */}
-      <BentoCard hoverable={false} className="space-y-4 !border-[#E8E2D9] !bg-white">
+      <BentoCard hoverable={false} className="space-y-4 !border-[var(--border-hairline)] !bg-[var(--bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-[#D96B43]" strokeWidth={1.7} />
+            <ShieldCheck className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.7} />
             <div>
-              <h2 className="font-display text-base font-bold text-[#1F1B18]">Bảo mật 2 lớp (2FA TOTP)</h2>
-              <p className="text-xs text-[#6E655F]">Quét mã QR bằng Google Authenticator, Authy hoặc Apple Passwords</p>
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">Bảo mật 2 lớp (2FA TOTP)</h2>
+              <p className="text-xs text-[var(--text-muted)]">Quét mã QR bằng Google Authenticator, Authy hoặc Apple Passwords</p>
             </div>
           </div>
-          <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${status?.twoFactorEnabled ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700' : 'border-[#E8E2D9] bg-[#FAF8F5] text-[#6E655F]'}`}>
+          <span className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${status?.twoFactorEnabled ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-muted)]'}`}>
             {status?.twoFactorEnabled ? `Đang bật 2FA · ${status.remainingBackupCodes} mã dự phòng` : 'Chưa bật 2FA'}
           </span>
         </div>
@@ -163,26 +148,26 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         )}
 
         {qrSvg && (
-          <form onSubmit={(e) => void handleEnable2fa(e)} className="grid grid-cols-1 gap-6 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-4 md:grid-cols-[240px_minmax(0,1fr)]">
-            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-[#E8E2D9] bg-white p-3.5">
+          <form onSubmit={(e) => void handleEnable2fa(e)} className="grid grid-cols-1 gap-6 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 md:grid-cols-[240px_minmax(0,1fr)]">
+            <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
               <img src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} alt="Mã QR 2FA Pixel Planner" className="h-44 w-44 rounded-xl bg-white p-1" />
               {manualKey && (
                 <div className="w-full space-y-1 text-left">
-                  <div className="text-[10px] text-[#6E655F]">Khóa thủ công:</div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Khóa thủ công:</div>
                   <button
                     type="button"
                     onClick={() => { void navigator.clipboard?.writeText(manualKey); setCopiedKey(true); window.setTimeout(() => setCopiedKey(false), 1800); }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] px-2.5 py-2 text-left text-[11px] hover:border-[#D96B43]"
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2 text-left text-[11px] hover:border-[var(--accent-primary)]"
                   >
-                    <span className="font-mono-num truncate font-semibold text-[#1F1B18]">{manualKey}</span>
-                    {copiedKey ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 shrink-0 text-[#6E655F]" />}
+                    <span className="font-mono-num truncate font-semibold text-[var(--text-primary)]">{manualKey}</span>
+                    {copiedKey ? <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" /> : <Copy className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />}
                   </button>
                 </div>
               )}
             </div>
             <div className="min-w-0 space-y-4">
               <div className="space-y-2">
-                <div className="text-xs font-bold text-[#1F1B18]">Nhập mã xác thực 6 số</div>
+                <div className="text-xs font-bold text-[var(--text-primary)]">Nhập mã xác thực 6 số</div>
                 <TotpCodeInput value={totpCode} onChange={setTotpCode} />
               </div>
               <LuxuryButton type="submit" variant="primary" size="md" loading={busy} data-attr="2fa-confirm-enable">
@@ -193,29 +178,27 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         )}
 
         {backupCodes && backupCodes.length > 0 && (
-          <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-4 md:grid-cols-[220px_minmax(0,1fr)]" data-attr="2fa-backup-codes-box">
-            <div className="flex flex-col justify-between rounded-2xl border border-[#E8E2D9] bg-white p-3.5 text-xs">
+          <div className="grid grid-cols-1 gap-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 md:grid-cols-[220px_minmax(0,1fr)]" data-attr="2fa-backup-codes-box">
+            <div className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 text-xs">
               <div className="space-y-1">
-                <div className="font-bold text-emerald-700">2FA TOTP đã kích hoạt</div>
-                <p className="text-[11px] leading-relaxed text-[#6E655F]">
-                  Lưu 8 mã khôi phục ở nơi an toàn. Mỗi mã chỉ sử dụng một lần khi mất điện thoại.
-                </p>
+                <div className="font-bold text-[var(--accent-primary)]">2FA TOTP đã kích hoạt</div>
+                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">Lưu 8 mã khôi phục ở nơi an toàn. Mỗi mã chỉ dùng một lần khi mất điện thoại.</p>
               </div>
-              <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+              <span className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)]">
                 <Check className="h-3 w-3" /> Đã bảo vệ
               </span>
             </div>
             <div className="space-y-3">
-              <div className="text-xs font-bold text-[#1F1B18]">Mã khôi phục (8 mã dự phòng):</div>
+              <div className="text-xs font-bold text-[var(--text-primary)]">Mã khôi phục (8 mã dự phòng):</div>
               <div className="font-mono-num grid grid-cols-2 gap-2">
                 {backupCodes.map((c, i) => (
-                  <div key={c} className="rounded-xl border border-[#E8E2D9] bg-white px-2.5 py-2 text-xs font-semibold text-[#1F1B18]">
-                    <span className="mr-1.5 text-[#6E655F]">{i + 1}.</span>{c}
+                  <div key={c} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)]">
+                    <span className="mr-1.5 text-[var(--text-muted)]">{i + 1}.</span>{c}
                   </div>
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
-                <LuxuryButton variant="secondary" size="sm" onClick={() => { void navigator.clipboard?.writeText(backupCodes.join('\n')); setCopiedCodes(true); window.setTimeout(() => setCopiedCodes(false), 1800); }} leftIcon={copiedCodes ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}>
+                <LuxuryButton variant="secondary" size="sm" onClick={() => { void navigator.clipboard?.writeText(backupCodes.join('\n')); setCopiedCodes(true); window.setTimeout(() => setCopiedCodes(false), 1800); }} leftIcon={copiedCodes ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <Copy className="h-3.5 w-3.5" />}>
                   {copiedCodes ? 'Đã chép' : 'Sao chép'}
                 </LuxuryButton>
                 <LuxuryButton variant="primary" size="sm" onClick={handleDownloadBackupTxt} leftIcon={<Download className="h-3.5 w-3.5" />}>Tải .txt</LuxuryButton>
@@ -225,41 +208,40 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         )}
 
         {status?.twoFactorEnabled && (
-          <form onSubmit={(e) => void handleDisable2fa(e)} className="flex flex-wrap items-center gap-2 border-t border-[#EFE9E1] pt-3">
-            <input type="text" maxLength={12} value={disableCode} onChange={(e) => setDisableCode(e.target.value)} placeholder="Mã 6 số / dự phòng để tắt" className="font-mono-num min-h-[44px] w-48 rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] px-3 text-xs" />
+          <form onSubmit={(e) => void handleDisable2fa(e)} className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
+            <input type="text" maxLength={12} value={disableCode} onChange={(e) => setDisableCode(e.target.value)} placeholder="Mã 6 số / dự phòng để tắt" className="font-mono-num min-h-[44px] w-48 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs" />
             <LuxuryButton type="submit" variant="danger" size="md" loading={busy} data-attr="2fa-disable-btn">Tắt 2FA</LuxuryButton>
           </form>
         )}
       </BentoCard>
 
       {/* Active Sessions */}
-      <BentoCard hoverable={false} className="space-y-4 !border-[#E8E2D9] !bg-white">
+      <BentoCard hoverable={false} className="space-y-4 !border-[var(--border-hairline)] !bg-[var(--bg-surface)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <Laptop className="h-5 w-5 text-[#1F1B18]" strokeWidth={1.6} />
+            <Laptop className="h-5 w-5 text-[var(--text-primary)]" strokeWidth={1.6} />
             <div>
-              <h2 className="font-display text-base font-bold text-[#1F1B18]">Phiên đăng nhập hoạt động</h2>
-              <p className="text-xs text-[#6E655F]">Các thiết bị hiện đang đăng nhập vào tài khoản của bạn · v{status?.sessionVersion ?? 1}</p>
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">Phiên đăng nhập hoạt động</h2>
+              <p className="text-xs text-[var(--text-muted)]">Các thiết bị hiện đang đăng nhập vào tài khoản của bạn · v{status?.sessionVersion ?? 1}</p>
             </div>
           </div>
-          <LuxuryButton variant="secondary" size="sm" loading={busy} data-attr="revoke-other-sessions" onClick={() => void handleRevokeOthers()} leftIcon={<LogOut className="h-3.5 w-3.5 text-[#D96B43]" />}>
+          <LuxuryButton variant="secondary" size="sm" loading={busy} data-attr="revoke-other-sessions" onClick={() => void handleRevokeOthers()} leftIcon={<LogOut className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}>
             Đăng xuất tất cả thiết bị khác
           </LuxuryButton>
         </div>
-        <div className="divide-y divide-[#EFE9E1] rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5]/60">
+        <div className="divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60">
           {(status?.sessions ?? []).map((s) => (
             <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
               <div className="flex min-w-0 items-center gap-3">
-                {/iphone|ipad|android|mobile/i.test(s.browserInfo) ? <Smartphone className="h-4 w-4 shrink-0 text-[#1F1B18]" /> : <Laptop className="h-4 w-4 shrink-0 text-[#1F1B18]" />}
+                {/iphone|ipad|android|mobile/i.test(s.browserInfo) ? <Smartphone className="h-4 w-4 shrink-0 text-[var(--text-primary)]" /> : <Laptop className="h-4 w-4 shrink-0 text-[var(--text-primary)]" />}
                 <div className="min-w-0">
-                  <div className="truncate font-semibold text-[#1F1B18]">{s.browserInfo}</div>
-                  <div className="font-mono-num text-[11px] text-[#6E655F]">Hoạt động: {new Date(s.lastSeenAt).toLocaleString('vi-VN')}</div>
+                  <div className="truncate font-semibold text-[var(--text-primary)]">{s.browserInfo}</div>
+                  <div className="font-mono-num text-[11px] text-[var(--text-muted)]">Hoạt động: {new Date(s.lastSeenAt).toLocaleString('vi-VN')}</div>
                 </div>
               </div>
               {s.isCurrent && (
-                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Đang hoạt động
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent-primary)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-primary)]" /> Đang hoạt động
                 </span>
               )}
             </div>
@@ -278,9 +260,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         </div>
         <div className="flex flex-wrap gap-2.5">
           {!resetConfirmOpen ? (
-            <LuxuryButton variant="danger" dangerProminent size="md" onClick={() => setResetConfirmOpen(true)} leftIcon={<RotateCcw className="h-4 w-4" />}>
-              Đặt lại dữ liệu công việc
-            </LuxuryButton>
+            <LuxuryButton variant="danger" dangerProminent size="md" onClick={() => setResetConfirmOpen(true)} leftIcon={<RotateCcw className="h-4 w-4" />}>Đặt lại dữ liệu công việc</LuxuryButton>
           ) : (
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-2.5">
               <span className="text-xs font-semibold text-rose-700">Xóa toàn bộ Tasks &amp; Chat?</span>
@@ -288,9 +268,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
               <LuxuryButton variant="ghost" size="sm" onClick={() => setResetConfirmOpen(false)}>Hủy</LuxuryButton>
             </div>
           )}
-          <LuxuryButton variant="danger" dangerProminent size="md" data-attr="open-delete-account-modal" onClick={() => setDeleteModalOpen(true)} leftIcon={<Trash2 className="h-4 w-4" />}>
-            Xóa vĩnh viễn tài khoản
-          </LuxuryButton>
+          <LuxuryButton variant="danger" dangerProminent size="md" data-attr="open-delete-account-modal" onClick={() => setDeleteModalOpen(true)} leftIcon={<Trash2 className="h-4 w-4" />}>Xóa vĩnh viễn tài khoản</LuxuryButton>
         </div>
       </BentoCard>
 

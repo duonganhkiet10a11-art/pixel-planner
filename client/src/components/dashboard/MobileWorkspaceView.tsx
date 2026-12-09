@@ -77,30 +77,30 @@ export function MobileWorkspaceView({
   return (
     <div className="space-y-3 md:hidden" data-attr="mobile-workspace-view">
       {/* Tổng quan ngày */}
-      <div className="rounded-3xl border border-[#E8E2D9] bg-white p-4 shadow-[0_10px_28px_-12px_rgba(31,27,24,0.08)]">
+      <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_10px_28px_-12px_rgba(31,27,24,0.08)]">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-bold text-[#1F1B18]">Tổng quan ngày</span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium capitalize text-[#6E655F]">
+          <span className="text-sm font-bold text-[var(--text-primary)]">Tổng quan ngày</span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium capitalize text-[var(--text-muted)]">
             <span>{dateBadge}</span>
-            <Calendar className="h-3.5 w-3.5 text-[#D96B43]" />
+            <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
           </span>
         </div>
 
         <div className="mt-2.5 flex items-baseline justify-between gap-2">
-          <span className="text-base font-bold text-[#1F1B18]">
-            Đã xếp <span className="font-mono-num text-[#D96B43]">{estHours}h</span>{' '}
-            <span className="text-sm font-normal text-[#6E655F]">/ {availHours}h khả dụng</span>
+          <span className="text-base font-bold text-[var(--text-primary)]">
+            Đã xếp <span className="font-mono-num text-[var(--accent-primary)]">{estHours}h</span>{' '}
+            <span className="text-sm font-normal text-[var(--text-muted)]">/ {availHours}h khả dụng</span>
           </span>
-          <span className="font-mono-num text-sm font-bold text-[#1F1B18]">{pct}%</span>
+          <span className="font-mono-num text-sm font-bold text-[var(--text-primary)]">{pct}%</span>
         </div>
 
-        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#EFE9E1]">
-          <div style={{ width: `${pct}%` }} className="h-full rounded-full bg-[#D96B43] transition-all duration-300" />
+        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+          <div style={{ width: `${pct}%` }} className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300" />
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#6E655F]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[var(--text-muted)]">
           <span>Còn {remainHours}h trống · Làm tốt lắm!</span>
-          <span className="inline-flex items-center gap-1 font-medium text-[#D96B43]">
+          <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)]">
             <Sun className="h-3 w-3" /> Ngày hiệu quả đang chờ bạn!
           </span>
         </div>
@@ -108,7 +108,7 @@ export function MobileWorkspaceView({
 
       <div className="flex items-center justify-between gap-2 px-1">
         {isSampleMode && onDismissSamples ? (
-          <button type="button" onClick={onDismissSamples} className="text-[11px] font-semibold text-[#D96B43] underline">
+          <button type="button" onClick={onDismissSamples} className="text-[11px] font-semibold text-[var(--accent-primary)] underline">
             Xóa dữ liệu mẫu
           </button>
         ) : <span />}
@@ -116,9 +116,9 @@ export function MobileWorkspaceView({
           <button
             type="button"
             onClick={onOpenWeekView}
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#E8E2D9] bg-white px-3 text-xs font-semibold text-[#1F1B18]"
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)]"
           >
-            <Calendar className="h-3.5 w-3.5 text-[#D96B43]" />
+            <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             <span>Xem lịch tuần &rsaquo;</span>
           </button>
         )}
@@ -139,30 +139,30 @@ export function MobileWorkspaceView({
             <div
               key={task.id}
               className={`relative rounded-3xl border p-4 shadow-[0_8px_22px_-12px_rgba(31,27,24,0.08)] ${
-                isGolden ? 'border-[#F2CFC0] border-l-4 border-l-[#D96B43] bg-[#FFF4EE]' : 'border-[#E8E2D9] bg-white'
+                isGolden ? 'border-[var(--accent-border)] border-l-4 border-l-[var(--accent-primary)] bg-[var(--accent-soft)]' : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
               }`}
             >
               <div className="flex items-start gap-3">
-                <div className={`font-mono-num w-12 shrink-0 pt-0.5 text-center text-xs font-bold leading-relaxed ${isGolden ? 'text-[#D96B43]' : 'text-[#1F1B18]'}`}>
+                <div className={`font-mono-num w-12 shrink-0 pt-0.5 text-center text-xs font-bold leading-relaxed ${isGolden ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`}>
                   <div>{task.dueTime || '--:--'}</div>
-                  {endStr && <div className="text-[10px] font-normal text-[#6E655F]">–</div>}
+                  {endStr && <div className="text-[10px] font-normal text-[var(--text-muted)]">–</div>}
                   {endStr && <div>{endStr}</div>}
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-sm font-bold ${task.isCompleted ? 'line-through text-[#6E655F]' : 'text-[#1F1B18]'}`}>
+                    <span className={`text-sm font-bold ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                       {task.title}
                     </span>
                     {isGolden && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#F5DFD3] px-2 py-0.5 text-[10px] font-semibold text-[#D96B43]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
                         <Sun className="h-2.5 w-2.5" /> Giờ vàng
                       </span>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {tags.map((tg) => (
-                      <span key={tg} className="rounded-lg border border-[#E8E2D9]/80 bg-white/85 px-2 py-0.5 text-[10px] font-medium text-[#6E655F]">
+                      <span key={tg} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)]/85 px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]">
                         {tg}
                       </span>
                     ))}
@@ -174,21 +174,21 @@ export function MobileWorkspaceView({
                     type="button"
                     aria-label={`Tùy chọn ${task.title}`}
                     onClick={() => setOpenMenuId(menuOpen ? null : task.id)}
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[#E8E2D9] bg-white text-[#6E655F]"
+                    className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]"
                   >
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
                   {menuOpen && (
-                    <div className="absolute right-0 top-12 z-30 w-40 rounded-2xl border border-[#E8E2D9] bg-white p-1.5 text-xs shadow-xl">
+                    <div className="absolute right-0 top-12 z-30 w-40 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 text-xs shadow-xl">
                       {!task.isCompleted && (
-                        <button type="button" onClick={() => { setOpenMenuId(null); onFocusTask(task); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-semibold text-[#D96B43] hover:bg-[#FAF8F5]">
+                        <button type="button" onClick={() => { setOpenMenuId(null); onFocusTask(task); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-canvas)]">
                           <Play className="h-3.5 w-3.5 fill-current" /> Tập trung
                         </button>
                       )}
-                      <button type="button" onClick={() => { setOpenMenuId(null); onToggle(task); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-medium text-[#1F1B18] hover:bg-[#FAF8F5]">
+                      <button type="button" onClick={() => { setOpenMenuId(null); onToggle(task); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]">
                         <Check className="h-3.5 w-3.5" /> {task.isCompleted ? 'Mở lại' : 'Hoàn thành'}
                       </button>
-                      <button type="button" onClick={() => { setOpenMenuId(null); onEdit(task); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-medium text-[#1F1B18] hover:bg-[#FAF8F5]">
+                      <button type="button" onClick={() => { setOpenMenuId(null); onEdit(task); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]">
                         <Pencil className="h-3.5 w-3.5" /> Chỉnh sửa
                       </button>
                       <button type="button" onClick={() => { setOpenMenuId(null); onDelete(task.id); }} className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-2.5 font-medium text-rose-600 hover:bg-rose-50">
@@ -203,17 +203,17 @@ export function MobileWorkspaceView({
         })}
 
         {lunchRest && (
-          <div className="rounded-3xl border border-[#E8E2D9] bg-white p-4 shadow-[0_8px_22px_-12px_rgba(31,27,24,0.06)]">
+          <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_8px_22px_-12px_rgba(31,27,24,0.06)]">
             <div className="flex items-start gap-3">
-              <div className="font-mono-num w-12 shrink-0 text-center text-xs font-bold text-[#1F1B18]">
-                <div>12:00</div><div className="text-[10px] font-normal text-[#6E655F]">–</div><div>13:30</div>
+              <div className="font-mono-num w-12 shrink-0 text-center text-xs font-bold text-[var(--text-primary)]">
+                <div>12:00</div><div className="text-[10px] font-normal text-[var(--text-muted)]">–</div><div>13:30</div>
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="flex items-center gap-1.5 text-sm font-bold text-[#1F1B18]">
-                  <Utensils className="h-3.5 w-3.5 text-[#6E655F]" />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
+                  <Utensils className="h-3.5 w-3.5 text-[var(--text-muted)]" />
                   <span>Nghỉ trưa</span>
                 </div>
-                <div className="text-xs text-[#6E655F]">Ăn uống, nghỉ ngơi, nạp năng lượng</div>
+                <div className="text-xs text-[var(--text-muted)]">Ăn uống, nghỉ ngơi, nạp năng lượng</div>
               </div>
             </div>
           </div>
@@ -222,9 +222,9 @@ export function MobileWorkspaceView({
         <button
           type="button"
           onClick={onAddTask}
-          className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[#D9CFC2] bg-[#FAF8F5] text-xs font-semibold text-[#6E655F] transition-colors hover:border-[#D96B43] hover:text-[#1F1B18]"
+          className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--text-muted)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--text-primary)]"
         >
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EFE9E1] text-[#1F1B18]">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface-subtle)] text-[var(--text-primary)]">
             <Plus className="h-3.5 w-3.5" />
           </span>
           <span>Thêm khung thời gian</span>

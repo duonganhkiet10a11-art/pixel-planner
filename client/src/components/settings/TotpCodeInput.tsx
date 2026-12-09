@@ -47,7 +47,7 @@ export function TotpCodeInput({
           onChange={(e) => setDigit(idx, e.target.value)}
           onKeyDown={(e) => handleKeyDown(idx, e)}
           onPaste={handlePaste}
-          className="font-mono-num h-11 w-10 rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] text-center text-base font-bold text-[#1F1B18] focus:border-[#D96B43] focus:bg-white focus:outline-none sm:w-11"
+          className="font-mono-num h-11 w-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-center text-base font-bold text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)] focus:outline-none sm:w-11"
         />
       ))}
     </div>

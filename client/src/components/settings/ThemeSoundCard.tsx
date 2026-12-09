@@ -1,5 +1,5 @@
 import { Check, CheckCircle2, Palette, Volume2, VolumeX } from 'lucide-react';
-import { PASTEL_THEMES } from '../../styles/themes';
+import { applyThemeToDocument, PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme, UserSetting } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
 import { BentoCard } from '../ui';
@@ -43,8 +43,12 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
             <button
               key={key}
               type="button"
-              onClick={() => void onUpdate({ theme: key })}
-              className={`group overflow-hidden rounded-2xl border bg-white text-left transition-all duration-200 ${
+              data-attr={`theme-swatch-${key}`}
+              onClick={() => {
+                applyThemeToDocument(key, true);
+                void onUpdate({ theme: key });
+              }}
+              className={`group overflow-hidden rounded-2xl border bg-[var(--bg-surface)] text-left transition-all duration-200 ${
                 active
                   ? 'border-[var(--accent-primary)] ring-2 ring-[var(--accent-primary)]/35 shadow-sm'
                   : 'border-[var(--border-hairline)] hover:-translate-y-0.5 hover:border-[var(--border-strong)]'
@@ -69,14 +73,14 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
               </div>
 
               {/* Lower White Studio Label */}
-              <div className="bg-white px-3 py-2.5">
-                <div className="font-mono-num text-[9px] font-semibold tracking-[0.12em] text-[#75675F]">
+              <div className="bg-[var(--bg-surface)] px-3 py-2.5">
+                <div className="font-mono-num text-[9px] font-semibold tracking-[0.12em] text-[var(--text-muted)]">
                   {meta.code}
                 </div>
-                <div className="mt-0.5 text-xs font-bold text-[#241D19]">
+                <div className="mt-0.5 text-xs font-bold text-[var(--text-primary)]">
                   {meta.name}
                 </div>
-                <div className="font-mono-num text-[10px] text-[#75675F]">
+                <div className="font-mono-num text-[10px] text-[var(--text-muted)]">
                   {def.swatches[2]}
                 </div>
               </div>

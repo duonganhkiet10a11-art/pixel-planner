@@ -6,49 +6,164 @@ export interface ThemeDefinition {
   subtitle: string;
   metaColor: string;
   swatches: [string, string, string];
+  vars: {
+    '--bg-canvas': string;
+    '--bg-surface': string;
+    '--surface-elevated': string;
+    '--surface-subtle': string;
+    '--border-hairline': string;
+    '--border-strong': string;
+    '--text-primary': string;
+    '--text-secondary': string;
+    '--text-muted': string;
+    '--accent-primary': string;
+    '--accent-hover': string;
+    '--accent-secondary': string;
+    '--accent-soft': string;
+    '--accent-border': string;
+    '--accent-contrast': string;
+  };
 }
+
+export const THEME_STORAGE_KEY = 'pp_theme_v1';
+export const THEME_SYNC_EVENT = 'pp:theme-change';
 
 export const PASTEL_THEMES: Record<PastelTheme, ThemeDefinition> = {
   PASTEL_CREAM: {
     id: 'PASTEL_CREAM',
-    label: 'Kem Sứ & Cam Đào',
+    label: 'Kem Sứ & Cam Đất',
     subtitle: 'Ấm áp, tinh khôi',
-    metaColor: '#FDF8F3',
-    swatches: ['#FDF8F3', '#F9DFD1', '#D46B47'],
+    metaColor: '#FAF8F5',
+    swatches: ['#FAF8F5', '#F5EAE2', '#D96B43'],
+    vars: {
+      '--bg-canvas': '#faf8f5',
+      '--bg-surface': '#ffffff',
+      '--surface-elevated': '#ffffff',
+      '--surface-subtle': '#f5eae2',
+      '--border-hairline': '#e8e2d9',
+      '--border-strong': '#d9cfc2',
+      '--text-primary': '#1f1b18',
+      '--text-secondary': '#5c544e',
+      '--text-muted': '#6e655f',
+      '--accent-primary': '#d96b43',
+      '--accent-hover': '#c55b34',
+      '--accent-secondary': '#f2ae92',
+      '--accent-soft': 'rgba(217, 107, 67, 0.12)',
+      '--accent-border': 'rgba(217, 107, 67, 0.30)',
+      '--accent-contrast': '#ffffff',
+    },
   },
   PASTEL_MATCHA: {
     id: 'PASTEL_MATCHA',
     label: 'Xanh Bơ & Trà Sữa',
     subtitle: 'Thư thái, cân bằng',
     metaColor: '#F3F7F1',
-    swatches: ['#F3F7F1', '#E7DFCF', '#4F875E'],
+    swatches: ['#F3F7F1', '#E5EFE1', '#3F784E'],
+    vars: {
+      '--bg-canvas': '#f3f7f1',
+      '--bg-surface': '#ffffff',
+      '--surface-elevated': '#ffffff',
+      '--surface-subtle': '#e9efe6',
+      '--border-hairline': '#d7e3d4',
+      '--border-strong': '#b9ccb5',
+      '--text-primary': '#1a251d',
+      '--text-secondary': '#435347',
+      '--text-muted': '#5f7064',
+      '--accent-primary': '#3f784e',
+      '--accent-hover': '#31623e',
+      '--accent-secondary': '#9dc6a7',
+      '--accent-soft': 'rgba(63, 120, 78, 0.12)',
+      '--accent-border': 'rgba(63, 120, 78, 0.30)',
+      '--accent-contrast': '#ffffff',
+    },
   },
   PASTEL_SAKURA: {
     id: 'PASTEL_SAKURA',
     label: 'Hồng Lụa & San Hô',
     subtitle: 'Mềm mại, thanh lịch',
     metaColor: '#FDF4F7',
-    swatches: ['#FDF4F7', '#FBE2EA', '#CE5B78'],
+    swatches: ['#FDF4F7', '#FBE2EA', '#BF4C6A'],
+    vars: {
+      '--bg-canvas': '#fdf4f7',
+      '--bg-surface': '#ffffff',
+      '--surface-elevated': '#ffffff',
+      '--surface-subtle': '#f7eaee',
+      '--border-hairline': '#eed9e0',
+      '--border-strong': '#deb8c4',
+      '--text-primary': '#261a1f',
+      '--text-secondary': '#59444c',
+      '--text-muted': '#755d66',
+      '--accent-primary': '#bf4c6a',
+      '--accent-hover': '#a43b57',
+      '--accent-secondary': '#f2a9bb',
+      '--accent-soft': 'rgba(191, 76, 106, 0.12)',
+      '--accent-border': 'rgba(191, 76, 106, 0.30)',
+      '--accent-contrast': '#ffffff',
+    },
   },
   PASTEL_SKY: {
     id: 'PASTEL_SKY',
     label: 'Xanh Băng & Bạc Hà',
     subtitle: 'Trong trẻo, tập trung',
     metaColor: '#F2F8FC',
-    swatches: ['#F2F8FC', '#DFF2EE', '#3E85BE'],
+    swatches: ['#F2F8FC', '#E4F0F8', '#2E76B0'],
+    vars: {
+      '--bg-canvas': '#f2f8fc',
+      '--bg-surface': '#ffffff',
+      '--surface-elevated': '#ffffff',
+      '--surface-subtle': '#e7f1f8',
+      '--border-hairline': '#d4e3ef',
+      '--border-strong': '#b0cce0',
+      '--text-primary': '#16232e',
+      '--text-secondary': '#3f5160',
+      '--text-muted': '#586d7e',
+      '--accent-primary': '#2e76b0',
+      '--accent-hover': '#235e8f',
+      '--accent-secondary': '#8fc4e6',
+      '--accent-soft': 'rgba(46, 118, 176, 0.12)',
+      '--accent-border': 'rgba(46, 118, 176, 0.30)',
+      '--accent-contrast': '#ffffff',
+    },
   },
   PASTEL_LAVENDER: {
     id: 'PASTEL_LAVENDER',
     label: 'Tím Sương & Oải Hương',
     subtitle: 'Tĩnh lặng, sáng tạo',
     metaColor: '#F6F4FC',
-    swatches: ['#F6F4FC', '#EAE3FA', '#735BC4'],
+    swatches: ['#F6F4FC', '#ECE6FA', '#664DB8'],
+    vars: {
+      '--bg-canvas': '#f6f4fc',
+      '--bg-surface': '#ffffff',
+      '--surface-elevated': '#ffffff',
+      '--surface-subtle': '#ece8f7',
+      '--border-hairline': '#dfd8f2',
+      '--border-strong': '#c4b8e6',
+      '--text-primary': '#1e192d',
+      '--text-secondary': '#4a4362',
+      '--text-muted': '#665d80',
+      '--accent-primary': '#664db8',
+      '--accent-hover': '#523b9d',
+      '--accent-secondary': '#b6a6eb',
+      '--accent-soft': 'rgba(102, 77, 184, 0.12)',
+      '--accent-border': 'rgba(102, 77, 184, 0.30)',
+      '--accent-contrast': '#ffffff',
+    },
   },
 };
 
-export function applyThemeToDocument(theme: PastelTheme): void {
+export function readStoredTheme(): PastelTheme {
+  if (typeof window === 'undefined') return 'PASTEL_CREAM';
+  const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as PastelTheme | null;
+  return saved && saved in PASTEL_THEMES ? saved : 'PASTEL_CREAM';
+}
+
+export function applyThemeToDocument(theme: PastelTheme, broadcast = true): void {
   const def = PASTEL_THEMES[theme] ?? PASTEL_THEMES.PASTEL_CREAM;
-  document.documentElement.setAttribute('data-theme', def.id);
+  const root = document.documentElement;
+  root.setAttribute('data-theme', def.id);
+  for (const [k, v] of Object.entries(def.vars)) {
+    root.style.setProperty(k, v);
+  }
 
   let metaTag = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!metaTag) {
@@ -57,4 +172,11 @@ export function applyThemeToDocument(theme: PastelTheme): void {
     document.head.appendChild(metaTag);
   }
   metaTag.content = def.metaColor;
+
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(THEME_STORAGE_KEY, def.id);
+    if (broadcast) {
+      window.dispatchEvent(new CustomEvent('pp:theme-change', { detail: { theme: def.id } }));
+    }
+  }
 }

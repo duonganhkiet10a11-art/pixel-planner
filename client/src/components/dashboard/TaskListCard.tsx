@@ -179,7 +179,7 @@ export const TaskListCard = memo(function TaskListCard({
         hoverable={false}
         spotlight={false}
         padding="none"
-        className="hidden flex-col gap-4 !rounded-3xl !border-[#E8E2D9] !bg-white p-5 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] md:flex"
+        className="hidden flex-col gap-4 !rounded-3xl !border-[var(--border-hairline)] !bg-[var(--bg-surface)] p-5 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] md:flex"
       >
         <TaskListToolbar
           selectedDate={selectedDate}
@@ -214,7 +214,7 @@ export const TaskListCard = memo(function TaskListCard({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-1">
+              <div className="inline-flex items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1">
                 {FILTER_TABS.map((tab) => {
                   const active = filter === tab.id;
                   return (
@@ -224,14 +224,14 @@ export const TaskListCard = memo(function TaskListCard({
                       aria-pressed={active}
                       onClick={() => setFilter(tab.id)}
                       className={`relative min-h-[34px] cursor-pointer rounded-xl px-3 text-xs font-semibold transition-colors ${
-                        active ? 'text-white' : 'text-[#6E655F] hover:text-[#1F1B18]'
+                        active ? 'text-[var(--accent-contrast)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {active && (
                         <motion.span
                           layoutId="task-filter-pill"
                           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                          className="absolute inset-0 rounded-xl bg-[#D96B43]"
+                          className="absolute inset-0 rounded-xl bg-[var(--accent-primary)]"
                         />
                       )}
                       <span className="relative z-10 inline-flex items-center gap-1">
@@ -243,14 +243,14 @@ export const TaskListCard = memo(function TaskListCard({
                 })}
               </div>
 
-              <div className="inline-flex items-center rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] p-0.5 text-xs font-medium">
+              <div className="inline-flex items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-xs font-medium">
                 {(['compact', 'comfort'] as const).map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => setDensity(d)}
                     className={`min-h-[30px] cursor-pointer rounded-lg px-2.5 ${
-                      density === d ? 'bg-white font-semibold text-[#1F1B18] shadow-2xs' : 'text-[#6E655F]'
+                      density === d ? 'bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs' : 'text-[var(--text-muted)]'
                     }`}
                   >
                     {d === 'compact' ? 'Gọn' : 'Chi tiết'}
@@ -260,15 +260,15 @@ export const TaskListCard = memo(function TaskListCard({
             </div>
 
             {filteredTasks.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#D9CFC2] p-10 text-center">
-                <Sparkles className="mx-auto h-6 w-6 text-[#D96B43] opacity-80" />
-                <p className="mt-2 text-sm font-semibold text-[#1F1B18]">Chưa có công việc trong mục này</p>
-                <p className="mt-1 text-xs text-[#6E655F]">Nhấn &ldquo;+ Thêm việc&rdquo; hoặc nhờ AI sắp xếp hộ nhé.</p>
+              <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-10 text-center">
+                <Sparkles className="mx-auto h-6 w-6 text-[var(--accent-primary)] opacity-80" />
+                <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">Chưa có công việc trong mục này</p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">Nhấn &ldquo;+ Thêm việc&rdquo; hoặc nhờ AI sắp xếp hộ nhé.</p>
               </div>
             ) : (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={filteredTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                  <div className="divide-y divide-[#EFE9E1] overflow-hidden rounded-2xl border border-[#E8E2D9] bg-white">
+                  <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
                     {filteredTasks.map((task) => (
                       <SortableTaskRow
                         key={task.id}
