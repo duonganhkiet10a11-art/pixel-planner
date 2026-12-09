@@ -127,3 +127,12 @@ model RagChunk {
   content    String
   embedding  String?
 }
+
+model FeedbackReport {
+  id        String   @id @default(uuid())
+  category  String   @default("feedback")
+  contact   String?
+  message   String
+  source    String   @default("web")
+  createdAt DateTime @default(now())
+}

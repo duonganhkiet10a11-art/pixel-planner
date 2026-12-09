@@ -20,6 +20,7 @@ import {
   type WorkspaceViewMode,
 } from '../utils/workspaceViewState';
 import { AuthModal } from '../components/auth/AuthModal';
+import { AppFooter } from '../components/common/AppFooter';
 import { DashboardModals } from '../components/DashboardModals';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
 import { CompanionChatCard } from '../components/CompanionChatCard';
@@ -201,7 +202,7 @@ export function Dashboard() {
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
-          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-8">
+          <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-4 pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-6">
             <IosInstallAndPushBanner />
 
             {activeTab === 'today' && (
@@ -266,6 +267,8 @@ export function Dashboard() {
                 </motion.main>
               )}
           </div>
+
+          <AppFooter variant="workspace" />
 
           <MobileBottomDock activeTab={mobileDockTab} isAgentExecuting={isAgentExecuting} pendingCount={pendingToday} onSelect={handleDockSelect} />
           <DashboardModals

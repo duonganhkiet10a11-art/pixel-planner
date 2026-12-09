@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowRight,
   FileDown,
-  Layers,
   LogIn,
   Smartphone,
   Sparkles,
@@ -14,6 +13,8 @@ import { ANALYTICS_EVENTS, trackEvent } from '../../utils/analytics';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { PwaInstallControl } from '../dashboard/PwaInstallControl';
 import { BentoCard, LuxuryButton } from '../ui';
+import { AppFooter } from '../common/AppFooter';
+import { SupportContactBanner } from '../common/SupportContactBanner';
 import { CrossDevicePwaSection } from './CrossDevicePwaSection';
 import { FeatureBentoGrid } from './FeatureBentoGrid';
 import { InteractiveProfessionShowcase } from './InteractiveProfessionShowcase';
@@ -259,26 +260,8 @@ export function LandingShowcase({
           isSignedIn={canReturnToWorkspace}
         />
 
-        <footer className="ceramic-surface flex flex-col gap-4 rounded-3xl p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-              <Layers className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.7} />
-              <span>Pixel Planner · Không gian quản lý thời gian cá nhân</span>
-            </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              Hoạt động đồng bộ trên trình duyệt PC, iPhone Safari PWA và ứng dụng Windows Desktop.
-            </p>
-          </div>
-          <LuxuryButton
-            variant="primary"
-            size="md"
-            onClick={onEnterWorkspace}
-            className="w-full sm:w-auto"
-            rightIcon={<ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />}
-          >
-            {canReturnToWorkspace ? 'Mở Workspace' : 'Dùng thử ngay'}
-          </LuxuryButton>
-        </footer>
+        <SupportContactBanner />
+        <AppFooter variant="landing" />
       </main>
     </div>
   );
