@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { requireAccessPin } from '../lib/security';
 import { emitSettingsSync } from '../lib/socket';
 import { updateApiKeySchema, updateSettingsSchema } from '../schemas/apiSchemas';
+import { setOfflineLockState } from '../services/offlineEgressGuard';
 
 export const settingRouter = Router();
 
@@ -101,6 +102,7 @@ settingRouter.put('/', async (req: Request, res: Response, next: NextFunction) =
       update: dbData,
       create: { id: 1, ...dbData },
     });
+    setOfflineLockState(Boolean(settings.localOnlyLock));
     const out = serializeSettings(settings);
     emitSettingsSync(out as unknown as typeof settings);
     res.json(out);

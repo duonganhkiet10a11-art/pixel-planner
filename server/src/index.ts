@@ -25,8 +25,17 @@ import { fileParseRouter } from './routes/fileParseRoutes';
 import { localAiRouter } from './routes/localAiRoutes';
 import { feedbackRouter } from './routes/feedbackRoutes';
 import { accountSecurityRouter } from './routes/accountSecurityRoutes';
+import { prisma } from './lib/prisma';
+import { installOfflineEgressFirewall, setOfflineLockState } from './services/offlineEgressGuard';
 
 dotenv.config();
+installOfflineEgressFirewall();
+void prisma.userSetting
+  .findUnique({ where: { id: 1 }, select: { localOnlyLock: true } })
+  .then((s) => {
+    if (s?.localOnlyLock) setOfflineLockState(true);
+  })
+  .catch(() => {});
 initVapid();
 startReminderCron();
 startBackupCron();
@@ -54,7 +63,8 @@ app.use(
       },
     },
     frameguard: { action: 'deny' },
-    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    xContentTypeOptions: true,
+    referrerPolicy: { policy: 'no-referrer' },
   })
 );
 app.use(
@@ -70,7 +80,7 @@ app.use(
   })
 );
 app.use(morgan('dev'));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb' }));
 
 const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 180 });
 const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 40, message: 'Bạn gửi yêu cầu AI hơi nhanh, vui lòng đợi vài giây.' });

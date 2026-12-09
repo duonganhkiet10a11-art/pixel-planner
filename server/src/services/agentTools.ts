@@ -1,6 +1,7 @@
 import type { Task } from '@prisma/client';
 import { buildVietnamReminderDate, getVietnamToday, prisma } from '../lib/prisma';
 import { capturePreviousSnapshot, restoreLatestSnapshot } from './agentSnapshot';
+import { scanAllowedWorkspaceTool } from './promptDefenseGuard';
 import {
   fromMinutes,
   getProfessionMeta,
@@ -83,6 +84,11 @@ export const AGENT_TOOL_DEFINITIONS = [
     name: 'clear_completed',
     description: 'Dọn sạch toàn bộ công việc đã hoàn thành.',
     parameters: { type: 'object', properties: { dueDate: { type: 'string' } } },
+  },
+  {
+    name: 'scan_allowed_workspace',
+    description: 'Đọc danh sách tệp trong thư mục AllowedWorkspacePath hợp lệ (cấm traversal và URL ngoài).',
+    parameters: { type: 'object', properties: { folderPath: { type: 'string' } }, required: ['folderPath'] },
   },
 ] as const;
 
@@ -280,7 +286,6 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
     ctx.executedActions.push(action);
     return action;
   }
-
   if (name === 'clear_completed') {
     const dueDate = typeof rawArgs.dueDate === 'string' ? rawArgs.dueDate : undefined;
     const completed = await prisma.task.findMany({ where: { isCompleted: true, ...(dueDate ? { dueDate } : {}) } });
@@ -292,8 +297,7 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
     ctx.executedActions.push(action);
     return action;
   }
-
+  if (name === 'scan_allowed_workspace') return scanAllowedWorkspaceTool(rawArgs);
   return { tool: name, summary: `Unknown tool: ${name}`, affectedTaskIds: [] };
 }
-
 export const getTodayDate = () => getVietnamToday();

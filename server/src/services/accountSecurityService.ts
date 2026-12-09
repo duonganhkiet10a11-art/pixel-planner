@@ -2,32 +2,25 @@ import crypto from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
 import { prisma } from '../lib/prisma';
+import { sealSecret, unsealSecret } from './secureVault';
 
-const ENC_SALT = 'pixel-planner-totp-v1';
-
-function getEncryptionKey(): Buffer {
-  const raw =
-    process.env.SESSION_SECRET?.trim() ||
-    process.env.VAPID_PRIVATE_KEY?.trim() ||
-    process.env.DATABASE_URL?.trim() ||
-    'pixel-planner-local-dev-secret-2026';
-  return crypto.scryptSync(raw, ENC_SALT, 32);
+export class TwoFactorRateLimitError extends Error {
+  readonly status = 429;
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super(`Quá nhiều lần nhập sai mã 2FA. Vui lòng thử lại sau ${Math.ceil(retryAfterSeconds / 60)} phút.`);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
 }
 
-function encryptText(plain: string): string {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
-  const enc = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
-}
+const MAX_2FA_FAILURES = 5;
+const LOCK_WINDOW_MS = 15 * 60_000;
+const attemptMap = new Map<string, { count: number; windowStart: number; lockedUntil: number }>();
 
-function decryptText(payload: string): string {
-  const [ivHex, tagHex, encHex] = payload.split(':');
-  if (!ivHex || !tagHex || !encHex) throw new Error('Invalid encrypted payload');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', getEncryptionKey(), Buffer.from(ivHex, 'hex'));
-  decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-  return Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]).toString('utf8');
+export function clearTwoFactorRateLimitForTest(accountKey: string) {
+  for (const k of Array.from(attemptMap.keys())) {
+    if (k.startsWith(`${accountKey}:`)) attemptMap.delete(k);
+  }
 }
 
 function hashBackupCode(code: string): string {
@@ -157,8 +150,8 @@ export async function beginTwoFactorSetup(accountKey: string, accountLabel = 'Pi
 
   await prisma.accountSecurity.upsert({
     where: { accountKey },
-    update: { pendingTotpSecret: encryptText(base32) },
-    create: { accountKey, pendingTotpSecret: encryptText(base32) },
+    update: { pendingTotpSecret: sealSecret(base32) },
+    create: { accountKey, pendingTotpSecret: sealSecret(base32) },
   });
 
   return { qrSvg, manualKey: base32 };
@@ -169,7 +162,7 @@ export async function enableTwoFactor(accountKey: string, rawCode: string, accou
   if (!sec.pendingTotpSecret) {
     throw new Error('Chưa khởi tạo thiết lập 2FA. Vui lòng tạo mã QR mới.');
   }
-  const secretBase32 = decryptText(sec.pendingTotpSecret);
+  const secretBase32 = unsealSecret(sec.pendingTotpSecret);
   const cleanCode = rawCode.replace(/\s+/g, '');
   const totp = buildTotp(secretBase32, accountLabel);
   const delta = totp.validate({ token: cleanCode, window: 1 });
@@ -192,33 +185,59 @@ export async function enableTwoFactor(accountKey: string, rawCode: string, accou
   return { enabled: true, backupCodes };
 }
 
-export async function verifyTwoFactorCode(accountKey: string, rawInput: string): Promise<boolean> {
+export async function verifyTwoFactorCode(accountKey: string, rawInput: string, clientKey = 'default'): Promise<boolean> {
   const sec = await getOrCreateSecurity(accountKey);
   if (!sec.twoFactorEnabled || !sec.totpSecretEnc) return true;
 
-  const secretBase32 = decryptText(sec.totpSecretEnc);
-  const digits = rawInput.replace(/\s+/g, '');
-  if (/^\d{6}$/.test(digits)) {
-    const totp = buildTotp(secretBase32, accountKey);
-    if (totp.validate({ token: digits, window: 1 }) !== null) return true;
+  const rateKey = `${accountKey}:${clientKey}`;
+  const now = Date.now();
+  const dbLockedMs = sec.locked2faUntil ? sec.locked2faUntil.getTime() : 0;
+  let rec = attemptMap.get(rateKey);
+  if (dbLockedMs > now || (rec && rec.lockedUntil > now)) {
+    const until = Math.max(dbLockedMs, rec?.lockedUntil || 0);
+    throw new TwoFactorRateLimitError(Math.max(1, Math.ceil((until - now) / 1000)));
+  }
+  if (!rec || now - rec.windowStart > LOCK_WINDOW_MS) {
+    rec = { count: sec.lastFailed2faAt && now - sec.lastFailed2faAt.getTime() <= LOCK_WINDOW_MS ? sec.failed2faAttempts : 0, windowStart: now, lockedUntil: 0 };
   }
 
+  const secretBase32 = unsealSecret(sec.totpSecretEnc);
+  const digits = rawInput.replace(/\s+/g, '');
+  const isValidTotp = /^\d{6}$/.test(digits) && buildTotp(secretBase32, accountKey).validate({ token: digits, window: 1 }) !== null;
   const hashes = (JSON.parse(sec.backupCodeHashes || '[]') as string[]) || [];
-  const candidateHash = hashBackupCode(rawInput);
-  const idx = hashes.indexOf(candidateHash);
-  if (idx >= 0) {
-    const remaining = hashes.filter((_, i) => i !== idx);
+  const backupIdx = !isValidTotp ? hashes.indexOf(hashBackupCode(rawInput)) : -1;
+
+  if (isValidTotp || backupIdx >= 0) {
+    attemptMap.delete(rateKey);
     await prisma.accountSecurity.update({
       where: { accountKey },
-      data: { backupCodeHashes: JSON.stringify(remaining) },
+      data: {
+        failed2faAttempts: 0,
+        lastFailed2faAt: null,
+        locked2faUntil: null,
+        ...(backupIdx >= 0 ? { backupCodeHashes: JSON.stringify(hashes.filter((_, i) => i !== backupIdx)) } : {}),
+      },
     });
     return true;
   }
+
+  rec.count += 1;
+  const lockedUntil = rec.count >= MAX_2FA_FAILURES ? now + LOCK_WINDOW_MS : 0;
+  rec.lockedUntil = lockedUntil;
+  attemptMap.set(rateKey, rec);
+  await prisma.accountSecurity.update({
+    where: { accountKey },
+    data: {
+      failed2faAttempts: rec.count,
+      lastFailed2faAt: new Date(now),
+      locked2faUntil: lockedUntil ? new Date(lockedUntil) : null,
+    },
+  });
   return false;
 }
 
-export async function disableTwoFactor(accountKey: string, rawCode: string): Promise<void> {
-  const ok = await verifyTwoFactorCode(accountKey, rawCode);
+export async function disableTwoFactor(accountKey: string, rawCode: string, clientKey = 'default'): Promise<void> {
+  const ok = await verifyTwoFactorCode(accountKey, rawCode, clientKey);
   if (!ok) throw new Error('Mã 2FA hoặc mã dự phòng không đúng.');
   await prisma.accountSecurity.update({
     where: { accountKey },
@@ -259,13 +278,13 @@ export async function resetWorkspaceData() {
   ]);
 }
 
-export async function deleteAccountData(accountKey: string, twoFactorCode?: string) {
+export async function deleteAccountData(accountKey: string, twoFactorCode?: string, clientKey = 'default') {
   const sec = await getOrCreateSecurity(accountKey);
   if (sec.twoFactorEnabled) {
     if (!twoFactorCode?.trim()) {
       throw new Error('Vui lòng nhập mã 2FA 6 số để xác nhận xóa vĩnh viễn tài khoản.');
     }
-    const ok = await verifyTwoFactorCode(accountKey, twoFactorCode);
+    const ok = await verifyTwoFactorCode(accountKey, twoFactorCode, clientKey);
     if (!ok) throw new Error('Mã xác thực 2FA không chính xác.');
   }
 

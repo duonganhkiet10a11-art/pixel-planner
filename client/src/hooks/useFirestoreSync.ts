@@ -9,6 +9,14 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
+import {
+  decryptSettingsFromCloud,
+  decryptTaskFromCloud,
+  encryptField,
+  encryptSettingsForCloud,
+  encryptTaskForCloud,
+  getOrCreateSyncKey,
+} from '../lib/e2eeSyncCrypto';
 import type { Task, UserSetting } from '../types/models';
 import { computeNextDueDate, getVietnamToday } from '../utils/dateTime';
 import {
@@ -66,11 +74,15 @@ export function useFirestoreSync(
           seededUidRef.current = uid;
           void seedInitialTasksToFirestore(firestore, uid, fallbackTasksRef.current);
         }
-
-        const list = snap.docs.map((d) => ({ ...(d.data() as Task), id: d.id }));
-        setCloudTasks((prev) => mergeTasksLww(prev, list));
-        setTasksLoaded(true);
-        setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
+        const rawList = snap.docs.map((d) => ({ ...(d.data() as Task), id: d.id }));
+        void (async () => {
+          const key = await getOrCreateSyncKey(uid);
+          const decrypted = await Promise.all(rawList.map((item) => decryptTaskFromCloud(item, key)));
+          const list = decrypted.map((d) => d.task);
+          setCloudTasks((prev) => mergeTasksLww(prev, list));
+          setTasksLoaded(true);
+          setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
+        })();
       },
       (err) => {
         console.warn('[Firestore tasks snapshot error]', err);
@@ -86,16 +98,20 @@ export function useFirestoreSync(
             ...fallbackSettingsRef.current,
             onboardingCompleted: false,
           };
-          void setDoc(settingsDocRef, initialCloud, {
-            merge: true,
-          });
+          void (async () => {
+            const key = await getOrCreateSyncKey(uid);
+            const encSettings = await encryptSettingsForCloud(initialCloud, key);
+            await setDoc(settingsDocRef, encSettings, { merge: true });
+          })();
           setCloudSettings(initialCloud);
           return;
         }
         if (snap.exists()) {
-          setCloudSettings((prev) =>
-            mergeSettingsLww(prev ?? fallbackSettingsRef.current, snap.data() as Partial<UserSetting>)
-          );
+          void (async () => {
+            const key = await getOrCreateSyncKey(uid);
+            const plain = await decryptSettingsFromCloud(snap.data() as Partial<UserSetting>, key);
+            setCloudSettings((prev) => mergeSettingsLww(prev ?? fallbackSettingsRef.current, plain));
+          })();
         }
       },
       (err) => {
@@ -133,7 +149,9 @@ export function useFirestoreSync(
       const nextTask = buildCloudTaskRecord(payload, cloudTasks);
       setSyncStatus('syncing');
       try {
-        await setDoc(doc(db, 'users', uid, 'tasks', nextTask.id), nextTask);
+        const key = await getOrCreateSyncKey(uid);
+        const encryptedTask = await encryptTaskForCloud(nextTask, key);
+        await setDoc(doc(db, 'users', uid, 'tasks', nextTask.id), encryptedTask);
         await syncImportantMirror(nextTask);
         setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
       } catch {
@@ -151,7 +169,11 @@ export function useFirestoreSync(
       const stampedPatch = { ...patch, updatedAt: now };
       setSyncStatus('syncing');
       try {
-        await updateDoc(doc(db, 'users', uid, 'tasks', id), stampedPatch);
+        const key = await getOrCreateSyncKey(uid);
+        const encPatch: Partial<Task> = { ...stampedPatch };
+        if (typeof encPatch.title === 'string') encPatch.title = await encryptField(encPatch.title, key);
+        if (typeof encPatch.description === 'string') encPatch.description = await encryptField(encPatch.description, key);
+        await updateDoc(doc(db, 'users', uid, 'tasks', id), encPatch);
         const existing = cloudTasks.find((t) => t.id === id);
         if (existing) {
           await syncImportantMirror({ ...existing, ...stampedPatch });
@@ -189,16 +211,8 @@ export function useFirestoreSync(
         }
       }
 
-      const remainingCount = cloudTasks.filter(
-        (t) =>
-          t.dueDate === task.dueDate &&
-          t.id !== task.id &&
-          !t.isCompleted
-      ).length;
-      return {
-        isCompleted: nextCompleted,
-        remainingCount: nextCompleted ? remainingCount : remainingCount + 1,
-      };
+      const remainingCount = cloudTasks.filter((t) => t.dueDate === task.dueDate && t.id !== task.id && !t.isCompleted).length;
+      return { isCompleted: nextCompleted, remainingCount: nextCompleted ? remainingCount : remainingCount + 1 };
     },
     [cloudTasks, createCloudTask, syncImportantMirror, uid]
   );
@@ -227,10 +241,7 @@ export function useFirestoreSync(
       const batch = writeBatch(firestore);
       const now = new Date().toISOString();
       nextOrdered.forEach((t, idx) => {
-        batch.update(doc(firestore, 'users', uid, 'tasks', t.id), {
-          orderIndex: idx,
-          updatedAt: now,
-        });
+        batch.update(doc(firestore, 'users', uid, 'tasks', t.id), { orderIndex: idx, updatedAt: now });
       });
       await batch.commit();
     },
@@ -243,7 +254,9 @@ export function useFirestoreSync(
       const stamped = { ...patch, updatedAt: new Date().toISOString() };
       setSyncStatus('syncing');
       try {
-        await setDoc(doc(db, 'users', uid, 'settings', 'main'), stamped, { merge: true });
+        const key = await getOrCreateSyncKey(uid);
+        const encStamped = await encryptSettingsForCloud(stamped, key);
+        await setDoc(doc(db, 'users', uid, 'settings', 'main'), encStamped, { merge: true });
         setSyncStatus(getOfflineQueueCount() > 0 ? 'queued' : 'synced');
       } catch {
         enqueueOfflineMutation('updateSettings', stamped);

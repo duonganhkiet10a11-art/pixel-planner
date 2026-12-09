@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { BookOpen, CalendarDays, ListTodo, MoonStar, ShieldCheck, SlidersHorizontal, Timer, Volume2, VolumeX } from 'lucide-react';
+import { apiFetch } from '../../lib/api';
 import { BrandLogo } from '../common/BrandLogo';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
@@ -59,6 +61,20 @@ export function LuxuryHeader({
   onOpenLanding,
   onOpenDailyRitual,
 }: LuxuryHeaderProps) {
+  const [fwOpen, setFwOpen] = useState(false);
+  const [fwInfo, setFwInfo] = useState<{ blockedCount: number; outboundBytes: number } | null>(null);
+
+  const toggleFirewallPopover = async () => {
+    const next = !fwOpen;
+    setFwOpen(next);
+    if (next) {
+      try {
+        const res = await apiFetch('/api/ai/firewall-status');
+        if (res.ok) setFwInfo((await res.json()) as { blockedCount: number; outboundBytes: number });
+      } catch { /* ignore */ }
+    }
+  };
+
   return (
     <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-colors duration-300">
       <div className="mx-auto flex h-14 w-full max-w-7xl min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
@@ -166,15 +182,32 @@ export function LuxuryHeader({
           </LuxuryButton>
 
           {localOnlyLock ? (
-            <span
-              data-attr="header-offline-lock-badge"
-              title="Khóa Ngoại Tuyến 100%: chặn Cloud LLM, URL Fetch & Firestore Sync"
-              className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D96B43]/30 bg-[#F5EAE2] px-2.5 text-[11px] font-semibold text-[#D96B43]"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-              <span className="hidden sm:inline">Offline Lock Active</span>
-              <span className="sm:hidden">Local Lock</span>
-            </span>
+            <div className="relative">
+              <button
+                type="button"
+                data-attr="header-offline-lock-badge"
+                onClick={() => void toggleFirewallPopover()}
+                title="Tường lửa Offline Lock: 0 byte ra ngoài — bấm xem bộ đếm chặn"
+                className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#D96B43]/30 bg-[#F5EAE2] px-2.5 text-[11px] font-semibold text-[#D96B43]"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                <span className="hidden sm:inline">Offline Lock Active · 0B</span>
+                <span className="sm:hidden">Local Lock</span>
+              </button>
+              {fwOpen && (
+                <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl border border-[#E8E2D9] bg-white p-3 text-xs shadow-xl">
+                  <div className="font-semibold text-[#1F1B18]">Tường lửa Tầng Mạng</div>
+                  <div className="mt-1 flex items-center justify-between text-[#6E655F]">
+                    <span>Lưu lượng ra Internet:</span>
+                    <span className="font-mono-num font-bold text-emerald-700">{fwInfo?.outboundBytes ?? 0} byte</span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between text-[#6E655F]">
+                    <span>Kết nối ngoài bị chặn:</span>
+                    <span className="font-mono-num font-bold text-[#D96B43]">{fwInfo?.blockedCount ?? 0}</span>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <span
               data-attr="header-local-badge"

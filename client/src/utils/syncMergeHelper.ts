@@ -1,5 +1,11 @@
 import type { Firestore, UpdateData } from 'firebase/firestore';
 import { deleteDoc, doc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import {
+  encryptField,
+  encryptSettingsForCloud,
+  encryptTaskForCloud,
+  getOrCreateSyncKey,
+} from '../lib/e2eeSyncCrypto';
 import type { Task, UserSetting } from '../types/models';
 
 export type SyncStatus = 'synced' | 'syncing' | 'queued';
@@ -96,12 +102,14 @@ export async function seedInitialTasksToFirestore(
   uid: string,
   tasks: Task[]
 ): Promise<void> {
+  const key = await getOrCreateSyncKey(uid);
   const batch = writeBatch(firestore);
   for (const t of tasks) {
-    batch.set(doc(firestore, 'users', uid, 'tasks', t.id), t);
+    const enc = await encryptTaskForCloud(t, key);
+    batch.set(doc(firestore, 'users', uid, 'tasks', t.id), enc);
     if (t.isImportantDay) {
       batch.set(doc(firestore, 'users', uid, 'importantDates', t.id), {
-        taskId: t.id, title: t.title, dueDate: t.dueDate, dueTime: t.dueTime, isCompleted: t.isCompleted,
+        taskId: t.id, title: enc.title, dueDate: t.dueDate, dueTime: t.dueTime, isCompleted: t.isCompleted,
       });
     }
   }
@@ -115,8 +123,10 @@ export async function syncImportantMirrorDoc(
 ): Promise<void> {
   const ref = doc(firestore, 'users', uid, 'importantDates', task.id);
   if (task.isImportantDay) {
+    const key = await getOrCreateSyncKey(uid);
+    const encTitle = await encryptField(task.title, key);
     await setDoc(ref, {
-      taskId: task.id, title: task.title, dueDate: task.dueDate, dueTime: task.dueTime, isCompleted: task.isCompleted,
+      taskId: task.id, title: encTitle, dueDate: task.dueDate, dueTime: task.dueTime, isCompleted: task.isCompleted,
     });
   } else {
     await deleteDoc(ref);
@@ -185,16 +195,22 @@ export async function executeOfflineFirestoreOp(
   uid: string,
   op: OfflineMutation
 ): Promise<void> {
+  const key = await getOrCreateSyncKey(uid);
   if (op.kind === 'updateSettings') {
-    await setDoc(doc(firestore, 'users', uid, 'settings', 'main'), op.payload, { merge: true });
+    const encPatch = await encryptSettingsForCloud(op.payload as Partial<UserSetting>, key);
+    await setDoc(doc(firestore, 'users', uid, 'settings', 'main'), encPatch, { merge: true });
   } else if (op.kind === 'createTask') {
     const task = op.payload as unknown as Task;
-    await setDoc(doc(firestore, 'users', uid, 'tasks', task.id), task);
+    const enc = await encryptTaskForCloud(task, key);
+    await setDoc(doc(firestore, 'users', uid, 'tasks', task.id), enc);
     await syncImportantMirrorDoc(firestore, uid, task);
   } else if (op.kind === 'updateTask') {
     const id = String(op.payload.id ?? '');
-    const patch = (op.payload.patch as UpdateData<Task>) ?? {};
-    if (id) await updateDoc(doc(firestore, 'users', uid, 'tasks', id), patch);
+    const patch = (op.payload.patch as Partial<Task>) ?? {};
+    const nextPatch: Partial<Task> = { ...patch };
+    if (typeof nextPatch.title === 'string') nextPatch.title = await encryptField(nextPatch.title, key);
+    if (typeof nextPatch.description === 'string') nextPatch.description = await encryptField(nextPatch.description, key);
+    if (id) await updateDoc(doc(firestore, 'users', uid, 'tasks', id), nextPatch as UpdateData<Task>);
   } else if (op.kind === 'deleteTask') {
     const id = String(op.payload.id ?? '');
     if (id) {

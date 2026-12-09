@@ -19,6 +19,8 @@ import {
 } from './aiStreamHelper';
 import { buildAttachmentSystemSection } from './documentParserService';
 import { searchLocalRag } from './localRagService';
+import { selectOptimalLocalModel } from './hybridLocalRag';
+import { UNTRUSTED_DATA_SYSTEM_RULE, wrapUntrustedDocument } from './promptDefenseGuard';
 import { buildDynamicSystemPrompt, type UserProfileContext } from './professionRegistry';
 import { buildWebSourcesSystemSection, extractHttpUrls, fetchWebSources, type WebSourceDoc, type WebSourceMeta } from './webContextService';
 
@@ -82,19 +84,20 @@ function buildAgentInstruction(
     : pruned.map((t) => `- [${t.id.slice(0, 6)}] ${t.title} (${t.priority}, ${t.dueTime ?? '--:--'}, ${t.isCompleted ? 'XONG' : 'CHỜ'})`).join('\n');
   const today = getTodayDate();
   const sections = [
+    UNTRUSTED_DATA_SYSTEM_RULE,
     buildDynamicSystemPrompt(vibe, profile),
     'Công cụ lịch: create_tasks, reschedule_tasks, complete_tasks, delete_tasks, clear_completed. Gọi tool khi user yêu cầu thao tác lịch; không gọi tool nếu chỉ hỏi đáp/tâm sự. Khi thêm cuộc họp/hẹn giờ cố định (vd 14:00–16:00), truyền scheduledTime, durationMinutes và fixed=true để tự dời các việc bị trùng. Nếu ngày quá tải, cảnh báo rõ và đề xuất dời bớt sang ngày mai.',
     'Khi trả lời hoặc đề xuất kế hoạch, trình bày súc tích bằng tiếng Việt tự nhiên, đúng xưng hô; nếu đề xuất danh sách việc kèm giờ, viết rõ mục "### Kế hoạch đề xuất" với từng dòng "- HH:mm Tên việc" để giao diện hiển thị thẻ Áp dụng lịch & Action Receipt. Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay tiếng Anh.',
     `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Tối đa ${tasks.length} việc:\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {
-    sections.push(buildAttachmentSystemSection(attachmentName, attachmentContext.trim(), profile.energyPeak, profile.breakPreference));
+    sections.push(wrapUntrustedDocument(attachmentName || 'attachment', buildAttachmentSystemSection(attachmentName, attachmentContext.trim(), profile.energyPeak, profile.breakPreference)));
   }
   if (webSources.length > 0) {
-    sections.push(buildWebSourcesSystemSection(webSources));
+    sections.push(wrapUntrustedDocument('web_sources', buildWebSourcesSystemSection(webSources)));
   }
   if (ragSection) {
-    sections.push(ragSection);
+    sections.push(wrapUntrustedDocument('local_sqlite_rag', ragSection));
   }
   return sections.join('\n\n');
 }
@@ -225,7 +228,17 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   ];
   const sourceMetas: WebSourceMeta[] | undefined = combinedMetas.length > 0 ? combinedMetas : undefined;
   const hasRichContext = Boolean(opts.attachmentContext?.trim()) || webSources.length > 0 || ragRes.hits.length > 0;
-  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage, hasRichContext, {
+  let localModel = opts.localAiModel;
+  let localUrl = opts.localAiUrl;
+  if ((opts.aiProvider === 'ollama' || opts.localOnlyLock) && (!localModel || localModel === 'auto')) {
+    const picked = await selectOptimalLocalModel(localUrl, hasRichContext ? 'deep' : 'fast').catch(() => null);
+    if (picked) {
+      localModel = picked.model;
+      localUrl = picked.endpoint;
+      trace.push({ step: trace.length + 1, phase: 'route', detail: `Auto-selected local model ${picked.provider}:${picked.model}` });
+    }
+  }
+  const chain = buildProviderChain(opts.aiProvider, localUrl, localModel, opts.userMessage, hasRichContext, {
     fastLocalModel: opts.fastLocalModel,
     deepLocalModel: opts.deepLocalModel,
     localOnlyLock: opts.localOnlyLock,
@@ -279,7 +292,6 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
       }
     }
   }
-
   throwIfAborted(opts.signal);
   const fallbackReply = await runOfflineAgentFallback(opts.userMessage, opts.todayTasks, opts.profile, ctx, trace, attachmentInfo);
   opts.onDelta?.(fallbackReply);

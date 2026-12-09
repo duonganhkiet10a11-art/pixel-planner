@@ -139,13 +139,23 @@ model FeedbackReport {
 }
 
 model AccountSecurity {
-  accountKey        String   @id
-  twoFactorEnabled  Boolean  @default(false)
+  accountKey        String    @id
+  twoFactorEnabled  Boolean   @default(false)
   totpSecretEnc     String?
   pendingTotpSecret String?
-  backupCodeHashes  String   @default("[]")
-  sessionVersion    Int      @default(1)
-  updatedAt         DateTime @updatedAt
+  backupCodeHashes  String    @default("[]")
+  sessionVersion    Int       @default(1)
+  failed2faAttempts Int       @default(0)
+  lastFailed2faAt   DateTime?
+  locked2faUntil    DateTime?
+  updatedAt         DateTime  @updatedAt
+}
+
+model AllowedWorkspacePath {
+  id        String   @id @default(uuid())
+  path      String   @unique
+  label     String?
+  createdAt DateTime @default(now())
 }
 
 model AuthSessionRecord {

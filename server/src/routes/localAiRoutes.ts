@@ -14,6 +14,7 @@ import {
   scanAndIndexDirectory,
 } from '../services/localRagService';
 import { parseScheduleImageLocally } from '../services/localVisionService';
+import { getFirewallStatus } from '../services/offlineEgressGuard';
 
 export const localAiRouter = Router();
 
@@ -78,6 +79,11 @@ localAiRouter.get('/local-models', async (_req: Request, res: Response, next: Ne
   } catch (err) {
     next(err);
   }
+});
+
+// GET /api/ai/firewall-status
+localAiRouter.get('/firewall-status', (_req: Request, res: Response) => {
+  res.json(getFirewallStatus());
 });
 
 // GET /api/ai/rag/documents
@@ -180,4 +186,9 @@ localAiRouter.post('/vision-parse', visionUpload.single('image'), async (req: Re
   } catch (err) {
     next(err);
   }
+});
+
+// GET /api/ai/firewall-status
+localAiRouter.get('/firewall-status', (_req: Request, res: Response) => {
+  res.json(getFirewallStatus());
 });
