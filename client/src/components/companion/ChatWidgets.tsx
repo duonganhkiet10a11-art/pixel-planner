@@ -3,6 +3,12 @@ import { Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, X } from 
 import type { ChatMessage } from '../../types/models';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
+import {
+  extractPlanTasksFromMarkdown,
+  parseSourcesFromReceipt,
+  ResearchSourceBar,
+  type PlanTaskCandidate,
+} from './ResearchSourceCard';
 export { ChatInputForm } from './ChatInputForm';
 
 export const ChatMessageStream = memo(function ChatMessageStream({
@@ -15,6 +21,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onRegenerate,
   onEditResend,
   onQuickPrompt,
+  onBatchAddTasks,
 }: {
   messages: ChatMessage[];
   streamingText?: string;
@@ -25,6 +32,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onRegenerate?: (assistantMessageId: string) => void;
   onEditResend?: (userMessageId: string, nextContent: string) => void;
   onQuickPrompt?: (text: string) => void;
+  onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -146,11 +154,21 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           );
         }
 
+        const sources = parseSourcesFromReceipt(msg.actionReceiptJson);
+        const planTasks = msg.triggerType === 'CHAT' ? extractPlanTasksFromMarkdown(msg.content) : [];
+
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
             <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
               <MarkdownMessage content={msg.content} />
             </div>
+
+            <ResearchSourceBar
+              sources={sources}
+              planTasks={planTasks}
+              disabled={disabled}
+              onBatchAddTasks={onBatchAddTasks}
+            />
 
             <div className="flex flex-wrap items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-75 sm:group-hover:opacity-100">
               <button

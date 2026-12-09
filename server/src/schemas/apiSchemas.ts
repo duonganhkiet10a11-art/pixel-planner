@@ -197,6 +197,22 @@ export const abortRequestSchema = z.object({
   requestId: z.string().trim().min(1).max(80),
 });
 
+export const addPlanTasksSchema = z.object({
+  dueDate: z.string().regex(dateRegex, 'Expected YYYY-MM-DD').optional(),
+  tasks: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(255),
+        description: z.string().trim().max(500).optional(),
+        scheduledTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
+        priority: PriorityEnum.optional(),
+        category: CategoryEnum.optional(),
+      })
+    )
+    .min(1)
+    .max(15),
+});
+
 export const backupImportSchema = z.object({
   settings: updateSettingsSchema.optional(),
   tasks: z

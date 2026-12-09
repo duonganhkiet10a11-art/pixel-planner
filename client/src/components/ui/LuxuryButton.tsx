@@ -15,6 +15,7 @@ export interface LuxuryButtonProps
   dangerProminent?: boolean;
   leftIcon?: ReactNode;
   rightIcon?: ReactNode;
+  'data-attr'?: string;
 }
 
 const VARIANT_CLASSES: Record<LuxuryButtonVariant, string> = {

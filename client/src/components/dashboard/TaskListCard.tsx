@@ -14,23 +14,42 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { motion } from 'framer-motion';
-import { Sparkles, Star, Wand2 } from 'lucide-react';
-import type { Profession, RepeatType, Task, TaskCategory, TaskPriority } from '../../types/models';
-import { BentoCard, LuxuryButton, SpotlightBadge } from '../ui';
+import { Sparkles, Star } from 'lucide-react';
+import type {
+  BreakPreference,
+  EnergyPeak,
+  Profession,
+  RepeatType,
+  Task,
+  TaskCategory,
+  TaskPriority,
+} from '../../types/models';
+import { BentoCard } from '../ui';
 import { QuickAddTaskBar } from './QuickAddTaskBar';
 import { SortableTaskRow } from './SortableTaskRow';
+import { TaskListToolbar, type ScheduleViewMode, type TaskViewDensity } from './TaskListToolbar';
+import { TimeBlockTimeline } from './TimeBlockTimeline';
+import { WeekScheduleGrid } from './WeekScheduleGrid';
+import { WorkloadCapacityBar } from './WorkloadCapacityBar';
 
 export type TaskFilterTab = 'ALL' | 'PENDING' | 'IMPORTANT' | 'DONE';
-export type TaskViewDensity = 'compact' | 'comfort';
+export type { TaskViewDensity };
 
 interface TaskListCardProps {
   tasks: Task[];
   defaultDate: string;
   profession?: Profession;
   customRoleTitle?: string | null;
+  energyPeak?: EnergyPeak;
+  breakPreference?: BreakPreference;
+  dailyFocusGoal?: number;
+  dailyBriefingNote?: string;
   schedulingAi?: boolean;
   highlightedTaskIds?: string[];
   onAiSchedule?: () => Promise<void>;
+  onOpenDailyRitual?: () => void;
+  onFocusTask?: (task: Task) => void;
+  onQuickCreateDate?: (date: string) => void;
   onTypingChange: (typing: boolean) => void;
   onCreate: (payload: {
     title: string;
@@ -61,9 +80,16 @@ export const TaskListCard = memo(function TaskListCard({
   defaultDate,
   profession,
   customRoleTitle,
+  energyPeak = 'MORNING',
+  breakPreference = 'DEEP_50_10',
+  dailyFocusGoal = 4,
+  dailyBriefingNote,
   schedulingAi = false,
   highlightedTaskIds = [],
   onAiSchedule,
+  onOpenDailyRitual,
+  onFocusTask,
+  onQuickCreateDate,
   onTypingChange,
   onCreate,
   onToggle,
@@ -74,6 +100,7 @@ export const TaskListCard = memo(function TaskListCard({
 }: TaskListCardProps) {
   const [filter, setFilter] = useState<TaskFilterTab>('ALL');
   const [density, setDensity] = useState<TaskViewDensity>('compact');
+  const [viewMode, setViewMode] = useState<ScheduleViewMode>('list');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -81,11 +108,9 @@ export const TaskListCard = memo(function TaskListCard({
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 5 } })
   );
 
-  // Tab "Hôm nay" strictly hides future tasks (dueDate > defaultDate), which belong in "Lịch"
   const futureTasksCount = tasks.filter((t) => t.dueDate > defaultDate).length;
   const scopedTasks = tasks.filter(
-    (t) =>
-      t.dueDate === defaultDate || (t.dueDate < defaultDate && !t.isCompleted)
+    (t) => t.dueDate === defaultDate || (t.dueDate < defaultDate && !t.isCompleted)
   );
 
   const filteredTasks = scopedTasks.filter((task) => {
@@ -98,11 +123,9 @@ export const TaskListCard = memo(function TaskListCard({
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-
     const oldIndex = tasks.findIndex((t) => t.id === active.id);
     const newIndex = tasks.findIndex((t) => t.id === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
-
     const reordered = arrayMove(tasks, oldIndex, newIndex).map((t, idx) => ({
       ...t,
       orderIndex: idx,
@@ -122,69 +145,28 @@ export const TaskListCard = memo(function TaskListCard({
   const completedCount = scopedTasks.filter((t) => t.isCompleted).length;
 
   return (
-    <BentoCard hoverable={false} padding="none" className="flex flex-col gap-3 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2 className="font-display truncate text-base font-bold leading-snug text-[var(--text-primary)] sm:text-lg">
-            Lịch trình hôm nay
-          </h2>
-          <SpotlightBadge tone="accent" className="font-mono-num shrink-0 whitespace-nowrap">
-            {completedCount}/{scopedTasks.length}
-          </SpotlightBadge>
-        </div>
+    <BentoCard hoverable={false} spotlight={false} padding="none" className="flex flex-col gap-3 p-4 sm:p-5">
+      <TaskListToolbar
+        completedCount={completedCount}
+        totalCount={scopedTasks.length}
+        futureTasksCount={futureTasksCount}
+        viewMode={viewMode}
+        density={density}
+        schedulingAi={schedulingAi}
+        tasksToExport={scopedTasks.length > 0 ? scopedTasks : tasks}
+        onChangeViewMode={setViewMode}
+        onChangeDensity={setDensity}
+        onAiSchedule={onAiSchedule}
+        onOpenDailyRitual={onOpenDailyRitual}
+      />
 
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <div
-            role="group"
-            aria-label="Chế độ hiển thị danh sách"
-            className="inline-flex shrink-0 items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-0.5 text-xs font-medium"
-          >
-            {(
-              [
-                { id: 'compact', label: 'Gọn' },
-                { id: 'comfort', label: 'Chi tiết' },
-              ] as const
-            ).map((item) => {
-              const active = density === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setDensity(item.id)}
-                  className={`tactile-btn min-h-[44px] shrink-0 whitespace-nowrap rounded-lg px-3 py-1 active:scale-[0.98] sm:min-h-[34px] ${
-                    active
-                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-xs'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+      <WorkloadCapacityBar
+        tasks={scopedTasks}
+        dailyFocusGoal={dailyFocusGoal}
+        energyPeak={energyPeak}
+        breakPreference={breakPreference}
+      />
 
-          {onAiSchedule && (
-            <LuxuryButton
-              variant="secondary"
-              size="sm"
-              loading={schedulingAi}
-              onClick={() => void onAiSchedule()}
-              leftIcon={<Wand2 className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.7} />}
-            >
-              {schedulingAi ? 'Đang xếp...' : 'AI Sắp xếp lịch'}
-            </LuxuryButton>
-          )}
-
-          {futureTasksCount > 0 && (
-            <span className="text-[11px] font-medium text-[var(--text-muted)]">
-              +{futureTasksCount} ở tab Lịch
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Expandable Quick-Add Task Bar */}
       <QuickAddTaskBar
         defaultDate={defaultDate}
         profession={profession}
@@ -193,83 +175,97 @@ export const TaskListCard = memo(function TaskListCard({
         onCreate={onCreate}
       />
 
-      {/* Sliding Filter Tabs */}
-      <div className="relative grid grid-cols-2 items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
-        {FILTER_TABS.map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(tab.id)}
-              className={`tactile-btn relative min-h-[44px] whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold active:scale-[0.98] sm:min-h-[36px] sm:px-3.5 ${
-                active
-                  ? 'text-[var(--accent-contrast)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="task-filter-pill"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute inset-0 rounded-xl bg-[var(--accent-primary)] shadow-xs"
-                />
-              )}
-              <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                {tab.hasStar && <Star className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />}
-                <span>{tab.label}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Drag & Drop Sortable Task List */}
-      {filteredTasks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-10 text-center">
-          <Sparkles className="mx-auto h-6 w-6 text-[var(--accent-primary)] opacity-80" />
-          <p className="mt-2 text-sm font-semibold text-[var(--text-secondary)]">
-            Chưa có công việc trong mục này
-          </p>
-          <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Thử chuyển bộ lọc hoặc thêm nhanh một đầu việc phía trên.
-          </p>
-        </div>
+      {viewMode === 'timeline' ? (
+        <TimeBlockTimeline
+          tasks={scopedTasks}
+          energyPeak={energyPeak}
+          breakPreference={breakPreference}
+          dailyBriefingNote={dailyBriefingNote}
+          onToggle={(t) => void handleToggle(t)}
+          onEdit={onEdit}
+          onFocusTask={(t) => onFocusTask?.(t)}
+        />
+      ) : viewMode === 'week' ? (
+        <WeekScheduleGrid
+          startDate={defaultDate}
+          tasks={tasks}
+          onToggle={(t) => void handleToggle(t)}
+          onEdit={onEdit}
+          onQuickCreateDate={onQuickCreateDate}
+        />
       ) : (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={filteredTasks.map((t) => t.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/75">
-              {filteredTasks.map((task) => (
-                <motion.div
-                  key={task.id}
-                  layout="position"
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        <>
+          <div className="relative grid grid-cols-2 items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-1 sm:flex sm:flex-wrap sm:gap-1.5">
+            {FILTER_TABS.map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter(tab.id)}
+                  className={`tactile-btn relative min-h-[44px] whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-semibold active:scale-[0.98] sm:min-h-[36px] sm:px-3.5 ${
+                    active
+                      ? 'text-[var(--accent-contrast)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
                 >
-                  <SortableTaskRow
-                    task={task}
-                    density={density}
-                    todayDate={defaultDate}
-                    isBusy={busyId === task.id}
-                    isRecentlyMutated={highlightedTaskIds.includes(task.id)}
-                    dragDisabled={filter !== 'ALL'}
-                    onToggle={(t) => void handleToggle(t)}
-                    onToggleImportant={(t) => void onToggleImportant(t)}
-                    onEdit={onEdit}
-                    onDelete={(id) => void onDelete(id)}
-                  />
-                </motion.div>
-              ))}
+                  {active && (
+                    <motion.span
+                      layoutId="task-filter-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[var(--accent-primary)] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
+                    {tab.hasStar && <Star className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />}
+                    <span>{tab.label}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {filteredTasks.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-10 text-center">
+              <Sparkles className="mx-auto h-6 w-6 text-[var(--accent-primary)] opacity-80" />
+              <p className="mt-2 text-sm font-semibold text-[var(--text-secondary)]">
+                Chưa có công việc trong mục này
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Thử chuyển bộ lọc hoặc thêm nhanh một đầu việc phía trên.
+              </p>
             </div>
-          </SortableContext>
-        </DndContext>
+          ) : (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+              <SortableContext items={filteredTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+                <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/75">
+                  {filteredTasks.map((task) => (
+                    <motion.div
+                      key={task.id}
+                      layout="position"
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <SortableTaskRow
+                        task={task}
+                        density={density}
+                        todayDate={defaultDate}
+                        isBusy={busyId === task.id}
+                        isRecentlyMutated={highlightedTaskIds.includes(task.id)}
+                        dragDisabled={filter !== 'ALL'}
+                        onToggle={(t) => void handleToggle(t)}
+                        onToggleImportant={(t) => void onToggleImportant(t)}
+                        onEdit={onEdit}
+                        onDelete={(id) => void onDelete(id)}
+                        onFocusTask={onFocusTask}
+                      />
+                    </motion.div>
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
+          )}
+        </>
       )}
     </BentoCard>
   );

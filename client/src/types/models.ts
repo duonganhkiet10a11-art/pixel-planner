@@ -136,6 +136,14 @@ export interface TasksMutatedPayload {
   timestamp: string;
 }
 
+export interface WebSourceMeta {
+  url: string;
+  domain: string;
+  title: string;
+  via: 'firecrawl' | 'builtin' | 'error';
+  snippet?: string;
+}
+
 export interface AgentReceipt {
   id: string;
   executedActions: ExecutedAction[];
@@ -143,6 +151,7 @@ export interface AgentReceipt {
   undoAvailable: boolean;
   providerUsed?: string;
   modelUsed?: string;
+  sources?: WebSourceMeta[];
   timestamp: string;
 }
 

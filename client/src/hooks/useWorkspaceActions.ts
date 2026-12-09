@@ -2,8 +2,10 @@ import { useCallback } from 'react';
 import { apiFetch } from '../lib/api';
 import { applyThemeToDocument } from '../styles/themes';
 import type { Task, UserSetting } from '../types/models';
+import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { soundManager } from '../utils/soundManager';
 import { useAgentExecution, type AgentStage } from './useAgentExecution';
+import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 import type { CreateCloudTaskInput } from './useFirestoreSync';
 
 export type { AgentStage };
@@ -141,9 +143,49 @@ export function useWorkspaceActions({
     });
   }, [cloud, setTasks]);
 
+  const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[]) => {
+    if (cloud.cloudEnabled) {
+      for (const t of planTasks) {
+        await cloud.createCloudTask({
+          title: t.title,
+          description: null,
+          category: t.category ?? 'WORK',
+          priority: t.priority ?? 'MEDIUM',
+          dueDate: today,
+          dueTime: t.scheduledTime ?? null,
+          isImportantDay: false,
+          repeatType: 'NONE',
+        });
+      }
+      trackEvent(ANALYTICS_EVENTS.PLAN_TASKS_BATCH_ADDED, { count: planTasks.length, cloud: true });
+      return;
+    }
+    await agent.handleBatchAddPlanTasks(planTasks);
+  }, [agent, cloud, today]);
+
+  const handleReschedulePendingToTomorrow = useCallback(async (tomorrowDate: string) => {
+    const pending = activeTasks.filter((t) => !t.isCompleted && t.dueDate <= today);
+    for (const t of pending) {
+      if (cloud.cloudEnabled) {
+        await cloud.updateCloudTask(t.id, { dueDate: tomorrowDate });
+      } else {
+        await apiFetch(`/api/tasks/${t.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dueDate: tomorrowDate }),
+        });
+      }
+    }
+    if (!cloud.cloudEnabled && !isConnected) await syncNow();
+    trackEvent(ANALYTICS_EVENTS.DAILY_RITUAL_COMPLETED, { moved_count: pending.length });
+    return pending.length;
+  }, [activeTasks, cloud, isConnected, syncNow, today]);
+
   return {
     schedulingAi: agent.isAgentExecuting,
     ...agent,
+    handleBatchAddPlanTasks,
+    handleReschedulePendingToTomorrow,
     handleUpdateSettings,
     handleCreateTask,
     handleEditSave,

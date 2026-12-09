@@ -20,6 +20,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
+import { identifyAnalyticsUser, resetAnalyticsUser } from '../utils/analytics';
 
 interface AuthContextValue {
   user: User | null;
@@ -86,6 +87,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(safetyTimer);
         setUser(nextUser);
         setIsAuthInitializing(false);
+        if (nextUser) {
+          identifyAnalyticsUser(nextUser.uid, { email: nextUser.email, displayName: nextUser.displayName });
+        } else {
+          resetAnalyticsUser();
+        }
       },
       () => {
         settled = true;

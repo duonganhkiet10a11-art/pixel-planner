@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { ChatMessage, Task } from '@prisma/client';
 import type { AIVibe, AiProvider } from '../schemas/apiSchemas';
 import { runOfflineAgentFallback } from './agentFallback';
@@ -11,14 +10,16 @@ import {
   type ExecutedAction,
 } from './agentTools';
 import {
+  buildProviderChain,
   buildSmartFollowUps,
-  isComplexPlanningQuery,
   readOpenAISseStream,
   runGeminiLoop,
   sanitizeAssistantReply,
+  type ProviderAttempt,
 } from './aiStreamHelper';
 import { buildAttachmentSystemSection } from './documentParserService';
 import { buildDynamicSystemPrompt, type UserProfileContext } from './professionRegistry';
+import { buildWebSourcesSystemSection, extractHttpUrls, fetchWebSources, type WebSourceDoc, type WebSourceMeta } from './webContextService';
 
 export interface AgentRunOptions {
   userMessage: string;
@@ -44,12 +45,7 @@ export interface AgentRunResult {
   providerUsed: string;
   modelUsed: string;
   followUpChips: [string, string];
-}
-
-interface ProviderAttempt {
-  provider: AiProvider;
-  url: string;
-  model: string;
+  sources?: WebSourceMeta[];
 }
 
 function throwIfAborted(signal?: AbortSignal): void {
@@ -60,50 +56,13 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
-function resolveLoopback(url: string): string {
-  if (fs.existsSync('/.dockerenv')) {
-    return url.replace(/^http:\/\/(127\.0\.0\.1|localhost)(?=[:/]|$)/i, 'http://host.docker.internal');
-  }
-  return url;
-}
-
-function buildProviderChain(
-  aiProvider: AiProvider,
-  localAiUrl: string,
-  localAiModel: string,
-  userMessage: string,
-  hasAttachment = false
-): ProviderAttempt[] {
-  const freellmUrl = resolveLoopback(aiProvider === 'freellmapi' ? localAiUrl : 'http://localhost:3002/v1');
-  const ollamaUrl = resolveLoopback(aiProvider === 'ollama' ? localAiUrl : 'http://localhost:11434/v1');
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
-  const complex = hasAttachment || isComplexPlanningQuery(userMessage);
-  const chain: ProviderAttempt[] = [];
-
-  if (aiProvider === 'freellmapi') {
-    const requested = localAiModel?.trim();
-    const primary = requested && requested !== 'auto' ? requested : complex ? 'auto:balanced' : 'auto:fast';
-    chain.push({ provider: 'freellmapi', url: freellmUrl, model: primary });
-    if (primary !== 'auto:fast') chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
-    else chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:balanced' });
-    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
-  } else if (aiProvider === 'ollama') {
-    chain.push({ provider: 'ollama', url: ollamaUrl, model: localAiModel || 'llama3.1' });
-    chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
-    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
-  } else {
-    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
-    chain.push({ provider: 'freellmapi', url: freellmUrl, model: complex ? 'auto:balanced' : 'auto:fast' });
-  }
-  return chain;
-}
-
 function buildAgentInstruction(
   vibe: AIVibe,
   profile: UserProfileContext,
   tasks: Task[],
   attachmentContext?: string,
-  attachmentName?: string
+  attachmentName?: string,
+  webSources: WebSourceDoc[] = []
 ): string {
   const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 12);
   const taskLines = pruned.length === 0
@@ -117,6 +76,9 @@ function buildAgentInstruction(
   ];
   if (attachmentContext?.trim()) {
     sections.push(buildAttachmentSystemSection(attachmentName, attachmentContext.trim(), profile.energyPeak, profile.breakPreference));
+  }
+  if (webSources.length > 0) {
+    sections.push(buildWebSourcesSystemSection(webSources));
   }
   return sections.join('\n\n');
 }
@@ -224,10 +186,20 @@ async function runOpenAICompatLoop(
 export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult> {
   const ctx: AgentExecutionContext = { today: getTodayDate(), profile: opts.profile, snapshotId: null, executedActions: [] };
   const trace: AgentTraceStep[] = [];
-  const hasAttachment = Boolean(opts.attachmentContext?.trim());
-  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage, hasAttachment);
-  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks, opts.attachmentContext, opts.attachmentName);
-  const attachmentInfo = hasAttachment ? { fileName: opts.attachmentName, context: opts.attachmentContext } : undefined;
+  const urls = extractHttpUrls(opts.userMessage);
+  let webSources: WebSourceDoc[] = [];
+  if (urls.length > 0) {
+    opts.onStage?.(1, `Đang đọc ${urls.length} link web...`);
+    webSources = await fetchWebSources(urls, opts.signal);
+    trace.push({ step: trace.length + 1, phase: 'route', detail: `Fetched ${webSources.length} web source(s)` });
+  }
+  const sourceMetas: WebSourceMeta[] | undefined = webSources.length > 0
+    ? webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet }))
+    : undefined;
+  const hasRichContext = Boolean(opts.attachmentContext?.trim()) || webSources.length > 0;
+  const chain = buildProviderChain(opts.aiProvider, opts.localAiUrl, opts.localAiModel, opts.userMessage, hasRichContext);
+  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks, opts.attachmentContext, opts.attachmentName, webSources);
+  const attachmentInfo = hasRichContext ? { fileName: opts.attachmentName, context: opts.attachmentContext, webSources } : undefined;
 
   for (const attempt of chain) {
     throwIfAborted(opts.signal);
@@ -247,7 +219,8 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
           undoSnapshotId: ctx.snapshotId,
           providerUsed: attempt.provider,
           modelUsed: out.modelUsed,
-          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
+          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+          sources: sourceMetas,
         };
       }
       return {
@@ -257,7 +230,8 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         undoSnapshotId: ctx.snapshotId,
         providerUsed: attempt.provider,
         modelUsed: out.modelUsed,
-        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
+        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+        sources: sourceMetas,
       };
     } catch (err) {
       if (opts.signal?.aborted) throw err;
@@ -271,7 +245,8 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
           undoSnapshotId: ctx.snapshotId,
           providerUsed: attempt.provider,
           modelUsed: attempt.model,
-          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
+          followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+          sources: sourceMetas,
         };
       }
     }
@@ -287,6 +262,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
     undoSnapshotId: ctx.snapshotId,
     providerUsed: 'offline',
     modelUsed: 'deterministic-agent',
-    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasAttachment),
+    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+    sources: sourceMetas,
   };
 }

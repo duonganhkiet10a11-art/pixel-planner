@@ -9,6 +9,7 @@ import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { applyThemeToDocument } from '../styles/themes';
 import type { AgentReceipt, Task } from '../types/models';
+import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
 import { soundManager } from '../utils/soundManager';
 import { DEFAULT_USER_SETTING, getProfessionOption } from '../utils/professionPrompts';
@@ -19,11 +20,9 @@ import {
   type WorkspaceViewMode,
 } from '../utils/workspaceViewState';
 import { AuthModal } from '../components/auth/AuthModal';
+import { DashboardModals } from '../components/DashboardModals';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
-import { OnboardingWizard } from '../components/onboarding/OnboardingWizard';
 import { CompanionChatCard } from '../components/CompanionChatCard';
-import { CreateTaskModal } from '../components/CreateTaskModal';
-import { EditTaskModal } from '../components/EditTaskModal';
 import { IosInstallAndPushBanner } from '../components/IosInstallAndPushBanner';
 import { CalendarView } from './CalendarView';
 import { ClockProgressCard } from '../components/dashboard/ClockProgressCard';
@@ -38,24 +37,11 @@ const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 export function Dashboard() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const {
-    isConnected,
-    onlineCount,
-    tasks,
-    importantTasks,
-    settings,
-    messages,
-    highlightedTaskIds,
-    setTasks,
-    setMessages,
-    syncNow,
-    highlightTasks,
+    isConnected, onlineCount, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setMessages, syncNow, highlightTasks,
   } = useRealtimeSync({ activeSessionId });
   const receiptRestoreRef = useRef<(r: AgentReceipt | null) => void>(() => {});
   const chatSessions = useChatSessions({
-    activeSessionId,
-    setActiveSessionId,
-    setMessages,
-    onRestoreReceipt: (r) => receiptRestoreRef.current(r),
+    activeSessionId, setActiveSessionId, setMessages, onRestoreReceipt: (r) => receiptRestoreRef.current(r),
   });
 
   const { user, isAuthInitializing } = useAuth();
@@ -65,6 +51,8 @@ export function Dashboard() {
   const [taskInputTyping, setTaskInputTyping] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [createDateModal, setCreateDateModal] = useState<string | null>(null);
+  const [focusTask, setFocusTask] = useState<Task | null>(null);
+  const [dailyRitualOpen, setDailyRitualOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [expandChatSignal, setExpandChatSignal] = useState(0);
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>(() => readInitialViewMode());
@@ -78,6 +66,7 @@ export function Dashboard() {
     setHasEnteredWorkspace(true);
     setViewMode('workspace');
     persistViewState('workspace', true);
+    trackEvent(ANALYTICS_EVENTS.WORKSPACE_OPENED, { signed_in: Boolean(user) });
   };
 
   const openLandingView = () => {
@@ -117,7 +106,7 @@ export function Dashboard() {
   const {
     schedulingAi, isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
-    handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleAiScheduleToday, handleAbortAgent,
+    handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleAiScheduleToday, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
     cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, syncNow, highlightTasks,
@@ -207,6 +196,7 @@ export function Dashboard() {
             workWindow={`${activeSettings.workStartHour}–${activeSettings.workEndHour}`}
             onOpenOnboarding={() => setOnboardingOpen(true)}
             onOpenLanding={openLandingView}
+            onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
           <div className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-3 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-8">
@@ -239,6 +229,7 @@ export function Dashboard() {
                       onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
                       onRenameSession={chatSessions.renameSession} onDeleteSession={chatSessions.deleteSession}
                       onAbortAgent={handleAbortAgent} onUndoAgent={handleUndoAgent} onClearMessages={handleClearMessages}
+                      onBatchAddTasks={handleBatchAddPlanTasks}
                     />
                   </div>
 
@@ -246,8 +237,12 @@ export function Dashboard() {
                     <TaskListCard
                       tasks={activeTasks} defaultDate={today}
                       profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
+                      energyPeak={activeSettings.energyPeak} breakPreference={activeSettings.breakPreference}
+                      dailyFocusGoal={activeSettings.dailyFocusGoal} dailyBriefingNote={activeSettings.dailyBriefingNote}
                       schedulingAi={schedulingAi} highlightedTaskIds={highlightedTaskIds}
-                      onAiSchedule={handleAiScheduleToday} onTypingChange={setTaskInputTyping}
+                      onAiSchedule={handleAiScheduleToday} onOpenDailyRitual={() => setDailyRitualOpen(true)}
+                      onFocusTask={setFocusTask} onQuickCreateDate={(d) => setCreateDateModal(d)}
+                      onTypingChange={setTaskInputTyping}
                       onCreate={handleCreateTask} onToggle={handleToggleTask} onToggleImportant={handleToggleImportant}
                       onEdit={setEditingTask} onDelete={handleDeleteTask} onReorder={handleReorderTasks}
                     />
@@ -271,13 +266,24 @@ export function Dashboard() {
           </div>
 
           <MobileBottomDock activeTab={mobileDockTab} isAgentExecuting={isAgentExecuting} pendingCount={pendingToday} onSelect={handleDockSelect} />
-          <EditTaskModal task={editingTask} onClose={() => setEditingTask(null)} onSave={handleEditSave} />
-          <CreateTaskModal open={Boolean(createDateModal)} defaultDate={createDateModal ?? today} onClose={() => setCreateDateModal(null)} onCreate={handleCreateTask} />
-          <OnboardingWizard
-            open={onboardingOpen}
-            initialSettings={activeSettings}
-            onComplete={async (patch) => { await handleUpdateSettings(patch); setOnboardingOpen(false); }}
-            onDismiss={async () => { setOnboardingOpen(false); if (!activeSettings.onboardingCompleted) await handleUpdateSettings({ onboardingCompleted: true }); }}
+          <DashboardModals
+            today={today} activeSettings={activeSettings} activeTasks={activeTasks}
+            editingTask={editingTask} createDateModal={createDateModal}
+            focusTask={focusTask} dailyRitualOpen={dailyRitualOpen} onboardingOpen={onboardingOpen}
+            onCloseEdit={() => setEditingTask(null)} onSaveEdit={handleEditSave}
+            onCloseCreate={() => setCreateDateModal(null)} onCreateTask={handleCreateTask}
+            onCloseFocus={() => setFocusTask(null)} onToggleTask={handleToggleTask}
+            onCloseDailyRitual={() => setDailyRitualOpen(false)}
+            onMovePendingToTomorrow={handleReschedulePendingToTomorrow}
+            onCompleteOnboarding={async (patch) => {
+              await handleUpdateSettings(patch);
+              setOnboardingOpen(false);
+              trackEvent(ANALYTICS_EVENTS.COMPANION_CONFIGURED, { profession: patch.profession, companion: patch.companionName });
+            }}
+            onDismissOnboarding={async () => {
+              setOnboardingOpen(false);
+              if (!activeSettings.onboardingCompleted) await handleUpdateSettings({ onboardingCompleted: true });
+            }}
           />
         </motion.div>
       );

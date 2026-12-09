@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
-import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting } from '../types/models';
-import { consumeAgentSseStream } from '../utils/agentSseClient';
+import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
+import { addPlanTasksViaApi, consumeAgentSseStream, pickAiProfile } from '../utils/agentSseClient';
+import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
+import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
 export type AgentStage = 0 | 1 | 2 | 3;
 
@@ -17,16 +19,6 @@ interface UseAgentExecutionParams {
   onCelebrate: () => void;
   onExpandChat: () => void;
   onSessionActivity?: (sessionId?: string | null) => void;
-}
-
-function pickAiProfile(s: UserSetting) {
-  return {
-    profession: s.profession, customRoleTitle: s.customRoleTitle, companionName: s.companionName,
-    companionPersona: s.companionPersona, userAddressing: s.userAddressing, energyPeak: s.energyPeak,
-    breakPreference: s.breakPreference, planningStyle: s.planningStyle, topPriorities: s.topPriorities,
-    dailyBriefingNote: s.dailyBriefingNote, aiProvider: s.aiProvider, localAiUrl: s.localAiUrl,
-    localAiModel: s.localAiModel, workStartHour: s.workStartHour, workEndHour: s.workEndHour, dailyFocusGoal: s.dailyFocusGoal,
-  };
 }
 
 export function useAgentExecution({
@@ -96,7 +88,7 @@ export function useAgentExecution({
     }
   }, [isAgentExecuting]);
 
-  const recordReceipt = useCallback((id: string, actions: ExecutedAction[], trace: AgentTraceStep[], undoId?: string | null, providerUsed?: string, modelUsed?: string) => {
+  const recordReceipt = useCallback((id: string, actions: ExecutedAction[], trace: AgentTraceStep[], undoId?: string | null, providerUsed?: string, modelUsed?: string, sources?: WebSourceMeta[]) => {
     if (actions.length === 0) return;
     highlightTasks(actions.flatMap((a) => a.affectedTaskIds));
     setLatestReceipt({
@@ -106,6 +98,7 @@ export function useAgentExecution({
       undoAvailable: Boolean(undoId),
       providerUsed,
       modelUsed,
+      sources,
       timestamp: new Date().toISOString(),
     });
     onCelebrate();
@@ -125,6 +118,11 @@ export function useAgentExecution({
         : undefined;
       if (freshAttachment) {
         lastAttachmentRef.current = { sessionId: activeSessionId ?? null, extractedContext: freshAttachment.extractedContext, fileName: freshAttachment.fileName };
+      }
+      const hasUrl = /https?:\/\/\S+/i.test(message);
+      trackEvent(ANALYTICS_EVENTS.CHAT_MESSAGE_SENT, { has_attachment: Boolean(freshAttachment), has_url: hasUrl, provider: activeSettings.aiProvider });
+      if (hasUrl || freshAttachment) {
+        trackEvent(ANALYTICS_EVENTS.URL_OR_DOC_RESEARCHED, { has_url: hasUrl, attachment_type: freshAttachment?.fileType ?? null });
       }
       await runLockedAgent(async (requestId, signal) => {
         const res = await apiFetch('/api/ai/chat/stream', {
@@ -159,7 +157,8 @@ export function useAgentExecution({
                 payload.agentTrace,
                 payload.undoSnapshotId,
                 payload.providerUsed,
-                payload.modelUsed
+                payload.modelUsed,
+                payload.sources
               );
             },
           });
@@ -260,6 +259,20 @@ export function useAgentExecution({
     [handleSendMessage]
   );
 
+  const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[]) => {
+    if (planTasks.length === 0) return;
+    await runLockedAgent(async (reqId, signal) => {
+      const data = await addPlanTasksViaApi(today, planTasks, signal);
+      setAgentStage(3);
+      if (data) {
+        if (data.tasks) setTasks((prev) => [...prev.filter((t) => t.dueDate !== today), ...data.tasks!]);
+        recordReceipt(reqId, data.executedActions ?? [], data.agentTrace ?? [], data.undoSnapshotId);
+        trackEvent(ANALYTICS_EVENTS.PLAN_TASKS_BATCH_ADDED, { count: planTasks.length });
+      }
+      await syncNow();
+    });
+  }, [recordReceipt, runLockedAgent, setTasks, syncNow, today]);
+
   return {
     isAgentExecuting,
     agentStage,
@@ -273,6 +286,7 @@ export function useAgentExecution({
     handleRegenerateMessage,
     handleEditAndResend,
     handleAiScheduleToday,
+    handleBatchAddPlanTasks,
     handleAbortAgent,
     handleUndoAgent,
     handleClearMessages,

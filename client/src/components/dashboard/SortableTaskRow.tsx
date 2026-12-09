@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, Clock, GripVertical, MoreHorizontal, Pencil, Repeat, Star, Trash2 } from 'lucide-react';
+import { Calendar, Clock, GripVertical, MoreHorizontal, Pencil, Play, Repeat, Star, Trash2 } from 'lucide-react';
 import type { Task } from '../../types/models';
 import { AnimatedCheckbox } from '../ui';
 
@@ -16,28 +16,14 @@ interface SortableTaskRowProps {
   onToggleImportant: (task: Task) => void;
   onEdit: (task: Task) => void;
   onDelete: (id: string) => void;
+  onFocusTask?: (task: Task) => void;
 }
 
-const CATEGORY_STYLES: Record<
-  Task['category'],
-  { label: string; badgeClass: string }
-> = {
-  WORK: {
-    label: 'Công việc',
-    badgeClass: 'bg-sky-500/8 text-sky-700 border-sky-500/20',
-  },
-  STUDY: {
-    label: 'Học tập',
-    badgeClass: 'bg-violet-500/8 text-violet-700 border-violet-500/20',
-  },
-  HEALTH: {
-    label: 'Sức khỏe',
-    badgeClass: 'bg-emerald-500/8 text-emerald-700 border-emerald-500/20',
-  },
-  PERSONAL: {
-    label: 'Cá nhân',
-    badgeClass: 'bg-rose-500/8 text-rose-700 border-rose-500/20',
-  },
+const CATEGORY_STYLES: Record<Task['category'], { label: string; badgeClass: string }> = {
+  WORK: { label: 'Công việc', badgeClass: 'bg-sky-500/8 text-sky-700 border-sky-500/20' },
+  STUDY: { label: 'Học tập', badgeClass: 'bg-violet-500/8 text-violet-700 border-violet-500/20' },
+  HEALTH: { label: 'Sức khỏe', badgeClass: 'bg-emerald-500/8 text-emerald-700 border-emerald-500/20' },
+  PERSONAL: { label: 'Cá nhân', badgeClass: 'bg-rose-500/8 text-rose-700 border-rose-500/20' },
 };
 
 const PRIORITY_DOT: Record<Task['priority'], string> = {
@@ -57,6 +43,7 @@ export function SortableTaskRow({
   onToggleImportant,
   onEdit,
   onDelete,
+  onFocusTask,
 }: SortableTaskRowProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -217,6 +204,21 @@ export function SortableTaskRow({
                   : 'hidden'
               } items-center gap-1 transition-all duration-200 md:static md:z-auto md:flex md:translate-x-1 md:border-0 md:bg-transparent md:p-0 md:opacity-0 md:shadow-none md:backdrop-blur-none md:group-hover:translate-x-0 md:group-hover:opacity-100 md:focus-within:translate-x-0 md:focus-within:opacity-100`}
             >
+              {onFocusTask && !task.isCompleted && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onFocusTask(task);
+                  }}
+                  aria-label={`Tập trung ${task.title}`}
+                  title="Tập trung (Timer)"
+                  data-attr="taskrow-focus-open"
+                  className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl text-[var(--accent-primary)] active:scale-[0.98] sm:h-8 sm:w-8"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" strokeWidth={1.7} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {

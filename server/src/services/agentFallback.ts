@@ -1,10 +1,12 @@
 import type { Task } from '@prisma/client';
 import { executeAgentTool, type AgentExecutionContext, type AgentTraceStep } from './agentTools';
 import { buildOfflineTimeBlockPlan, getProfessionMeta, type UserProfileContext } from './professionRegistry';
+import { buildOfflineWebResearchReply, type WebSourceDoc } from './webContextService';
 
 export interface AttachmentFallbackInfo {
   fileName?: string;
   context?: string;
+  webSources?: WebSourceDoc[];
 }
 
 function extractItemsFromAttachment(context: string): Array<{ title: string; scheduledTime?: string; priority: 'HIGH' | 'MEDIUM' | 'LOW' }> {
@@ -131,6 +133,10 @@ export async function runOfflineAgentFallback(
       `\n- **Bắt đầu nhỏ 5 phút:** Chọn ngay 1 đầu việc **${meta.vocabulary[0] ?? 'trọng tâm'}** để tạo đà.`,
       `- **Chống phân mảnh:** Gom email và trao đổi nhanh vào một khung cố định cuối buổi.`,
     ].join('\n');
+  }
+
+  if (attachment?.webSources && attachment.webSources.length > 0) {
+    return buildOfflineWebResearchReply(attachment.webSources, profile.companionName?.trim() || 'Claude');
   }
 
   const pending = todayTasks.filter((t) => !t.isCompleted);

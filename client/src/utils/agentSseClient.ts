@@ -1,4 +1,35 @@
-import type { AgentTraceStep, ExecutedAction } from '../types/models';
+import type { AgentTraceStep, ExecutedAction, Task, UserSetting, WebSourceMeta } from '../types/models';
+import { apiFetch } from '../lib/api';
+
+export function pickAiProfile(s: UserSetting) {
+  return {
+    profession: s.profession, customRoleTitle: s.customRoleTitle, companionName: s.companionName,
+    companionPersona: s.companionPersona, userAddressing: s.userAddressing, energyPeak: s.energyPeak,
+    breakPreference: s.breakPreference, planningStyle: s.planningStyle, topPriorities: s.topPriorities,
+    dailyBriefingNote: s.dailyBriefingNote, aiProvider: s.aiProvider, localAiUrl: s.localAiUrl,
+    localAiModel: s.localAiModel, workStartHour: s.workStartHour, workEndHour: s.workEndHour, dailyFocusGoal: s.dailyFocusGoal,
+  };
+}
+
+export async function addPlanTasksViaApi(
+  dueDate: string,
+  tasks: Array<{ title: string; scheduledTime?: string; priority?: string; category?: string }>,
+  signal: AbortSignal
+) {
+  const res = await apiFetch('/api/ai/add-plan-tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({ dueDate, tasks }),
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as {
+    tasks?: Task[];
+    executedActions?: ExecutedAction[];
+    agentTrace?: AgentTraceStep[];
+    undoSnapshotId?: string | null;
+  };
+}
 
 export interface AgentSseResult {
   sessionId?: string;
@@ -8,6 +39,7 @@ export interface AgentSseResult {
   undoSnapshotId?: string | null;
   providerUsed?: string;
   modelUsed?: string;
+  sources?: WebSourceMeta[];
   error?: string;
 }
 
@@ -56,6 +88,7 @@ export async function consumeAgentSseStream(
             undoSnapshotId: payload.undoSnapshotId as string | null | undefined,
             providerUsed: payload.providerUsed as string | undefined,
             modelUsed: payload.modelUsed as string | undefined,
+            sources: Array.isArray(payload.sources) ? (payload.sources as WebSourceMeta[]) : undefined,
           });
         } else if (eventName === 'error' && typeof payload.error === 'string') {
           throw new Error(payload.error);

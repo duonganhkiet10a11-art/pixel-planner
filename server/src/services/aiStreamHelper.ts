@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import { GoogleGenAI, Type, type FunctionDeclaration } from '@google/genai';
 import type { ChatMessage, Task } from '@prisma/client';
+import type { AiProvider } from '../schemas/apiSchemas';
 import {
   AGENT_TOOL_DEFINITIONS,
   executeAgentTool,
@@ -30,7 +32,51 @@ export function sanitizeAssistantReply(raw?: string | null): string {
 }
 
 export function isComplexPlanningQuery(msg: string): boolean {
-  return /cả tuần|kế hoạch tuần|tái cấu trúc|phân tích sâu|chiến lược|nhiều ngày|tổng kết tuần/i.test(msg);
+  return /cả tuần|kế hoạch tuần|tái cấu trúc|phân tích sâu|chiến lược|nhiều ngày|tổng kết tuần|so sánh|research|nghiên cứu/i.test(msg);
+}
+
+export interface ProviderAttempt {
+  provider: AiProvider;
+  url: string;
+  model: string;
+}
+
+function resolveLoopback(url: string): string {
+  if (fs.existsSync('/.dockerenv')) {
+    return url.replace(/^http:\/\/(127\.0\.0\.1|localhost)(?=[:/]|$)/i, 'http://host.docker.internal');
+  }
+  return url;
+}
+
+export function buildProviderChain(
+  aiProvider: AiProvider,
+  localAiUrl: string,
+  localAiModel: string,
+  userMessage: string,
+  hasRichContext = false
+): ProviderAttempt[] {
+  const freellmUrl = resolveLoopback(aiProvider === 'freellmapi' ? localAiUrl : 'http://localhost:3002/v1');
+  const ollamaUrl = resolveLoopback(aiProvider === 'ollama' ? localAiUrl : 'http://localhost:11434/v1');
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const complex = hasRichContext || isComplexPlanningQuery(userMessage);
+  const chain: ProviderAttempt[] = [];
+
+  if (aiProvider === 'freellmapi') {
+    const requested = localAiModel?.trim();
+    const primary = requested && requested !== 'auto' ? requested : complex ? 'auto:balanced' : 'auto:fast';
+    chain.push({ provider: 'freellmapi', url: freellmUrl, model: primary });
+    if (primary !== 'auto:fast') chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    else chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:balanced' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
+  } else if (aiProvider === 'ollama') {
+    chain.push({ provider: 'ollama', url: ollamaUrl, model: localAiModel || 'llama3.1' });
+    chain.push({ provider: 'freellmapi', url: freellmUrl, model: 'auto:fast' });
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
+  } else {
+    if (hasGemini) chain.push({ provider: 'gemini', url: 'gemini', model: 'gemini-2.5-flash' });
+    chain.push({ provider: 'freellmapi', url: freellmUrl, model: complex ? 'auto:balanced' : 'auto:fast' });
+  }
+  return chain;
 }
 
 export function buildSmartFollowUps(

@@ -55,8 +55,9 @@ export function serializeActionReceipt(params: {
   undoAvailable: boolean;
   providerUsed: string;
   modelUsed: string;
+  sources?: unknown[];
 }): string | null {
-  if (!params.executedActions.length) return null;
+  if (!params.executedActions.length && !params.sources?.length) return null;
   return JSON.stringify({
     ...params,
     timestamp: new Date().toISOString(),

@@ -1,8 +1,8 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma, getVietnamToday } from '../lib/prisma';
 import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../lib/socket';
-import { abortRequestSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
-import { getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
+import { abortRequestSchema, addPlanTasksSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
+import { executeAgentTool, getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
 import { runAiAgent } from '../services/aiAgentEngine';
 import {
   autoTitleSessionFromMessage,
@@ -130,6 +130,7 @@ async function executeChatTurn(
     undoAvailable: Boolean(agentResult.undoSnapshotId),
     providerUsed: agentResult.providerUsed,
     modelUsed: agentResult.modelUsed,
+    sources: agentResult.sources,
   });
 
   const [assistantMessage] = await Promise.all([
@@ -163,6 +164,7 @@ async function executeChatTurn(
       providerUsed: agentResult.providerUsed,
       modelUsed: agentResult.modelUsed,
       followUpChips: agentResult.followUpChips,
+      sources: agentResult.sources,
     },
   };
 }
@@ -227,6 +229,22 @@ aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFu
     const tasks = await prisma.task.findMany({ where: { dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
     if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'auto_schedule', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) });
     res.json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
+  } catch (err) {
+    next(err);
+  }
+});
+
+aiRouter.post('/add-plan-tasks', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = addPlanTasksSchema.parse(req.body ?? {});
+    const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
+    const targetDate = parsed.dueDate ?? getTodayDate();
+    const ctx: AgentExecutionContext = { today: targetDate, profile: buildMergedProfile(setting, {}), snapshotId: null, executedActions: [] };
+    const action = await executeAgentTool('create_tasks', { tasks: parsed.tasks }, ctx);
+    const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'tool', detail: `create_tasks: ${action.summary}` }];
+    const tasks = await prisma.task.findMany({ where: { dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+    if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'add_plan_tasks', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) });
+    res.status(201).json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
     next(err);
   }

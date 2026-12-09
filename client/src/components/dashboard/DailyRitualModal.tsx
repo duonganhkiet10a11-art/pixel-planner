@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { ArrowRight, CheckCircle2, Clock, MoonStar, Sparkles } from 'lucide-react';
+import type { EnergyPeak, Task } from '../../types/models';
+import { getDailyFocusMinutes } from '../../utils/calendarExport';
+import { addDaysToDate, getGoldenHourRange, parseMinutes } from '../../utils/timeScheduleUtils';
+import { BottomSheetModal, LuxuryButton } from '../ui';
+
+interface DailyRitualModalProps {
+  open: boolean;
+  today: string;
+  tasks: Task[];
+  energyPeak: EnergyPeak;
+  onClose: () => void;
+  onMovePendingToTomorrow: (tomorrowDate: string) => Promise<number>;
+}
+
+export function DailyRitualModal({
+  open,
+  today,
+  tasks,
+  energyPeak,
+  onClose,
+  onMovePendingToTomorrow,
+}: DailyRitualModalProps) {
+  const [moving, setMoving] = useState(false);
+  const [movedCount, setMovedCount] = useState<number | null>(null);
+
+  const todayList = tasks.filter((t) => t.dueDate === today);
+  const doneList = todayList.filter((t) => t.isCompleted);
+  const pendingList = tasks.filter((t) => !t.isCompleted && t.dueDate <= today);
+
+  const focusMinutes = getDailyFocusMinutes(today);
+  const golden = getGoldenHourRange(energyPeak);
+  const timedDone = doneList.filter((t) => {
+    const m = parseMinutes(t.dueTime);
+    return m !== null && m >= golden.start && m <= golden.end;
+  });
+  const goldenMatchPct = doneList.length > 0
+    ? Math.round((timedDone.length / doneList.length) * 100)
+    : 0;
+
+  const tomorrow = addDaysToDate(today, 1);
+
+  const handleCarryOver = async () => {
+    if (moving || pendingList.length === 0) return;
+    setMoving(true);
+    try {
+      const moved = await onMovePendingToTomorrow(tomorrow);
+      setMovedCount(moved);
+    } finally {
+      setMoving(false);
+    }
+  };
+
+  return (
+    <BottomSheetModal
+      open={open}
+      onClose={() => {
+        setMovedCount(null);
+        onClose();
+      }}
+      title="Tổng kết ngày"
+      subtitle={`Nhịp hoàn tất ngày ${today}`}
+    >
+      <div className="space-y-5">
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="ceramic-surface rounded-2xl p-3 text-center">
+            <CheckCircle2 className="mx-auto h-4 w-4 text-emerald-600" />
+            <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
+              {doneList.length}/{todayList.length}
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">Việc đã xong</div>
+          </div>
+
+          <div className="ceramic-surface rounded-2xl p-3 text-center">
+            <Clock className="mx-auto h-4 w-4 text-[var(--accent-primary)]" />
+            <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
+              {focusMinutes}p
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">Phút tập trung</div>
+          </div>
+
+          <div className="ceramic-surface rounded-2xl p-3 text-center">
+            <Sparkles className="mx-auto h-4 w-4 text-[var(--accent-primary)]" />
+            <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
+              {goldenMatchPct}%
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">Khớp giờ vàng</div>
+          </div>
+        </div>
+
+        {movedCount !== null ? (
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center text-xs font-medium text-emerald-800">
+            Đã dời {movedCount} công việc chưa xong sang ngày mai ({tomorrow}). Nghỉ ngơi nhẹ nhàng nhé.
+          </div>
+        ) : pendingList.length === 0 ? (
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 text-center text-xs text-[var(--text-secondary)]">
+            <MoonStar className="mx-auto mb-1.5 h-5 w-5 text-[var(--accent-primary)]" />
+            Tuyệt vời! Bạn đã hoàn tất toàn bộ đầu việc hôm nay.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Việc chưa xong ({pendingList.length})
+              </span>
+              <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
+                Chuyển sang {tomorrow}
+              </span>
+            </div>
+
+            <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+              {pendingList.map((t) => (
+                <div
+                  key={t.id}
+                  className="ceramic-surface flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs"
+                >
+                  <span className="truncate font-medium text-[var(--text-primary)]">{t.title}</span>
+                  {t.dueTime && (
+                    <span className="font-mono-num shrink-0 text-[11px] text-[var(--text-muted)]">
+                      {t.dueTime}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <LuxuryButton
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={moving}
+              data-attr="daily-ritual-carryover"
+              onClick={() => void handleCarryOver()}
+              rightIcon={<ArrowRight className="h-4 w-4" />}
+            >
+              Dời {pendingList.length} việc chưa xong sang ngày mai
+            </LuxuryButton>
+          </div>
+        )}
+      </div>
+    </BottomSheetModal>
+  );
+}

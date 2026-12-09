@@ -10,10 +10,12 @@ import {
 } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme, Profession } from '../../types/models';
+import { ANALYTICS_EVENTS, trackEvent } from '../../utils/analytics';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { PwaInstallControl } from '../dashboard/PwaInstallControl';
 import { BentoCard, LuxuryButton } from '../ui';
 import { CrossDevicePwaSection } from './CrossDevicePwaSection';
+import { FeatureBentoGrid } from './FeatureBentoGrid';
 import { InteractiveProfessionShowcase } from './InteractiveProfessionShowcase';
 import { PortfolioVideoShowcase } from './PortfolioVideoShowcase';
 
@@ -64,6 +66,11 @@ export function LandingShowcase({
     try {
       await downloadPersonalizedDocxGuide({
         companionName: demoAiName,
+        profession: demoProfession,
+      });
+      trackEvent(ANALYTICS_EVENTS.GUIDE_DOCX_DOWNLOADED, {
+        source: 'landing_hero',
+        companion: demoAiName,
         profession: demoProfession,
       });
     } finally {
@@ -159,6 +166,7 @@ export function LandingShowcase({
               <LuxuryButton
                 variant="primary"
                 size="lg"
+                data-attr="hero-open-workspace"
                 onClick={onEnterWorkspace}
                 className="w-full sm:w-auto"
                 rightIcon={<ArrowRight className="h-4 w-4" strokeWidth={1.8} />}
@@ -170,6 +178,7 @@ export function LandingShowcase({
                 variant="secondary"
                 size="lg"
                 loading={downloadingDocx}
+                data-attr="hero-download-docx"
                 onClick={() => void handleDownloadDemoDocx()}
                 className="w-full sm:w-auto"
                 leftIcon={<FileDown className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.7} />}
@@ -180,6 +189,7 @@ export function LandingShowcase({
               <LuxuryButton
                 variant="secondary"
                 size="lg"
+                data-attr="hero-scroll-pwa"
                 onClick={() => scrollToSection('cross-device-pwa')}
                 className="w-full sm:w-auto"
                 leftIcon={<Smartphone className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.7} />}
@@ -229,6 +239,8 @@ export function LandingShowcase({
             </div>
           </div>
         </BentoCard>
+
+        <FeatureBentoGrid />
 
         <PortfolioVideoShowcase />
 

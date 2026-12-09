@@ -17,6 +17,7 @@ import { AiCompanionStage } from './AiCompanionStage';
 import { AgentActionReceipt, AgentStepperBanner } from './companion/AgentConsoleBar';
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
+import type { PlanTaskCandidate } from './companion/ResearchSourceCard';
 import { BentoCard, LuxuryButton } from './ui';
 
 interface CompanionChatCardProps {
@@ -51,6 +52,7 @@ interface CompanionChatCardProps {
   onAbortAgent: () => Promise<void>;
   onUndoAgent: () => Promise<void>;
   onClearMessages: () => Promise<void>;
+  onBatchAddTasks?: (tasks: PlanTaskCandidate[]) => Promise<void>;
 }
 
 export function CompanionChatCard({
@@ -81,6 +83,7 @@ export function CompanionChatCard({
   onAbortAgent,
   onUndoAgent,
   onClearMessages,
+  onBatchAddTasks,
 }: CompanionChatCardProps) {
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [showChipsOverride, setShowChipsOverride] = useState(false);
@@ -197,6 +200,7 @@ export function CompanionChatCard({
             onRegenerate={handleRegenerate}
             onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
             onQuickPrompt={(txt) => void sendText(txt)}
+            onBatchAddTasks={onBatchAddTasks}
           />
 
           <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { BookOpen, Briefcase, CalendarDays, Compass, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Briefcase, CalendarDays, Compass, MoonStar, SlidersHorizontal, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -23,6 +23,7 @@ interface LuxuryHeaderProps {
   workWindow?: string;
   onOpenOnboarding?: () => void;
   onOpenLanding?: () => void;
+  onOpenDailyRitual?: () => void;
 }
 
 const NAV_ITEMS: {
@@ -49,6 +50,7 @@ export function LuxuryHeader({
   professionLabel,
   onOpenOnboarding,
   onOpenLanding,
+  onOpenDailyRitual,
 }: LuxuryHeaderProps) {
   return (
     <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-colors duration-300">
@@ -116,8 +118,8 @@ export function LuxuryHeader({
                 <span className="relative z-10">
                   {shortLabel ? (
                     <>
-                      <span className="xl:hidden">{shortLabel}</span>
-                      <span className="hidden xl:inline">{label}</span>
+                      <span className="2xl:hidden">{shortLabel}</span>
+                      <span className="hidden 2xl:inline">{label}</span>
                     </>
                   ) : (
                     label
@@ -167,6 +169,20 @@ export function LuxuryHeader({
 
           <AuthHeaderControl />
           <PwaInstallControl />
+
+          {onOpenDailyRitual && (
+            <LuxuryButton
+              variant="secondary"
+              size="sm"
+              onClick={onOpenDailyRitual}
+              title="Tổng kết ngày"
+              data-attr="header-daily-ritual"
+              className="hidden !min-h-[36px] !rounded-full !px-2.5 !text-xs xl:inline-flex"
+              leftIcon={<MoonStar className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.7} />}
+            >
+              Tổng kết
+            </LuxuryButton>
+          )}
 
           <LuxuryButton
             variant="ghost"
