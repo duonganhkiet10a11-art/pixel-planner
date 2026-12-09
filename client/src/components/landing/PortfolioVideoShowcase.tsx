@@ -3,10 +3,10 @@ import { Maximize2, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 
 const VIDEO_CHAPTERS = [
-  { id: '01', label: '01. Cá nhân hóa', startSec: 0, endSec: 6 },
-  { id: '02', label: '02. Đọc File & Xếp lịch', startSec: 6, endSec: 14 },
-  { id: '03', label: '03. Focus & Local AI', startSec: 14, endSec: 20 },
-  { id: '04', label: '04. Đa thiết bị', startSec: 20, endSec: 27 },
+  { id: '01', label: '01. Cá nhân hóa', startSec: 0, endSec: 3.57 },
+  { id: '02', label: '02. Đọc File & Xếp lịch', startSec: 3.57, endSec: 7.14 },
+  { id: '03', label: '03. Focus & Local AI', startSec: 7.14, endSec: 10.71 },
+  { id: '04', label: '04. Đa thiết bị', startSec: 10.71, endSec: 15 },
 ] as const;
 
 const fmtSec = (sec: number) => {
@@ -20,7 +20,7 @@ export function PortfolioVideoShowcase() {
   const [isMuted, setIsMuted] = useState(true);
   const [videoError, setVideoError] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(26);
+  const [duration, setDuration] = useState(14.63);
 
   const togglePlay = async () => {
     const el = videoRef.current;
@@ -89,13 +89,13 @@ export function PortfolioVideoShowcase() {
             <>
               <video
                 ref={videoRef}
-                src="/media/pixel-planner-demo.mp4"
-                poster="/media/pixel-planner-poster.png"
+                src="/media/pixel-planner-demo.mp4?v=3"
+                poster="/media/pixel-planner-poster.png?v=3"
                 autoPlay
                 loop
                 muted={isMuted}
                 playsInline
-                preload="metadata"
+                preload="auto"
                 onClick={() => void togglePlay()}
                 onLoadedMetadata={(e) => {
                   const d = e.currentTarget.duration;
