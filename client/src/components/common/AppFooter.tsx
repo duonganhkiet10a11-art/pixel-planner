@@ -35,7 +35,7 @@ export function AppFooter({ variant = 'landing' }: { variant?: 'landing' | 'work
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             <strong className="font-semibold text-[var(--text-primary)]">Pixel Planner</strong>
             <span className="mx-1.5 text-[var(--text-muted)]">·</span>
-            <span>© 2026 Pixel Planner. Local-First by design.</span>
+            <span>© 2026 Pixel Planner<span className="mx-1.5 text-[var(--text-muted)]">·</span>Hiệu lực pháp lý: 09/12/2026<span className="mx-1.5 text-[var(--text-muted)]">·</span>Local-First by design.</span>
           </p>
         </div>
 

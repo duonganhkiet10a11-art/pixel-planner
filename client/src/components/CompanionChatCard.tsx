@@ -45,6 +45,7 @@ export function CompanionChatCard({
   const [historyDesktopOpen, setHistoryDesktopOpen] = useState(false);
   const [historyMobileOpen, setHistoryMobileOpen] = useState(false);
   const [focusInputSignal, setFocusInputSignal] = useState(0);
+  const [hiddenReceiptId, setHiddenReceiptId] = useState<string | null>(null);
   const prevBusyRef = useRef(isAgentExecuting);
   const professionMeta = getProfessionOption(profession, customRoleTitle);
   const displayName = companionName.trim() || 'An';
@@ -58,6 +59,14 @@ export function CompanionChatCard({
     }
     prevBusyRef.current = isAgentExecuting;
   }, [isAgentExecuting]);
+
+  const receiptId = latestReceipt?.id ?? null;
+  useEffect(() => {
+    if (!receiptId) return undefined;
+    const timer = window.setTimeout(() => setHiddenReceiptId(receiptId), 6000);
+    return () => window.clearTimeout(timer);
+  }, [receiptId]);
+  const visibleReceipt = receiptId && hiddenReceiptId === receiptId ? null : latestReceipt;
 
   const handleBatchApply = async (tasks: PlanTaskCandidate[], messageId?: string) => {
     if (!onBatchAddTasks) return;
@@ -111,7 +120,7 @@ export function CompanionChatCard({
       aria-label="AI Companion Studio"
       data-attr="companion-studio-card"
       {...dragHandlers}
-      className="relative flex h-[calc(100dvh-10.5rem)] max-h-[calc(100dvh-10.5rem)] min-h-[400px] w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] transition-colors duration-200 sm:p-5 lg:h-[calc(100dvh-108px)] lg:max-h-[calc(100dvh-108px)]"
+      className="relative flex h-[calc(100dvh-10.5rem)] max-h-[calc(100dvh-10.5rem)] min-h-[400px] w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] transition-colors duration-200 sm:p-5 lg:h-[calc(100dvh-7.5rem)] lg:max-h-[calc(100dvh-7.5rem)]"
     >
       {isDragActive && (
         <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent-primary)] bg-[var(--surface-subtle)]/90 px-6 text-center backdrop-blur-xs">
@@ -128,7 +137,7 @@ export function CompanionChatCard({
       )}
 
       {/* Top Header: Editorial Title + Overflow Menu + 3 AI Personality Pills */}
-      <div className="shrink-0 space-y-2.5 border-b border-[var(--border-hairline)] pb-3">
+      <div className="shrink-0 space-y-2.5 border-b border-[var(--border-hairline)] pb-3 pt-1">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
@@ -214,17 +223,17 @@ export function CompanionChatCard({
           {/* Pinned Footer: Action Receipt + Quick Chips + Always-Visible Composer */}
           <div className="shrink-0 space-y-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pt-2.5">
             <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
-            <AgentActionReceipt receipt={latestReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} />
+            <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} />
 
             {showChips ? (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Gợi ý lệnh nhanh">
                 {professionMeta.promptChips.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     disabled={isAgentExecuting}
                     onClick={() => void sendText(chip)}
-                    className="min-h-[34px] cursor-pointer rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {chip}
                   </button>

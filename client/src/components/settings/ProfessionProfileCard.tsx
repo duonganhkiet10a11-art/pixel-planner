@@ -1,13 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Briefcase, Clock, FileDown, Flame, Plus, Sun, Target } from 'lucide-react';
 import type { Profession, UserSetting } from '../../types/models';
+
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
-import {
-  BREAK_PREFERENCE_OPTIONS,
-  ENERGY_PEAK_OPTIONS,
-  PLANNING_STYLE_OPTIONS,
-  PRIORITY_GOAL_PRESETS,
-} from '../../utils/companionPresets';
+import { BREAK_PREFERENCE_OPTIONS, ENERGY_PEAK_OPTIONS, PLANNING_STYLE_OPTIONS, PRIORITY_GOAL_PRESETS } from '../../utils/companionPresets';
 import { PROFESSION_OPTIONS } from '../../utils/professionPrompts';
 import { BentoCard, LuxuryButton, LuxurySelect, ShimmerButton } from '../ui';
 
@@ -17,6 +13,8 @@ interface ProfessionProfileCardProps {
 }
 
 const PROFESSION_LIST = Object.values(PROFESSION_OPTIONS);
+/** Server schema caps dailyFocusGoal at 20, so 20 means "Không giới hạn". */
+const FOCUS_UNLIMITED = 20;
 
 export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileCardProps) {
   const [customTitle, setCustomTitle] = useState(settings.customRoleTitle ?? '');
@@ -37,6 +35,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
     window.setTimeout(() => setSavedNotice(false), 1800);
   };
 
+  const unlimitedFocus = settings.dailyFocusGoal >= FOCUS_UNLIMITED;
   const priorities = settings.topPriorities ?? [];
   const togglePriority = (goal: string) => {
     const next = priorities.includes(goal)
@@ -68,15 +67,17 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {PROFESSION_LIST.map((item) => {
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-12">
+        {PROFESSION_LIST.map((item, idx) => {
           const active = settings.profession === item.id;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => void onUpdate({ profession: item.id as Profession })}
-              className={`min-h-[44px] rounded-2xl border p-3 text-left transition-all ${
+              className={`min-h-[56px] rounded-2xl border p-3 text-left transition-all ${
+                idx < 4 ? 'sm:col-span-3' : 'sm:col-span-4'
+              } ${idx === PROFESSION_LIST.length - 1 && PROFESSION_LIST.length % 2 === 1 ? 'col-span-2' : ''} ${
                 active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]' : 'ceramic-surface hover:border-[var(--border-strong)]'
               }`}
             >
@@ -103,7 +104,6 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
         </form>
       )}
 
-      {/* Top Priorities */}
       <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
         <div className="editorial-label">Mục tiêu ưu tiên hiện tại</div>
         <div className="flex flex-wrap gap-2">
@@ -144,9 +144,8 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
         </div>
       </div>
 
-      {/* Energy Peak, Break Preference & Planning Style */}
-      <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 md:grid-cols-2">
-        <div>
+      <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 md:grid-cols-3">
+        <div className="min-w-0">
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Sun className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             Đỉnh năng lượng
@@ -163,7 +162,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
             }))}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Flame className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             Nhịp nghỉ ngơi
@@ -180,7 +179,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
             }))}
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Target className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
             Phong cách xếp lịch
@@ -199,8 +198,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
         </div>
       </div>
 
-      {/* Working Hours & Daily Briefing Note */}
-      <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-4">
         <div>
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Clock className="h-3 w-3 text-[var(--accent-primary)]" />
@@ -225,22 +223,35 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
             className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
           />
         </div>
-        <div className="col-span-2 sm:col-span-1">
+        <div className="col-span-2 min-w-0">
           <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
             <Target className="h-3 w-3 text-[var(--accent-primary)]" />
             Focus/ngày
           </label>
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={settings.dailyFocusGoal}
-            onChange={(e) => void onUpdate({ dailyFocusGoal: Math.min(20, Math.max(1, Number(e.target.value) || 4)) })}
-            className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-          />
+          <div className="flex gap-1.5">
+            <input
+              type="number"
+              min={1}
+              max={FOCUS_UNLIMITED}
+              disabled={unlimitedFocus}
+              value={unlimitedFocus ? '' : settings.dailyFocusGoal}
+              placeholder={unlimitedFocus ? '∞' : undefined}
+              onChange={(e) => void onUpdate({ dailyFocusGoal: Math.min(FOCUS_UNLIMITED - 1, Math.max(1, Number(e.target.value) || 4)) })}
+              className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)] disabled:opacity-60"
+            />
+            <button
+              type="button"
+              aria-pressed={unlimitedFocus}
+              onClick={() => void onUpdate({ dailyFocusGoal: unlimitedFocus ? 4 : FOCUS_UNLIMITED })}
+              className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-medium ${
+                unlimitedFocus ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
+              }`}
+            >
+              ∞ Không giới hạn
+            </button>
+          </div>
         </div>
       </div>
-
       <div className="space-y-1.5">
         <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
           Ràng buộc &amp; thói quen hằng ngày (AI tự né khi chia lịch)
@@ -263,7 +274,6 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
           </ShimmerButton>
         </div>
       </div>
-
       <div className="flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[11px] text-[var(--text-muted)]">
           Xuất Cẩm nang hướng dẫn &amp; 21 câu lệnh thực chiến riêng cho hồ sơ của bạn.

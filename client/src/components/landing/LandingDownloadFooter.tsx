@@ -189,7 +189,7 @@ export function LandingDownloadFooter({
             </button>
           </nav>
           <p className="text-xs text-[#6E655F]">
-            © 2026 Pixel Planner. Local-First by design.
+            © 2026 Pixel Planner · Hiệu lực pháp lý: 09/12/2026 · Local-First by design.
           </p>
         </div>
       </footer>

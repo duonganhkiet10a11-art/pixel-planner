@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { BookOpen, Bot, Cloud, Database, ShieldCheck, UserCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { BrandLogo } from '../common/BrandLogo';
-import { LegalInfoModal, type LegalModalTab } from '../common/LegalInfoModal';
 import { LuxuryButton } from '../ui';
 
 export type SettingsTabId = 'profile' | 'ai' | 'security' | 'backup';
@@ -32,10 +31,6 @@ export function SettingsShell({
   children: ReactNode;
 }) {
   const { user } = useAuth();
-  const [legalOpen, setLegalOpen] = useState(false);
-  const [legalTab, setLegalTab] = useState<LegalModalTab>('terms');
-  const openLegal = (tab: LegalModalTab) => { setLegalTab(tab); setLegalOpen(true); };
-
   return (
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8">
       <aside className="flex min-w-0 flex-col justify-between gap-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] lg:sticky lg:top-20 lg:min-h-[540px]">
@@ -118,23 +113,6 @@ export function SettingsShell({
             </LuxuryButton>
           </div>
         )}
-        {children}
-
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-muted)]">
-          <span>© 2026 Pixel Planner · Hiệu lực pháp lý: 09/12/2026</span>
-          <nav aria-label="Pháp lý và liên hệ DPO" className="flex flex-wrap items-center gap-3">
-            <button type="button" data-attr="settings-legal-terms" onClick={() => openLegal('terms')} className="min-h-[36px] cursor-pointer hover:text-[var(--text-primary)]">Điều khoản</button>
-            <span aria-hidden="true">|</span>
-            <button type="button" data-attr="settings-legal-privacy" onClick={() => openLegal('privacy')} className="min-h-[36px] cursor-pointer hover:text-[var(--text-primary)]">Chính sách bảo mật</button>
-            <span aria-hidden="true">|</span>
-            <button type="button" data-attr="settings-legal-contact" onClick={() => openLegal('contact')} className="min-h-[36px] cursor-pointer hover:text-[var(--text-primary)]">Liên hệ</button>
-          </nav>
-        </footer>
-      </div>
-
-      {legalOpen && (
-        <LegalInfoModal open={legalOpen} activeTab={legalTab} onSelectTab={setLegalTab} onClose={() => setLegalOpen(false)} />
-      )}
-    </div>
+        {children}      </div>    </div>
   );
 }

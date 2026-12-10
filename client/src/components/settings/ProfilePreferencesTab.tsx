@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BellRing, Check, Save, UserCheck } from 'lucide-react';
+import { Check, Save, UserCheck } from 'lucide-react';
 import { updateProfile } from 'firebase/auth';
 import { useAuth } from '../../contexts/AuthContext';
 import type { UserSetting } from '../../types/models';
@@ -72,33 +72,6 @@ export function ProfilePreferencesTab({
             {saved ? 'Đã lưu' : 'Lưu tên'}
           </LuxuryButton>
         </form>
-
-        <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 md:grid-cols-2">
-          <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-              <BellRing className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Giờ điểm tin sáng
-            </label>
-            <input
-              type="time"
-              value={settings.morningBriefTime}
-              onChange={(e) => void onUpdate({ morningBriefTime: e.target.value })}
-              className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-xs text-[var(--text-primary)]"
-            />
-          </div>
-          <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-              <BellRing className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Giờ tổng kết tối
-            </label>
-            <input
-              type="time"
-              value={settings.eveningReviewTime}
-              onChange={(e) => void onUpdate({ eveningReviewTime: e.target.value })}
-              className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-xs text-[var(--text-primary)]"
-            />
-          </div>
-        </div>
       </BentoCard>
 
       <ProfessionProfileCard settings={settings} onUpdate={onUpdate} />

@@ -181,7 +181,7 @@ export function Dashboard() {
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
-          <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-3 pb-24 pt-3 sm:px-6 sm:py-5 lg:space-y-5 lg:px-8 lg:pb-6">
+          <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-3 pb-24 pt-4 sm:px-6 sm:pb-5 sm:pt-6 lg:space-y-5 lg:px-8 lg:pb-6">
             <MobileModePillBar activeTab={mobileDockTab} onSelect={handleDockSelect} />
             <IosInstallAndPushBanner />
 
@@ -191,10 +191,10 @@ export function Dashboard() {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, ease: VIEW_EASE }}
-                className={isWeekFullWidth ? 'grid grid-cols-1' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,42fr)_minmax(0,58fr)] lg:gap-5'}
+                className={isWeekFullWidth ? 'grid grid-cols-1' : 'grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-5'}
               >
                   {!isWeekFullWidth && (
-                    <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-16 lg:block`}>
+                    <div className={`${mobileDockTab === 'ai' ? 'block' : 'hidden'} min-w-0 lg:sticky lg:top-20 lg:block`}>
                       <CompanionChatCard
                         vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
                         companionPersona={activeSettings.companionPersona} userAddressing={activeSettings.userAddressing}
@@ -246,7 +246,7 @@ export function Dashboard() {
               )}
 
               {activeTab === 'settings' && (
-                <motion.main key="settings-tab" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
+                <motion.main key="settings-tab" className="pt-20" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16, ease: VIEW_EASE }}>
                   <Suspense fallback={null}>
                     <Settings settings={activeSettings} onUpdate={handleUpdateSettings} onSyncAll={syncNow} onOpenLanding={openLandingView} />
                   </Suspense>
