@@ -3,6 +3,7 @@ import { Check, Copy, Download, MessageCircle } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import type { LegalModalTab } from '../common/LegalInfoModal';
 import type { InstallPlatformTab } from './PlatformInstallModal';
+import { DOWNLOAD_TARGETS } from './downloadLinks';
 
 const LegalInfoModal = lazy(() =>
   import('../common/LegalInfoModal').then((m) => ({ default: m.LegalInfoModal }))
@@ -105,15 +106,27 @@ export function LandingDownloadFooter({
               </span>
             </div>
 
-            <button
-              type="button"
-              data-attr={`download-${p.id}`}
-              onClick={() => onSelectPlatform(p.id)}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D96B43] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-6px_rgba(217,107,67,0.45)] transition-colors hover:bg-[#C55B34]"
-            >
-              <Download className="h-4 w-4" strokeWidth={1.8} />
-              <span>Tải xuống</span>
-            </button>
+            <div className="w-full space-y-2">
+              <a
+                href={DOWNLOAD_TARGETS[p.id].href}
+                download={DOWNLOAD_TARGETS[p.id].filename}
+                data-attr={`download-${p.id}`}
+                {...(DOWNLOAD_TARGETS[p.id].external ? { rel: 'noopener noreferrer' } : {})}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D96B43] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-6px_rgba(217,107,67,0.45)] transition-colors hover:bg-[#C55B34]"
+              >
+                <Download className="h-4 w-4" strokeWidth={1.8} />
+                <span>Tải xuống</span>
+              </a>
+              <p className="font-mono-num text-[11px] text-[#6E655F]">{DOWNLOAD_TARGETS[p.id].meta}</p>
+              <button
+                type="button"
+                data-attr={`download-${p.id}-guide`}
+                onClick={() => onSelectPlatform(p.id)}
+                className="min-h-[32px] cursor-pointer text-xs text-[#6E655F] underline decoration-[#D9CFC2] underline-offset-4 hover:text-[#D96B43]"
+              >
+                {DOWNLOAD_TARGETS[p.id].secondaryLabel}
+              </button>
+            </div>
           </div>
         ))}
       </div>
