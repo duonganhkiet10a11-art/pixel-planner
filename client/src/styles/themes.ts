@@ -149,6 +149,30 @@ export const PASTEL_THEMES: Record<PastelTheme, ThemeDefinition> = {
       '--accent-contrast': '#ffffff',
     },
   },
+  OBSIDIAN_DARK: {
+    id: 'OBSIDIAN_DARK',
+    label: 'Obsidian (Giao diện tối)',
+    subtitle: 'Tối sâu, dịu mắt',
+    metaColor: '#14110F',
+    swatches: ['#14110F', '#2A2420', '#F08A5D'],
+    vars: {
+      '--bg-canvas': '#14110f',
+      '--bg-surface': '#1d1916',
+      '--surface-elevated': '#25201c',
+      '--surface-subtle': '#2a2420',
+      '--border-hairline': '#3a322c',
+      '--border-strong': '#54493f',
+      '--text-primary': '#f4eee8',
+      '--text-secondary': '#cdc2b8',
+      '--text-muted': '#a79b90',
+      '--accent-primary': '#f08a5d',
+      '--accent-hover': '#ff9d73',
+      '--accent-secondary': '#8a4a30',
+      '--accent-soft': 'rgba(240, 138, 93, 0.16)',
+      '--accent-border': 'rgba(240, 138, 93, 0.38)',
+      '--accent-contrast': '#1a1411',
+    },
+  },
 };
 
 export function readStoredTheme(): PastelTheme {

@@ -8,7 +8,7 @@ import type {
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
-import { AgentActionReceipt, AgentStepperBanner } from './companion/AgentConsoleBar';
+import { AgentActionReceipt } from './companion/AgentConsoleBar';
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
 import type { PlanTaskCandidate } from './companion/ResearchSourceCard';
@@ -35,7 +35,7 @@ const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Spa
 export function CompanionChatCard({
   companionName, profession, customRoleTitle, aiProvider, providerStatus, messages,
   streamingText = '', followUpChips = [], sessions, activeSessionId, celebrateTrigger,
-  externalTyping = false, isAgentExecuting, agentStage, latestReceipt, appliedPlanIds = {},
+  externalTyping = false, isAgentExecuting, latestReceipt, appliedPlanIds = {},
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
   onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks,
@@ -222,7 +222,6 @@ export function CompanionChatCard({
 
           {/* Pinned Footer: Action Receipt + Quick Chips + Always-Visible Composer */}
           <div className="shrink-0 space-y-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pt-2.5">
-            <AgentStepperBanner stage={agentStage} onAbort={() => void onAbortAgent()} />
             <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} />
 
             {showChips ? (

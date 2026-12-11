@@ -1,104 +1,38 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Check, Copy, Download, MonitorDown, PlusSquare, Share, X } from 'lucide-react';
+﻿import { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { LuxuryButton } from '../ui';
-import { BrandLogo } from '../common/BrandLogo';
+import { PlatformInstallModal, type InstallPlatformTab } from '../landing/PlatformInstallModal';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-function detectInstallContext(): { isIOS: boolean; isStandalone: boolean } {
-  if (typeof window === 'undefined') {
-    return { isIOS: false, isStandalone: false };
-  }
+function detectContext(): { tab: InstallPlatformTab; isStandalone: boolean } {
+  if (typeof window === 'undefined') return { tab: 'windows', isStandalone: false };
   const ua = window.navigator.userAgent;
-  const isIOS =
-    /iPhone|iPad|iPod/i.test(ua) ||
-    (window.navigator.platform === 'MacIntel' &&
-      window.navigator.maxTouchPoints > 1);
-  const navStandalone = (
-    window.navigator as Navigator & { standalone?: boolean }
-  ).standalone;
-  const isStandalone =
-    navStandalone === true ||
-    window.matchMedia('(display-mode: standalone)').matches;
-
-  return { isIOS, isStandalone };
+  const isIOS = /iPhone|iPad|iPod/i.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+  const nav = window.navigator as Navigator & { standalone?: boolean };
+  const isStandalone = nav.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  return { tab: isIOS ? 'iphone' : /Android/i.test(ua) ? 'android' : 'windows', isStandalone };
 }
 
 export function PwaInstallControl() {
-  const [deferredPrompt, setDeferredPrompt] =
-    useState<BeforeInstallPromptEvent | null>(null);
-  const [{ isIOS, isStandalone }, setCtx] = useState(() =>
-    detectInstallContext()
-  );
-  const [showGuideModal, setShowGuideModal] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [{ tab, isStandalone }, setCtx] = useState(detectContext);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    setCtx(detectInstallContext());
-
     const mq = window.matchMedia('(display-mode: standalone)');
-    const handleDisplayChange = () => {
-      setCtx(detectInstallContext());
-    };
-    mq.addEventListener('change', handleDisplayChange);
-
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-    const handleAppInstalled = () => {
-      setDeferredPrompt(null);
-      setShowGuideModal(false);
-      setCtx((prev) => ({ ...prev, isStandalone: true }));
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    window.addEventListener('appinstalled', handleAppInstalled);
-    return () => {
-      mq.removeEventListener('change', handleDisplayChange);
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
+    const refresh = () => setCtx(detectContext());
+    const onInstalled = () => { setOpen(false); setCtx((p) => ({ ...p, isStandalone: true })); };
+    mq.addEventListener('change', refresh);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { mq.removeEventListener('change', refresh); window.removeEventListener('appinstalled', onInstalled); };
   }, []);
 
   if (isStandalone) return null;
-
-  const handleInstallClick = () => {
-    setShowGuideModal(true);
-  };
-
-  const handleNativePrompt = async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    setDeferredPrompt(null);
-    if (outcome === 'accepted') {
-      setShowGuideModal(false);
-      setCtx((prev) => ({ ...prev, isStandalone: true }));
-    }
-  };
-
-  const handleCopyUrl = async () => {
-    const shareUrl = window.location.origin;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   return (
     <>
       <LuxuryButton
         variant="secondary"
         size="sm"
-        onClick={() => void handleInstallClick()}
+        onClick={() => setOpen(true)}
         aria-label="Tải App về máy"
         title="Cài đặt Pixel Planner như ứng dụng"
         className="!min-w-[44px] !rounded-full !px-2.5 sm:!min-w-0 sm:!px-3.5"
@@ -107,124 +41,8 @@ export function PwaInstallControl() {
         <span className="hidden sm:inline">Tải App</span>
       </LuxuryButton>
 
-      {showGuideModal &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pwa-install-title"
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-black/35 p-4 backdrop-blur-xs sm:items-center"
-            onClick={() => setShowGuideModal(false)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="luxury-glass w-full max-w-md space-y-4 rounded-3xl p-5 shadow-2xl"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <BrandLogo size="lg" className="h-11 w-11 rounded-2xl" />
-                  <div>
-                    <h2
-                      id="pwa-install-title"
-                      className="font-display text-base font-bold text-[var(--text-primary)]"
-                    >
-                      Cài đặt Pixel Planner
-                    </h2>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {isIOS
-                        ? 'Thêm vào màn hình chính iPhone / iPad'
-                        : 'Cài đặt ứng dụng trên iPhone hoặc Máy tính'}
-                    </p>
-                  </div>
-                </div>
 
-                <LuxuryButton
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowGuideModal(false)}
-                  aria-label="Đóng hướng dẫn tải app"
-                  className="!rounded-full"
-                >
-                  <X className="h-4 w-4" strokeWidth={1.7} />
-                </LuxuryButton>
-              </div>
-
-              {deferredPrompt && (
-                <LuxuryButton
-                  variant="primary"
-                  size="lg"
-                  fullWidth
-                  onClick={() => void handleNativePrompt()}
-                  leftIcon={<Download className="h-4 w-4" strokeWidth={1.8} />}
-                >
-                  Cài đặt nhanh lên thiết bị này
-                </LuxuryButton>
-              )}
-
-              <div className="space-y-2.5">
-                <div className="ceramic-surface flex items-start gap-3 rounded-2xl p-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-                    <Share className="h-4 w-4" strokeWidth={1.6} />
-                  </div>
-                  <div className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    <div className="font-semibold text-[var(--text-primary)]">
-                      Bước 1: Mở menu Chia sẻ trên Safari
-                    </div>
-                    Bấm biểu tượng <span className="font-semibold">Chia sẻ (Share)</span> ở thanh dưới cùng của trình duyệt Safari.
-                  </div>
-                </div>
-
-                <div className="ceramic-surface flex items-start gap-3 rounded-2xl p-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-                    <PlusSquare className="h-4 w-4" strokeWidth={1.6} />
-                  </div>
-                  <div className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                    <div className="font-semibold text-[var(--text-primary)]">
-                      Bước 2: Chọn &quot;Thêm vào MH chính&quot;
-                    </div>
-                    Cuộn xuống và chọn <span className="font-semibold">Thêm vào MH chính</span> rồi bấm <span className="font-semibold">Thêm</span>.
-                  </div>
-                </div>
-
-                {!isIOS && (
-                  <div className="ceramic-surface flex items-start gap-3 rounded-2xl p-3">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-                      <MonitorDown className="h-4 w-4" strokeWidth={1.6} />
-                    </div>
-                    <div className="min-w-0 flex-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      <div className="font-semibold text-[var(--text-primary)]">
-                        Trên Windows (Chrome / Edge) &amp; Android
-                      </div>
-                      Windows: bấm biểu tượng cài đặt ở góc phải thanh URL để ghim Desktop. Android: mở menu ⋮ trên Chrome → chọn <span className="font-semibold">Cài đặt ứng dụng</span>.
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <div className="min-w-0 flex-1 truncate rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 font-mono-num text-xs text-[var(--text-secondary)]">
-                  {typeof window !== 'undefined' ? window.location.origin : ''}
-                </div>
-                <LuxuryButton
-                  variant="primary"
-                  size="md"
-                  onClick={() => void handleCopyUrl()}
-                  leftIcon={
-                    copied ? (
-                      <Check className="h-3.5 w-3.5" strokeWidth={1.9} />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    )
-                  }
-                >
-                  {copied ? 'Đã chép' : 'Copy link'}
-                </LuxuryButton>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      <PlatformInstallModal open={open} initialTab={tab} onClose={() => setOpen(false)} />
     </>
   );
 }

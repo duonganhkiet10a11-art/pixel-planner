@@ -106,6 +106,7 @@ function buildAgentInstruction(
     buildDynamicSystemPrompt(vibe, profile),
     intentRule,
     'Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay mở đầu tiếng Anh.',
+    'NGÔN NGỮ: luôn trả lời bằng tiếng Việt tự nhiên, thân thiện như người thật; không chèn từ khóa/tên công cụ tiếng Anh (create_tasks, reschedule, schedule_action...) vào câu trả lời; chỉ giữ nguyên tên riêng hoặc thuật ngữ người dùng tự gõ bằng tiếng Anh.',
     `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Hiện có ${tasks.length} việc hôm nay:\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {

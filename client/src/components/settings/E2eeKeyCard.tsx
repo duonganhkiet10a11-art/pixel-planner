@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Check, Eye, EyeOff, KeyRound, Lock } from 'lucide-react';
 import { hasCustomE2eeKey, PBKDF2_ITERATIONS, setCustomE2eePassphrase } from '../../lib/e2eeSyncCrypto';
 import { BentoCard, LuxuryButton } from '../ui';
+import { E2EE_MIN_LENGTH, HintLine, e2eeHint } from '../../lib/validation';
 
 export function E2eeKeyCard({ userId, onKeyUpdated }: { userId: string; onKeyUpdated?: () => void }) {
   const [passphrase, setPassphrase] = useState('');
@@ -17,7 +18,7 @@ export function E2eeKeyCard({ userId, onKeyUpdated }: { userId: string; onKeyUpd
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     const clean = passphrase.trim();
-    if (clean.length < 6) {
+    if (clean.length < E2EE_MIN_LENGTH) {
       setNotice('Vui lòng nhập Khóa Mã Hóa tối thiểu 6 ký tự.');
       return;
     }
@@ -75,10 +76,11 @@ export function E2eeKeyCard({ userId, onKeyUpdated }: { userId: string; onKeyUpd
           </button>
         </div>
 
-        <LuxuryButton type="submit" variant="primary" size="md" loading={saving} data-attr="e2ee-save-key-btn">
+        <LuxuryButton type="submit" variant="primary" size="md" loading={saving} disabled={passphrase.trim().length < E2EE_MIN_LENGTH} data-attr="e2ee-save-key-btn">
           {hasCustom ? 'Đổi Khóa Mã Hóa' : 'Đặt Khóa Mã Hóa'}
         </LuxuryButton>
       </form>
+      <HintLine text={e2eeHint(passphrase)} />
 
       {notice && (
         <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs font-medium text-[var(--accent-primary)]">

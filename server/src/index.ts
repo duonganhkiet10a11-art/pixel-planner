@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { ZodError } from 'zod';
+import { toUserMessage, zodErrorToVietnamese } from './lib/zodVietnamese';
 import { initSocketServer } from './lib/socket';
 import { isAllowedOrigin } from './lib/security';
 import { createRateLimiter } from './lib/rateLimit';
@@ -127,16 +128,23 @@ if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) {
-    res.status(400).json({
-      error: 'Validation error',
-      details: err.issues,
-    });
+    const { message, details } = zodErrorToVietnamese(err);
+    res.status(400).json({ error: message, details });
+    return;
+  }
+  const errType = (err as { type?: string } | null)?.type;
+  if (errType === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Dữ liệu gửi lên không hợp lệ. Vui lòng thử lại.' });
+    return;
+  }
+  if (errType === 'entity.too.large') {
+    res.status(413).json({ error: 'Dữ liệu gửi lên quá lớn.' });
     return;
   }
   console.error('[server error]', err);
   const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
   res.status(500).json({
-    error: isProd ? 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.' : err instanceof Error ? err.message : 'Internal server error',
+    error: isProd ? 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.' : toUserMessage(err, 'Lỗi máy chủ.'),
   });
 });
 

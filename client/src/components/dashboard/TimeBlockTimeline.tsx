@@ -178,20 +178,24 @@ export function TimeBlockTimeline({
                             <div className={`truncate text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                               {task.title}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
-                                {style.label}
-                              </span>
-                              {task.priority === 'HIGH' && (
-                                <span className="rounded-full bg-[var(--bg-surface)]/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
-                                  Quan trọng
-                                </span>
-                              )}
-                              {hasConflict && (
-                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                                  <AlertTriangle className="h-2.5 w-2.5" /> Trùng giờ
-                                </span>
-                              )}
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5" data-testid="task-meta">
+                              {[
+                                hasConflict && (
+                                  <span key="conflict" className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                    <AlertTriangle className="h-2.5 w-2.5" /> Trùng giờ
+                                  </span>
+                                ),
+                                task.priority === 'HIGH' && (
+                                  <span key="high" className="rounded-full bg-[var(--bg-surface)]/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
+                                    Quan trọng
+                                  </span>
+                                ),
+                                <span key="cat" className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
+                                  {style.label}
+                                </span>,
+                              ]
+                                .filter(Boolean)
+                                .slice(0, 2)}
                             </div>
                           </button>
                         </div>

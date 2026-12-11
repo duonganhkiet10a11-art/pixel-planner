@@ -21,6 +21,7 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
 import { apiFetch } from '../lib/api';
+import { readApiError } from '../lib/apiErrors';
 import { identifyAnalyticsUser, resetAnalyticsUser } from '../utils/analytics';
 
 interface AuthContextValue {
@@ -188,7 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       const data = (await res.json().catch(() => ({}))) as { verified?: boolean; error?: string };
       if (!res.ok || !data.verified) {
-        throw new Error(data.error || 'Mã xác thực 2FA không đúng.');
+        throw new Error(await readApiError(res, data.error || 'Mã xác thực 2FA không đúng.'));
       }
       if (user) {
         window.sessionStorage.setItem(`pp_2fa_ok_${user.uid}_v${sessionVer}`, '1');

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { CalendarCheck2, Paperclip, Send, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useMobileKeyboardViewport } from '../../hooks/useMobileKeyboardViewport';
 import type { MobileDockTab } from './MobileBottomDock';
@@ -52,6 +52,19 @@ export function MobileFloatingAiBar({
 }) {
   const [text, setText] = useState('');
   const keyboardOpen = useMobileKeyboardViewport();
+  const taRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-grow up to 4 visible lines (no horizontal clipping).
+  useLayoutEffect(() => {
+    const el = taRef.current;
+    if (!el) return;
+    const cs = window.getComputedStyle(el);
+    const lh = parseFloat(cs.lineHeight) || 20;
+    const max = Math.round(lh * 4 + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0));
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+    el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden';
+  }, [text, visible]);
 
   if (!visible) return null;
 
@@ -72,16 +85,21 @@ export function MobileFloatingAiBar({
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="mx-auto flex max-w-md items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 py-1.5 pl-3.5 pr-1.5 shadow-[0_12px_32px_-8px_rgba(31,27,24,0.18)] backdrop-blur-xl"
+        className="mx-auto flex max-w-md items-end gap-2 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 py-1.5 pl-3.5 pr-1.5 shadow-[0_12px_32px_-8px_rgba(31,27,24,0.18)] backdrop-blur-xl"
       >
-        <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-        <input
-          type="text"
+        <Sparkles className="mb-3 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
+        <textarea
+          ref={taRef}
+          rows={1}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); }
+          }}
           placeholder="Nhắn AI sắp xếp lại lịch..."
           aria-label="Nhắn AI sắp xếp lại lịch"
-          className="min-h-[40px] min-w-0 flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          data-testid="mobile-ai-input"
+          className="min-h-[40px] min-w-0 flex-1 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent py-2.5 text-sm leading-5 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
         <button
           type="button"

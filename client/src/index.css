@@ -157,6 +157,41 @@ html {
     0 20px 48px -18px rgba(102, 80, 178, 0.14),
     0 4px 16px -4px rgba(102, 80, 178, 0.07);
 }
+[data-theme="OBSIDIAN_DARK"] {
+  color-scheme: dark;
+  --bg-canvas: #14110f;
+  --bg-surface: #1d1916;
+  --bg-mesh-1: rgba(240, 138, 93, 0.10);
+  --bg-mesh-2: rgba(90, 70, 55, 0.18);
+  --surface-glass: rgba(29, 25, 22, 0.88);
+  --surface-glass-strong: rgba(37, 32, 28, 0.96);
+  --surface-elevated: #25201c;
+  --surface-subtle: #2a2420;
+  --border-hairline: #3a322c;
+  --border-strong: #54493f;
+  --text-primary: #f4eee8;
+  --text-secondary: #cdc2b8;
+  --text-muted: #a79b90;
+  --accent-primary: #f08a5d;
+  --accent-hover: #ff9d73;
+  --accent-secondary: #8a4a30;
+  --accent-soft: rgba(240, 138, 93, 0.16);
+  --accent-border: rgba(240, 138, 93, 0.38);
+  --accent-contrast: #1a1411;
+  --danger-fg: #ff8fa0;
+  --danger-bg: rgba(255, 143, 160, 0.12);
+  --danger-border: rgba(255, 143, 160, 0.38);
+  --shadow-btn-primary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px 0 rgba(0, 0, 0, 0.5),
+    0 8px 20px -6px rgba(240, 138, 93, 0.35);
+  --shadow-btn-secondary:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06),
+    0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-ambient:
+    0 20px 48px -18px rgba(0, 0, 0, 0.6),
+    0 4px 16px -4px rgba(0, 0, 0, 0.4);
+}
 
 @layer base {
   html {

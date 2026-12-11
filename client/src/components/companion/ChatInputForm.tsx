@@ -5,6 +5,8 @@ import type { ParsedAttachment } from '../../types/models';
 import { AttachmentChip } from './AttachmentChip';
 import { VoiceMicButton } from './VoiceControlBar';
 
+const MAX_VISIBLE_LINES = 4;
+
 export function ChatInputForm({
   companionName,
   disabled,
@@ -53,8 +55,13 @@ export function ChatInputForm({
   const resizeTextarea = () => {
     const el = textareaRef.current;
     if (!el) return;
+    const cs = window.getComputedStyle(el);
+    const lineHeight = parseFloat(cs.lineHeight) || 20;
+    const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const maxHeight = Math.round(lineHeight * MAX_VISIBLE_LINES + pad);
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
   };
 
   useEffect(() => {
@@ -66,9 +73,6 @@ export function ChatInputForm({
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
         e.preventDefault();
         onNewSession?.();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        textareaRef.current?.focus();
       } else if (e.key === '/' && !inField) {
         e.preventDefault();
         textareaRef.current?.focus();
@@ -170,7 +174,7 @@ export function ChatInputForm({
         </div>
       )}
 
-      <div className="flex items-center gap-1 px-0.5 sm:gap-1.5 sm:px-1">
+      <div className="flex items-end gap-1 px-0.5 sm:gap-1.5 sm:px-1">
         {onPickFile && (
           <button
             type="button"
@@ -206,7 +210,7 @@ export function ChatInputForm({
                 ? `Hỏi về ${pendingAttachment.fileName}...`
                 : `Nhắn cho ${companionName}...`
           }
-          className="max-h-[120px] min-h-[38px] min-w-0 flex-1 resize-none bg-transparent py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:text-sm"
+          className="min-h-[38px] min-w-0 flex-1 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:text-sm"
         />
 
         <VoiceMicButton

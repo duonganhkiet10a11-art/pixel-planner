@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Calendar, Clock, GripVertical, MoreHorizontal, Pencil, Play, Repeat, Star, Trash2 } from 'lucide-react';
@@ -65,26 +65,11 @@ export function SortableTaskRow({
   const isCompact = density === 'compact';
   const showDate = !isCompact || (todayDate ? task.dueDate !== todayDate : true) || expanded;
 
-  const metaItems = (
-    <div
-      className={`flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] ${
-        isCompact ? 'flex-wrap md:flex-nowrap md:shrink-0' : 'mt-1.5 flex-wrap gap-2'
-      }`}
-    >
-      <span
-        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${cat.badgeClass}`}
-      >
-        {cat.label}
-      </span>
-
-      {showDate && (
-        <span className="font-mono-num inline-flex items-center gap-1">
-          <Calendar className="h-3 w-3" strokeWidth={1.6} />
-          {task.dueDate}
-        </span>
-      )}
-
-      {task.dueTime && (
+  const chips: Array<{ key: string; node: ReactNode }> = [];
+  if (task.dueTime) {
+    chips.push({
+      key: 'time',
+      node: (
         <span
           className={`font-mono-num inline-flex items-center gap-1 ${
             isRecentlyMutated
@@ -95,20 +80,54 @@ export function SortableTaskRow({
           <Clock className="h-3 w-3" strokeWidth={1.6} />
           {task.dueTime}
         </span>
-      )}
-
-      {task.repeatType !== 'NONE' && (
-        <span
-          title={`Lặp: ${task.repeatType}`}
-          className="inline-flex items-center gap-1"
-        >
-          <Repeat className="h-3 w-3" strokeWidth={1.6} />
-          {(!isCompact || expanded) && <span>{task.repeatType}</span>}
+      ),
+    });
+  }
+  if (showDate) {
+    chips.push({
+      key: 'date',
+      node: (
+        <span className="font-mono-num inline-flex items-center gap-1">
+          <Calendar className="h-3 w-3" strokeWidth={1.6} />
+          {task.dueDate}
         </span>
-      )}
+      ),
+    });
+  }
+  chips.push({
+    key: 'cat',
+    node: (
+      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${cat.badgeClass}`}>
+        {cat.label}
+      </span>
+    ),
+  });
+  if (task.repeatType !== 'NONE') {
+    chips.push({
+      key: 'repeat',
+      node: (
+        <span title={`Lặp: ${task.repeatType}`} className="inline-flex items-center gap-1">
+          <Repeat className="h-3 w-3" strokeWidth={1.6} />
+          {expanded && <span>{task.repeatType}</span>}
+        </span>
+      ),
+    });
+  }
+  // Keep at most 1–2 secondary labels; the full set is revealed when the card is expanded.
+  const visibleChips = expanded ? chips : chips.slice(0, 2);
+
+  const metaItems = (
+    <div
+      data-testid="task-meta"
+      className={`flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] ${
+        isCompact ? 'flex-wrap md:flex-nowrap md:shrink-0' : 'mt-1.5 flex-wrap gap-2'
+      }`}
+    >
+      {visibleChips.map((c) => (
+        <span key={c.key} className="contents">{c.node}</span>
+      ))}
     </div>
   );
-
   return (
     <div
       ref={setNodeRef}
@@ -123,6 +142,15 @@ export function SortableTaskRow({
             : 'hover:bg-[var(--surface-elevated)]'
       }`}
     >
+      <div className="shrink-0 sm:pt-0.5">
+        <AnimatedCheckbox
+          checked={task.isCompleted}
+          disabled={isBusy}
+          label={`Hoàn thành ${task.title}`}
+          onChange={() => onToggle(task)}
+        />
+      </div>
+
       {!dragDisabled && (
         <button
           type="button"
@@ -134,15 +162,6 @@ export function SortableTaskRow({
           <GripVertical className="h-3.5 w-3.5" strokeWidth={1.6} />
         </button>
       )}
-
-      <div className="shrink-0 sm:pt-0.5">
-        <AnimatedCheckbox
-          checked={task.isCompleted}
-          disabled={isBusy}
-          label={`Hoàn thành ${task.title}`}
-          onChange={() => onToggle(task)}
-        />
-      </div>
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">

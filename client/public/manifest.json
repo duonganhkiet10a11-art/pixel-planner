@@ -2,7 +2,7 @@
   "name": "Pixel Planner — Luxury Time Studio",
   "short_name": "Planner",
   "description": "Quản lý thời gian cá nhân thông minh cùng trợ lý AI",
-  "start_url": "/",
+  "start_url": "https://pixel-planner-153.web.app/?view=workspace",
   "display": "standalone",
   "background_color": "#FAF8F5",
   "theme_color": "#D96B43",

@@ -23,6 +23,7 @@ import {
 import { AuthModal } from '../components/auth/AuthModal';
 import { TwoFactorGateModal } from '../components/auth/TwoFactorGateModal';
 import { AppFooter } from '../components/common/AppFooter';
+import { CommandPaletteHost } from '../components/common/CommandPaletteHost';
 import { DashboardModals } from '../components/DashboardModals';
 import { LandingShowcase } from '../components/landing/LandingShowcase';
 import { CompanionChatCard } from '../components/CompanionChatCard';
@@ -106,7 +107,7 @@ export function Dashboard() {
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
-    cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, syncNow, highlightTasks,
+    cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, setMessages, syncNow, highlightTasks,
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
     onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
     onSessionActivity: (sid) => {
@@ -129,6 +130,22 @@ export function Dashboard() {
     setMobileDockTab(dock);
     if (dock === 'settings') setActiveTab('settings');
     else setActiveTab('today');
+  };
+
+  const paletteActions = {
+    onCreateTask: () => setCreateDateModal(today),
+    onOpenAi: () => { handleDockSelect('ai'); setExpandChatSignal((n) => n + 1); },
+    onOpenToday: () => handleDockSelect('schedule'),
+    onOpenDeepWork: () => {
+      const next = activeTasks.filter((t) => !t.isCompleted).sort((a, b) => (a.dueDate + (a.dueTime ?? '99:99')).localeCompare(b.dueDate + (b.dueTime ?? '99:99')))[0];
+      if (next) setFocusTask(next); else setCreateDateModal(today);
+    },
+    onOpenSettings: () => handleDockSelect('settings'),
+    onSetTheme: (mode: 'light' | 'dark') => {
+      const theme = mode === 'dark' ? 'OBSIDIAN_DARK' : 'PASTEL_CREAM';
+      applyThemeToDocument(theme, true);
+      void handleUpdateSettings({ theme });
+    },
   };
 
   return isAuthInitializing && viewMode === 'auto' ? (
@@ -181,7 +198,7 @@ export function Dashboard() {
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
-          <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-3 pb-24 pt-4 sm:px-6 sm:pb-5 sm:pt-6 lg:space-y-5 lg:px-8 lg:pb-6">
+          <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-3 pb-28 pt-4 sm:px-6 sm:pb-5 sm:pt-6 lg:space-y-5 lg:px-8 lg:pb-6">
             <MobileModePillBar activeTab={mobileDockTab} onSelect={handleDockSelect} />
             <IosInstallAndPushBanner />
 
@@ -256,6 +273,7 @@ export function Dashboard() {
 
           <AppFooter variant="workspace" />
           <TwoFactorGateModal />
+          <CommandPaletteHost actions={paletteActions} />
           <MobileFloatingAiBar
             visible={activeTab === 'today' && mobileDockTab === 'schedule'}
             busy={isAgentExecuting}

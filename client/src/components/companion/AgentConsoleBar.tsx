@@ -123,7 +123,7 @@ export function AgentActionReceipt({
         <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--text-primary)]">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-            <span>Action Receipt</span>
+            <span>Đã thực hiện</span>
             <span className="font-normal text-[var(--text-muted)]">·</span>
             <span className="truncate font-medium text-[var(--text-primary)]">
               {receipt.executedActions.map((a) => a.summary).join(' ')}
@@ -145,7 +145,7 @@ export function AgentActionReceipt({
             className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-surface)]/85 disabled:opacity-45"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Hoàn tác (Undo)</span>
+            <span>Hoàn tác</span>
           </button>
         )}
       </div>

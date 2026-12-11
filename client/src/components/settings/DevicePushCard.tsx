@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { PRODUCTION_APP_URL } from '../../config/appLinks';
 import { Bell, Check, Copy, Rocket, Smartphone, Trash2 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import {
@@ -44,21 +45,12 @@ function formatSubscribedDate(iso: string): string {
 }
 
 export function DevicePushCard() {
-  const [qrUrl, setQrUrl] = useState(() =>
-    typeof window !== 'undefined' ? window.location.origin : ''
-  );
+  const [qrUrl, setQrUrl] = useState<string>(PRODUCTION_APP_URL);
   const [copied, setCopied] = useState(false);
   const [devices, setDevices] = useState<SubscribedDevice[]>([]);
   const [subscribedHere, setSubscribedHere] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
-
-  // Ensure QR defaults to live origin (e.g. Tailscale HTTPS or LAN IP)
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setQrUrl(window.location.origin);
-    }
-  }, []);
 
   const loadDevices = useCallback(async () => {
     const res = await apiFetch('/api/push/subscriptions');
@@ -75,7 +67,7 @@ export function DevicePushCard() {
   }, [loadDevices]);
 
   const handleCopyUrl = async () => {
-    const target = qrUrl.trim() || window.location.origin;
+    const target = qrUrl.trim() || PRODUCTION_APP_URL;
     try {
       await navigator.clipboard.writeText(target);
       setCopied(true);
@@ -126,8 +118,7 @@ export function DevicePushCard() {
   };
 
   const resolvedQrValue =
-    qrUrl.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
+    qrUrl.trim() || PRODUCTION_APP_URL;
 
   return (
     <BentoCard hoverable={false} className="space-y-5">

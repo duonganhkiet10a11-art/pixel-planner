@@ -16,6 +16,7 @@ export function readInitialViewMode(): WorkspaceViewMode {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('showcase') === '1' || params.get('view') === 'landing') return 'landing';
+      if (params.get('view') === 'workspace') return 'workspace';
       const saved = window.sessionStorage.getItem(VIEW_MODE_SESSION_KEY);
       if (saved === 'landing' || saved === 'workspace') return saved;
     }

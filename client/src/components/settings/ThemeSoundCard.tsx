@@ -18,6 +18,7 @@ const PANTONE_SWATCHES: Record<
   PASTEL_SAKURA: { code: '03 · SILK', name: 'Hoa Anh Đào', note: 'Rose Quartz' },
   PASTEL_SKY: { code: '04 · GLACIER', name: 'Xanh Trời', note: 'Mist Mint' },
   PASTEL_LAVENDER: { code: '05 · IRIS', name: 'Oải Hương', note: 'Soft Violet' },
+  OBSIDIAN_DARK: { code: '06 · OBSIDIAN', name: 'Obsidian', note: 'Night Ember' },
 };
 
 export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {

@@ -19,7 +19,8 @@ export type PastelTheme =
   | 'PASTEL_MATCHA'
   | 'PASTEL_SAKURA'
   | 'PASTEL_SKY'
-  | 'PASTEL_LAVENDER';
+  | 'PASTEL_LAVENDER'
+  | 'OBSIDIAN_DARK';
 
 export interface Task {
   id: string;

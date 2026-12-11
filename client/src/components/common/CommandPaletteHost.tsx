@@ -1,0 +1,43 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarCheck2, Moon, Plus, Settings2, Sparkles, Sun, Timer } from 'lucide-react';
+import { CommandPalette, type PaletteCommand } from './CommandPalette';
+
+export interface PaletteActions {
+  onCreateTask: () => void;
+  onOpenAi: () => void;
+  onOpenToday: () => void;
+  onOpenDeepWork: () => void;
+  onOpenSettings: () => void;
+  onSetTheme: (mode: 'light' | 'dark') => void;
+}
+
+/** Global Ctrl/Cmd + K command palette (works from any focus target). */
+export function CommandPaletteHost({ actions }: { actions: PaletteActions }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const ic = 'h-4 w-4';
+    return [
+      { id: 'create-task', label: 'Tạo việc mới', hint: 'Thêm công việc vào kế hoạch hôm nay', keywords: 'them task cong viec new', icon: <Plus className={ic} />, run: actions.onCreateTask },
+      { id: 'tab-ai', label: 'Trợ lý AI', hint: 'Chuyển sang khung chat với trợ lý', keywords: 'chat ai tro ly', icon: <Sparkles className={ic} />, run: actions.onOpenAi },
+      { id: 'tab-today', label: 'Kế hoạch hôm nay', hint: 'Xem lịch và việc cần làm', keywords: 'lich schedule today', icon: <CalendarCheck2 className={ic} />, run: actions.onOpenToday },
+      { id: 'tab-deepwork', label: 'Deep Work', hint: 'Bắt đầu phiên tập trung với việc kế tiếp', keywords: 'focus tap trung timer pomodoro', icon: <Timer className={ic} />, run: actions.onOpenDeepWork },
+      { id: 'tab-settings', label: 'Cài đặt', hint: 'Giao diện, bảo mật, thông báo', keywords: 'settings tuy chon', icon: <Settings2 className={ic} />, run: actions.onOpenSettings },
+      { id: 'theme-light', label: 'Giao diện Sáng (Kem Ấm)', hint: 'Đổi sang nền kem sáng', keywords: 'theme light sang mau', icon: <Sun className={ic} />, run: () => actions.onSetTheme('light') },
+      { id: 'theme-dark', label: 'Giao diện Tối (Obsidian)', hint: 'Đổi sang nền tối dịu mắt', keywords: 'theme dark toi dem mau', icon: <Moon className={ic} />, run: () => actions.onSetTheme('dark') },
+    ];
+  }, [actions]);
+
+  return <CommandPalette open={open} commands={commands} onClose={() => setOpen(false)} />;
+}

@@ -26,6 +26,7 @@ export const ThemeEnum = z.enum([
   'PASTEL_SAKURA',
   'PASTEL_SKY',
   'PASTEL_LAVENDER',
+  'OBSIDIAN_DARK',
 ]);
 
 export type AIVibe = z.infer<typeof AIVibeEnum>;

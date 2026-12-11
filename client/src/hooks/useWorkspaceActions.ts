@@ -1,7 +1,7 @@
-import { useCallback } from 'react';
+﻿import { useCallback } from 'react';
 import { apiFetch } from '../lib/api';
 import { applyThemeToDocument } from '../styles/themes';
-import type { Task, UserSetting } from '../types/models';
+import type { ChatMessage, Task, UserSetting } from '../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { enqueueOfflineTaskOp, writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import { soundManager } from '../utils/soundManager';
@@ -29,6 +29,7 @@ interface WorkspaceActionsParams {
   today: string;
   isConnected: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  setMessages?: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   syncNow: () => Promise<void>;
   highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
@@ -44,6 +45,7 @@ export function useWorkspaceActions({
   today,
   isConnected,
   setTasks,
+  setMessages,
   syncNow,
   highlightTasks,
   onCelebrate,
@@ -57,6 +59,7 @@ export function useWorkspaceActions({
     today,
     isConnected,
     setTasks,
+    setMessages,
     syncNow,
     highlightTasks,
     onCelebrate,

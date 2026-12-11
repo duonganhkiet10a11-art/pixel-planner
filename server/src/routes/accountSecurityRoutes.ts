@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
+import { toUserMessage } from '../lib/zodVietnamese';
 import { emitAiMessagesCleared, emitTasksSync } from '../lib/socket';
 import {
   beginTwoFactorSetup,
@@ -63,7 +64,7 @@ accountSecurityRouter.post('/2fa/enable', async (req: Request, res: Response, ne
     const out = await enableTwoFactor(accountKey, code);
     res.json(out);
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Không thể kích hoạt 2FA.' });
+    res.status(400).json({ error: toUserMessage(err, 'Không thể kích hoạt 2FA.') });
   }
 });
 
@@ -101,7 +102,7 @@ accountSecurityRouter.post('/2fa/disable', async (req: Request, res: Response) =
       res.status(429).json({ error: err.message, retryAfterSeconds: err.retryAfterSeconds });
       return;
     }
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Không thể tắt 2FA.' });
+    res.status(400).json({ error: toUserMessage(err, 'Không thể tắt 2FA.') });
   }
 });
 
@@ -148,6 +149,6 @@ accountSecurityRouter.post('/delete', async (req: Request, res: Response) => {
       res.status(429).json({ error: err.message, retryAfterSeconds: err.retryAfterSeconds });
       return;
     }
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Không thể xóa tài khoản.' });
+    res.status(400).json({ error: toUserMessage(err, 'Không thể xóa tài khoản.') });
   }
 });

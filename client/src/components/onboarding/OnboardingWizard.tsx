@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, FileDown, X } from 'lucide-react';
+import { ArrowRight, FileDown, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import type { UserSetting } from '../../types/models';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
@@ -119,8 +119,8 @@ export function OnboardingWizard({
             <div className="flex min-w-0 items-center gap-3">
               <BrandLogo size="lg" />
               <div className="min-w-0">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-primary)]">
-                  Bước {step} / 4 · Thiết lập AI Cá nhân hóa
+                <div className="truncate whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--accent-primary)]">
+                  Bước {step}/4 · Cá nhân hóa AI
                 </div>
                 <h2 id="onboarding-title" className="font-display truncate text-base font-bold text-[var(--text-primary)] sm:text-lg">
                   {STEP_TITLES[step]}
@@ -150,7 +150,7 @@ export function OnboardingWizard({
             ))}
           </div>
 
-          <div data-lenis-prevent className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+          <div data-lenis-prevent className="mt-4 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pr-1" data-testid="onboarding-body">
             <AnimatePresence mode="wait">
               <motion.div
                 key={step}
@@ -162,34 +162,12 @@ export function OnboardingWizard({
                 <OnboardingStepContent step={step} form={form} onPatch={patchForm} />
               </motion.div>
             </AnimatePresence>
-          </div>
 
-          <div className="mt-4 flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
-            <LuxuryButton
-              variant="ghost"
-              size="sm"
-              disabled={saving}
-              onClick={() => void onDismiss()}
-            >
-              Bỏ qua với mặc định thông minh
-            </LuxuryButton>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {step > 1 && (
-                <LuxuryButton
-                  variant="secondary"
-                  size="md"
-                  disabled={saving}
-                  onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s))}
-                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                >
-                  Quay lại
-                </LuxuryButton>
-              )}
+            <div className="mt-4 flex flex-wrap items-center gap-2 pb-1">
               {step === 4 && (
                 <LuxuryButton
                   variant="secondary"
-                  size="md"
+                  size="sm"
                   disabled={saving}
                   loading={downloadingDocx}
                   onClick={() => {
@@ -201,27 +179,50 @@ export function OnboardingWizard({
                   {downloadingDocx ? 'Đang tạo...' : 'Tải Cẩm nang cá nhân (.docx)'}
                 </LuxuryButton>
               )}
-              {step < 4 ? (
-                <LuxuryButton
-                  variant="primary"
-                  size="md"
-                  onClick={() => setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s))}
-                  rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-                >
-                  Tiếp tục
-                </LuxuryButton>
-              ) : (
-                <LuxuryButton
-                  variant="primary"
-                  size="md"
-                  loading={saving}
-                  onClick={() => void handleFinish()}
-                  leftIcon={<Check className="h-3.5 w-3.5" />}
-                >
-                  {saving ? 'Đang lưu...' : 'Hoàn tất thiết lập'}
-                </LuxuryButton>
-              )}
+              <LuxuryButton variant="ghost" size="sm" disabled={saving} onClick={() => void onDismiss()}>
+                Bỏ qua với mặc định thông minh
+              </LuxuryButton>
             </div>
+          </div>
+
+          <div
+            data-testid="onboarding-footer"
+            className="mt-3 flex shrink-0 items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 pb-[max(0px,env(safe-area-inset-bottom))]"
+          >
+            {step > 1 ? (
+              <LuxuryButton
+                variant="secondary"
+                size="md"
+                disabled={saving}
+                onClick={() => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s))}
+                className="flex-1 sm:flex-none"
+              >
+                ← Quay lại
+              </LuxuryButton>
+            ) : (
+              <span className="flex-1 sm:flex-none" />
+            )}
+            {step < 4 ? (
+              <LuxuryButton
+                variant="primary"
+                size="md"
+                onClick={() => setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s))}
+                rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                className="flex-1 sm:flex-none"
+              >
+                Tiếp tục
+              </LuxuryButton>
+            ) : (
+              <LuxuryButton
+                variant="primary"
+                size="md"
+                loading={saving}
+                onClick={() => void handleFinish()}
+                className="flex-1 sm:flex-none"
+              >
+                {saving ? 'Đang lưu...' : '✓ Hoàn tất'}
+              </LuxuryButton>
+            )}
           </div>
         </motion.div>
       </div>

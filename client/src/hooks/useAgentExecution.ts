@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
-import type { AgentReceipt, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
+import { readApiError } from '../lib/apiErrors';
+import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
@@ -14,6 +15,7 @@ interface UseAgentExecutionParams {
   today: string;
   isConnected: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  setMessages?: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   syncNow: () => Promise<void>;
   highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
@@ -27,6 +29,7 @@ export function useAgentExecution({
   activeSessionId,
   today,
   setTasks,
+  setMessages,
   syncNow,
   highlightTasks,
   onCelebrate,
@@ -128,6 +131,14 @@ export function useAgentExecution({
       if (hasUrl || freshAttachment) {
         trackEvent(ANALYTICS_EVENTS.URL_OR_DOC_RESEARCHED, { has_url: hasUrl, attachment_type: freshAttachment?.fileType ?? null });
       }
+      // Optimistic UI: show the user's bubble immediately, before the AI answers.
+      const optimisticId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (setMessages && !opts?.regenerate && !opts?.replaceFromMessageId) {
+        setMessages((prev) => [...prev, {
+          id: optimisticId, sessionId: activeSessionId ?? null, role: 'user', content: message,
+          vibe: activeSettings.aiVibe, triggerType: 'CHAT', createdAt: new Date().toISOString(),
+        }]);
+      }
       await runLockedAgent(async (requestId, signal) => {
         const res = await apiFetch('/api/ai/chat/stream', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
@@ -139,6 +150,10 @@ export function useAgentExecution({
           }),
         });
 
+        if (!res.ok) {
+          setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+          throw new Error(await readApiError(res, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
+        }
         let returnedSessionId = activeSessionId;
         if (res.ok && res.body) {
           await consumeAgentSseStream(res, {
@@ -157,7 +172,7 @@ export function useAgentExecution({
         onSessionActivity?.(returnedSessionId);
       });
     },
-    [activeSessionId, activeSettings, activeTasks, onSessionActivity, recordReceipt, runLockedAgent, syncNow, today]
+    [activeSessionId, activeSettings, activeTasks, onSessionActivity, recordReceipt, runLockedAgent, setMessages, syncNow, today]
   );
 
   const handleAiScheduleToday = useCallback(async () => {

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { BentoCard, LuxuryButton } from '../ui';
+import { HintLine, isValidTwoFactorInput, twoFactorHint } from '../../lib/validation';
+import { toVietnameseError } from '../../lib/apiErrors';
 
 export function TwoFactorGateModal() {
   const { user, twoFactorPending, verifyLoginTwoFactor, logout } = useAuth();
@@ -13,14 +15,14 @@ export function TwoFactorGateModal() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || busy) return;
+    if (!isValidTwoFactorInput(code) || busy) return;
     setBusy(true);
     setError(null);
     try {
       await verifyLoginTwoFactor(code.trim());
       setCode('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Mã xác thực 2FA không đúng.');
+      setError(toVietnameseError(err, 'Mã xác thực 2FA không đúng.'));
     } finally {
       setBusy(false);
     }
@@ -46,7 +48,6 @@ export function TwoFactorGateModal() {
           <input
             type="text"
             autoFocus
-            required
             maxLength={12}
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -54,12 +55,13 @@ export function TwoFactorGateModal() {
             placeholder="123456"
             className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 text-center text-base font-bold tracking-widest focus:border-[var(--accent-primary)] focus:outline-none"
           />
+          <HintLine text={twoFactorHint(code)} />
           {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
           <div className="flex items-center justify-between gap-2 pt-1">
             <LuxuryButton variant="ghost" size="sm" onClick={() => void logout()} leftIcon={<LogOut className="h-3.5 w-3.5" />}>
               Đăng xuất
             </LuxuryButton>
-            <LuxuryButton type="submit" variant="primary" size="md" loading={busy} data-attr="login-2fa-submit">
+            <LuxuryButton type="submit" variant="primary" size="md" loading={busy} disabled={!isValidTwoFactorInput(code)} data-attr="login-2fa-submit">
               Xác nhận &amp; Vào Workspace
             </LuxuryButton>
           </div>

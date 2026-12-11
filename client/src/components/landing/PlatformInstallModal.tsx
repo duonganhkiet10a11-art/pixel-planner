@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Download, Laptop, PlusSquare, Share, Smartphone, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { QRCodeSVG } from 'qrcode.react';
+import { Check, Copy, Download, Laptop, Smartphone, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
+import { PRODUCTION_APP_URL } from '../../config/appLinks';
+import { AndroidPanel, IphonePanel, WindowsPanel } from './InstallPlatformPanels';
 
 export type InstallPlatformTab = 'windows' | 'iphone' | 'android';
 
@@ -9,56 +13,10 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const PLATFORM_GUIDES: Record<
-  InstallPlatformTab,
-  {
-    label: string;
-    badge: string;
-    steps: Array<{ title: string; detail: string }>;
-  }
-> = {
-  windows: {
-    label: 'Windows',
-    badge: '.exe / Edge & Chrome PWA',
-    steps: [
-      {
-        title: 'Bước 1: Cài đặt nhanh dưới dạng ứng dụng Desktop',
-        detail: 'Mở Pixel Planner bằng Microsoft Edge hoặc Google Chrome, bấm biểu tượng Cài đặt (ô có mũi tên) ở góc phải thanh địa chỉ.',
-      },
-      {
-        title: 'Bước 2: Ghim Taskbar & chạy độc lập',
-        detail: 'Chọn "Cài đặt (Install)" để mở cửa sổ riêng như ứng dụng Windows .exe, hỗ trợ phím tắt & lưu dữ liệu cục bộ.',
-      },
-    ],
-  },
-  iphone: {
-    label: 'iPhone',
-    badge: 'iOS Safari PWA',
-    steps: [
-      {
-        title: 'Bước 1: Mở bằng trình duyệt Safari trên iPhone',
-        detail: 'Nhấn biểu tượng Chia sẻ (Share — ô vuông có mũi tên hướng lên) ở thanh điều hướng phía dưới màn hình.',
-      },
-      {
-        title: 'Bước 2: Chọn "Thêm vào MH chính" (Add to Home Screen)',
-        detail: 'Bấm Thêm để có biểu tượng Pixel Planner toàn màn hình và nhận thông báo nhắc việc Web Push.',
-      },
-    ],
-  },
-  android: {
-    label: 'Android',
-    badge: '.apk / Chrome PWA',
-    steps: [
-      {
-        title: 'Bước 1: Mở menu ⋮ trên Google Chrome',
-        detail: 'Chạm nút 3 chấm ở góc trên bên phải khi đang mở Pixel Planner trên điện thoại Android.',
-      },
-      {
-        title: 'Bước 2: Chọn "Cài đặt ứng dụng" (Install App)',
-        detail: 'Xác nhận cài đặt để tạo ứng dụng độc lập ngoài màn hình chính, hỗ trợ đồng bộ realtime & nhắc việc.',
-      },
-    ],
-  },
+const TABS: Record<InstallPlatformTab, { label: string; badge: string }> = {
+  windows: { label: 'Windows', badge: '.exe / Edge & Chrome PWA' },
+  iphone: { label: 'iPhone', badge: 'Safari · Thêm vào MH chính' },
+  android: { label: 'Android', badge: 'Chrome PWA / .apk' },
 };
 
 export function PlatformInstallModal({
@@ -87,13 +45,17 @@ export function PlatformInstallModal({
     return () => window.removeEventListener('beforeinstallprompt', onPrompt);
   }, []);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
-  const active = PLATFORM_GUIDES[tab];
-  const appUrl = typeof window !== 'undefined' ? window.location.origin : 'https://pixel-planner-153.web.app';
+  if (!open || typeof document === 'undefined') return null;
 
   const handleCopy = async () => {
-    await navigator.clipboard?.writeText(appUrl).catch(() => {});
+    await navigator.clipboard?.writeText(PRODUCTION_APP_URL).catch(() => {});
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   };
@@ -105,96 +67,104 @@ export function PlatformInstallModal({
     setDeferredPrompt(null);
   };
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="platform-install-title"
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-4 backdrop-blur-xs sm:items-center"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-3 backdrop-blur-xs sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg space-y-4 rounded-3xl border border-[#E8E2D9] bg-white p-5 shadow-2xl sm:p-6"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-base,var(--surface-elevated))] shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-start justify-between gap-3 p-4 pb-2 sm:p-5 sm:pb-2">
           <div className="flex items-center gap-3">
             <BrandLogo size="lg" />
             <div>
-              <h3 id="platform-install-title" className="font-editorial text-xl font-semibold text-[#1F1B18]">
+              <h3 id="platform-install-title" className="font-editorial text-xl font-semibold text-[var(--text-primary)]">
                 Cài đặt Pixel Planner
               </h3>
-              <p className="text-xs text-[#6E655F]">{active.badge}</p>
+              <p className="text-xs text-[var(--text-muted)]">{TABS[tab].badge}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Đóng hướng dẫn cài đặt"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#6E655F] hover:bg-[#FAF8F5] hover:text-[#1F1B18]"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--accent-soft)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[#FAF8F5] p-1">
-          {(['windows', 'iphone', 'android'] as const).map((key) => {
+        <div className="grid shrink-0 grid-cols-3 gap-2 px-4 sm:px-5">
+          {(Object.keys(TABS) as InstallPlatformTab[]).map((key) => {
             const selected = tab === key;
             return (
               <button
                 key={key}
                 type="button"
+                role="tab"
+                aria-selected={selected}
+                data-testid={`install-tab-${key}`}
                 onClick={() => setTab(key)}
                 className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
-                  selected ? 'bg-[#D96B43] text-white shadow-xs' : 'text-[#6E655F] hover:text-[#1F1B18]'
+                  selected
+                    ? 'bg-[var(--accent-primary)] text-white shadow-xs'
+                    : 'border border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {key === 'windows' ? <Laptop className="h-3.5 w-3.5" /> : <Smartphone className="h-3.5 w-3.5" />}
-                <span>{PLATFORM_GUIDES[key].label}</span>
+                {TABS[key].label}
               </button>
             );
           })}
         </div>
 
-        {deferredPrompt && tab !== 'iphone' && (
-          <button
-            type="button"
-            onClick={() => void handleNativeInstall()}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D96B43] px-4 text-xs font-semibold text-white hover:bg-[#C55B34]"
-          >
-            <Download className="h-4 w-4" />
-            <span>Cài đặt ngay lên thiết bị này</span>
-          </button>
-        )}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          {deferredPrompt && tab !== 'iphone' && (
+            <button
+              type="button"
+              onClick={() => void handleNativeInstall()}
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary)]"
+            >
+              <Download className="h-4 w-4" />
+              Cài đặt ngay lên thiết bị này
+            </button>
+          )}
 
-        <div className="space-y-2.5">
-          {active.steps.map((s, idx) => (
-            <div key={s.title} className="flex items-start gap-3 rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] p-3.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F5EAE2] text-[#D96B43]">
-                {idx === 0 ? <Share className="h-3.5 w-3.5" /> : <PlusSquare className="h-3.5 w-3.5" />}
-              </span>
-              <div className="text-xs leading-relaxed">
-                <div className="font-semibold text-[#1F1B18]">{s.title}</div>
-                <p className="mt-0.5 text-[#6E655F]">{s.detail}</p>
-              </div>
+          {tab === 'windows' && <WindowsPanel />}
+          {tab === 'iphone' && <IphonePanel />}
+          {tab === 'android' && <AndroidPanel />}
+
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-3">
+            <div className="shrink-0 rounded-xl bg-white p-2" data-testid="install-qr">
+              <QRCodeSVG value={PRODUCTION_APP_URL} size={104} level="M" marginSize={0} />
             </div>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-2 pt-1">
-          <div className="font-mono-num min-w-0 flex-1 truncate rounded-xl border border-[#E8E2D9] bg-[#FAF8F5] px-3 py-2.5 text-xs text-[#6E655F]">
-            {appUrl}
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-[11px] text-[var(--text-muted)]">Quét bằng camera điện thoại để mở trực tiếp:</p>
+              <div
+                data-testid="install-url"
+                className="font-mono-num break-all rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)]"
+              >
+                {PRODUCTION_APP_URL}
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                data-testid="install-copy"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
+                {copied ? 'Đã chép' : 'Copy link'}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#D96B43]/40 bg-white px-4 text-xs font-semibold text-[#1F1B18] hover:border-[#D96B43]"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-[#D96B43]" />}
-            <span>{copied ? 'Đã chép' : 'Copy link'}</span>
-          </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

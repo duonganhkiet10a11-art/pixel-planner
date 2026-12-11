@@ -8,6 +8,8 @@ import { apiFetch } from '../../lib/api';
 import type { AccountSecurityStatus } from '../../types/models';
 import { BentoCard, BottomSheetModal, LuxuryButton } from '../ui';
 import { TotpCodeInput } from './TotpCodeInput';
+import { toVietnameseError } from '../../lib/apiErrors';
+import { HintLine, isValidTwoFactorInput, twoFactorHint } from '../../lib/validation';
 
 export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll: () => Promise<void>; onAccountDeleted: () => void }) {
   const { user, logout } = useAuth();
@@ -36,7 +38,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       const data = (await res.json()) as { qrSvg?: string; manualKey?: string };
       if (!res.ok || !data.qrSvg) throw new Error('Không khởi tạo được QR 2FA.');
       setQrSvg(data.qrSvg); setManualKey(data.manualKey || null); setBackupCodes(null);
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Lỗi thiết lập 2FA.'); } finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? toVietnameseError(e) : 'Lỗi thiết lập 2FA.'); } finally { setBusy(false); }
   };
 
   const handleEnable2fa = async (e: FormEvent) => {
@@ -48,11 +50,11 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         body: JSON.stringify({ code: totpCode.trim() }),
       });
       const data = (await res.json()) as { enabled?: boolean; backupCodes?: string[]; error?: string };
-      if (!res.ok) throw new Error(data.error || 'Mã 6 số chưa đúng.');
+      if (!res.ok) throw new Error(toVietnameseError(data, 'Mã 6 số chưa đúng.'));
       setBackupCodes(data.backupCodes ?? []); setQrSvg(null); setManualKey(null); setTotpCode('');
       setMsg('Đã bật bảo mật 2 lớp (2FA)! Hãy lưu lại 8 mã dự phòng bên dưới.');
       await loadStatus();
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Không kích hoạt được 2FA.'); } finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? toVietnameseError(e) : 'Không kích hoạt được 2FA.'); } finally { setBusy(false); }
   };
 
   const handleDisable2fa = async (e: FormEvent) => {
@@ -64,10 +66,10 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         body: JSON.stringify({ code: disableCode.trim() }),
       });
       const data = (await res.json()) as { disabled?: boolean; error?: string };
-      if (!res.ok) throw new Error(data.error || 'Mã xác thực không đúng.');
+      if (!res.ok) throw new Error(toVietnameseError(data, 'Mã xác thực không đúng.'));
       setDisableCode(''); setBackupCodes(null); setMsg('Đã tắt bảo mật 2 lớp (2FA).');
       await loadStatus();
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Không tắt được 2FA.'); } finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? toVietnameseError(e) : 'Không tắt được 2FA.'); } finally { setBusy(false); }
   };
 
   const handleDownloadBackupTxt = () => {
@@ -91,7 +93,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       const res = await apiFetch('/api/account/reset-workspace', { method: 'POST' });
       if (!res.ok) throw new Error('Không thể đặt lại dữ liệu.');
       await onSyncAll(); setResetConfirmOpen(false); setMsg('Đã xóa sạch Tasks và Lịch sử Chat, giữ nguyên tài khoản.');
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Lỗi đặt lại dữ liệu.'); } finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? toVietnameseError(e) : 'Lỗi đặt lại dữ liệu.'); } finally { setBusy(false); }
   };
 
   const handleDeleteAccount = async (e: FormEvent) => {
@@ -103,7 +105,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         body: JSON.stringify({ confirmText: deletePhrase.trim(), code: delete2faCode.trim() || undefined }),
       });
       const data = (await res.json()) as { deleted?: boolean; error?: string };
-      if (!res.ok) throw new Error(data.error || 'Không thể xóa tài khoản.');
+      if (!res.ok) throw new Error(toVietnameseError(data, 'Không thể xóa tài khoản.'));
       if (user && db) {
         for (const colName of ['tasks', 'importantDates', 'settings'] as const) {
           const snap = await getDocs(collection(db, 'users', user.uid, colName)).catch(() => null);
@@ -113,7 +115,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
       }
       window.localStorage.removeItem('pp_guest_entered_v1'); window.sessionStorage.clear();
       setDeleteModalOpen(false); onAccountDeleted();
-    } catch (e) { setErrMsg(e instanceof Error ? e.message : 'Xóa tài khoản thất bại.'); } finally { setBusy(false); }
+    } catch (e) { setErrMsg(e instanceof Error ? toVietnameseError(e) : 'Xóa tài khoản thất bại.'); } finally { setBusy(false); }
   };
 
   return (
@@ -169,8 +171,9 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
               <div className="space-y-2">
                 <div className="text-xs font-bold text-[var(--text-primary)]">Nhập mã xác thực 6 số</div>
                 <TotpCodeInput value={totpCode} onChange={setTotpCode} />
+                <HintLine text={totpCode.length === 6 ? null : twoFactorHint(totpCode)} />
               </div>
-              <LuxuryButton type="submit" variant="primary" size="md" loading={busy} data-attr="2fa-confirm-enable">
+              <LuxuryButton type="submit" variant="primary" size="md" loading={busy} disabled={!/^\d{6}$/.test(totpCode)} data-attr="2fa-confirm-enable">
                 Xác nhận &amp; Bật 2FA
               </LuxuryButton>
             </div>
@@ -210,7 +213,8 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         {status?.twoFactorEnabled && (
           <form onSubmit={(e) => void handleDisable2fa(e)} className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
             <input type="text" maxLength={12} value={disableCode} onChange={(e) => setDisableCode(e.target.value)} placeholder="Mã 6 số / dự phòng để tắt" className="font-mono-num min-h-[44px] w-48 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs" />
-            <LuxuryButton type="submit" variant="danger" size="md" loading={busy} data-attr="2fa-disable-btn">Tắt 2FA</LuxuryButton>
+            <HintLine text={disableCode ? twoFactorHint(disableCode) : 'Nhập mã 6 chữ số hoặc mã dự phòng để tắt 2FA.'} />
+            <LuxuryButton type="submit" variant="danger" size="md" loading={busy} disabled={!isValidTwoFactorInput(disableCode)} data-attr="2fa-disable-btn">Tắt 2FA</LuxuryButton>
           </form>
         )}
       </BentoCard>
@@ -283,11 +287,14 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
             <input type="text" required value={deletePhrase} onChange={(e) => setDeletePhrase(e.target.value)} data-attr="delete-account-confirm-input" placeholder="XOA TAI KHOAN" className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-xs" />
           </div>
           {status?.twoFactorEnabled && (
+            <>
             <input type="text" required maxLength={12} value={delete2faCode} onChange={(e) => setDelete2faCode(e.target.value)} data-attr="delete-account-2fa-input" placeholder="Mã 2FA 6 số xác nhận" className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-xs" />
+            <HintLine text={twoFactorHint(delete2faCode)} />
+            </>
           )}
           <div className="flex justify-end gap-2 pt-2">
             <LuxuryButton variant="ghost" size="md" onClick={() => setDeleteModalOpen(false)}>Hủy</LuxuryButton>
-            <LuxuryButton type="submit" variant="danger" dangerProminent size="md" loading={busy} data-attr="confirm-delete-account-btn">Xóa vĩnh viễn</LuxuryButton>
+            <LuxuryButton type="submit" variant="danger" dangerProminent size="md" loading={busy} disabled={deletePhrase.trim().length < 3 || Boolean(status?.twoFactorEnabled && !isValidTwoFactorInput(delete2faCode))} data-attr="confirm-delete-account-btn">Xóa vĩnh viễn</LuxuryButton>
           </div>
         </form>
       </BottomSheetModal>
