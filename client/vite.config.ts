@@ -11,9 +11,9 @@ const APP_VERSION = pkg.version || '1.0.2';
 const BUILD_TIME = new Date().toISOString();
 
 const RELEASE_HIGHLIGHTS = [
-  'Bổ sung Modal Pháp lý chuẩn VN & Quốc tế (Điều khoản, Bảo mật 11 quyền, Liên hệ DPO)',
-  'Đồng bộ biến màu toàn cục tức thì & ghim cố định thanh nhập chat trên mọi màn hình',
-  'Đóng gói chuẩn đa nền tảng v1.0.2 cho Windows (.exe), Android (.apk) & iOS',
+  'Bố cục Hermès 1-Mục-1-Trang & Trục giờ Ca Đêm vắt qua 00:00 liền mạch',
+  'J.A.R.V.I.S. Live Voice HUD 3 vòng quỹ đạo, Brain Dump & Web Auditor',
+  'Bảo mật 3 lớp: Kiểm tra MX + OTP 6 số Luxury + Cloudflare Turnstile',
 ];
 
 function emitVersionJsonPlugin(): Plugin {
@@ -67,7 +67,7 @@ export default defineConfig({
         name: 'Pixel Planner — Luxury Time Studio',
         short_name: 'Planner',
         description: 'Quản lý thời gian cá nhân thông minh cùng trợ lý AI',
-        start_url: '/',
+        start_url: '/?view=workspace',
         display: 'standalone',
         background_color: '#FAF8F5',
         theme_color: '#D96B43',
@@ -83,8 +83,17 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: true,
     proxy: {
-      '/api': { target: 'http://localhost:3001', changeOrigin: true },
-      '/socket.io': { target: 'http://localhost:3001', ws: true, changeOrigin: true },
+      '/api': { target: process.env.API_PROXY_TARGET || 'http://localhost:3001', changeOrigin: true },
+      '/socket.io': { target: process.env.API_PROXY_TARGET || 'http://localhost:3001', ws: true, changeOrigin: true },
+    },
+  },
+  preview: {
+    port: 5173,
+    host: '0.0.0.0',
+    allowedHosts: true,
+    proxy: {
+      '/api': { target: process.env.API_PROXY_TARGET || 'http://localhost:3001', changeOrigin: true },
+      '/socket.io': { target: process.env.API_PROXY_TARGET || 'http://localhost:3001', ws: true, changeOrigin: true },
     },
   },
 });

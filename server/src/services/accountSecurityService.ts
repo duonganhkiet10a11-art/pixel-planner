@@ -157,7 +157,12 @@ export async function beginTwoFactorSetup(accountKey: string, accountLabel = 'Pi
   return { qrSvg, manualKey: base32 };
 }
 
-export async function enableTwoFactor(accountKey: string, rawCode: string, accountLabel = 'Pixel Planner User') {
+export async function enableTwoFactor(
+  accountKey: string,
+  rawCode: string,
+  accountLabel = 'Pixel Planner User',
+  deviceSessionId?: string
+) {
   const sec = await getOrCreateSecurity(accountKey);
   if (!sec.pendingTotpSecret) {
     throw new Error('Chưa khởi tạo thiết lập 2FA. Vui lòng tạo mã QR mới.');
@@ -181,11 +186,22 @@ export async function enableTwoFactor(accountKey: string, rawCode: string, accou
       backupCodeHashes: JSON.stringify(hashes),
     },
   });
+  if (deviceSessionId) {
+    await prisma.authSessionRecord.updateMany({
+      where: { id: deviceSessionId, accountKey },
+      data: { twoFactorVerifiedVersion: sec.sessionVersion },
+    });
+  }
 
   return { enabled: true, backupCodes };
 }
 
-export async function verifyTwoFactorCode(accountKey: string, rawInput: string, clientKey = 'default'): Promise<boolean> {
+export async function verifyTwoFactorCode(
+  accountKey: string,
+  rawInput: string,
+  clientKey = 'default',
+  deviceSessionId?: string
+): Promise<boolean> {
   const sec = await getOrCreateSecurity(accountKey);
   if (!sec.twoFactorEnabled || !sec.totpSecretEnc) return true;
 
@@ -218,6 +234,12 @@ export async function verifyTwoFactorCode(accountKey: string, rawInput: string, 
         ...(backupIdx >= 0 ? { backupCodeHashes: JSON.stringify(hashes.filter((_, i) => i !== backupIdx)) } : {}),
       },
     });
+    if (deviceSessionId) {
+      await prisma.authSessionRecord.updateMany({
+        where: { id: deviceSessionId, accountKey },
+        data: { twoFactorVerifiedVersion: sec.sessionVersion },
+      });
+    }
     return true;
   }
 
@@ -258,6 +280,7 @@ export async function revokeOtherSessions(accountKey: string, userAgent: string,
         ...(currentSessionId ? { id: currentSessionId } : {}),
         accountKey,
         sessionVersion: nextVer,
+        twoFactorVerifiedVersion: sec.twoFactorEnabled ? nextVer : 0,
         deviceLabel,
         browserInfo,
       },
@@ -267,14 +290,20 @@ export async function revokeOtherSessions(accountKey: string, userAgent: string,
   return touchCurrentSession(accountKey, userAgent, currentSessionId);
 }
 
-export async function resetWorkspaceData() {
+export async function resetWorkspaceData(ownerUid = 'local-guest') {
+  const sessionWhere = ownerUid === 'local-guest' ? { OR: [{ userId: ownerUid }, { userId: null }] } : { userId: ownerUid };
+  const ownedSessions = await prisma.chatSession.findMany({ where: sessionWhere, select: { id: true } });
+  const ownedSessionIds = ownedSessions.map((s) => s.id);
+  const ownedDocs = await prisma.ragDocument.findMany({ where: { ownerUid }, select: { id: true } });
+  const ownedDocIds = ownedDocs.map((d) => d.id);
+
   await prisma.$transaction([
-    prisma.chatMessage.deleteMany({}),
-    prisma.chatSession.deleteMany({}),
-    prisma.task.deleteMany({}),
-    prisma.agentSnapshot.deleteMany({}),
-    prisma.ragChunk.deleteMany({}),
-    prisma.ragDocument.deleteMany({}),
+    ...(ownedSessionIds.length > 0 ? [prisma.chatMessage.deleteMany({ where: { sessionId: { in: ownedSessionIds } } })] : []),
+    prisma.chatSession.deleteMany({ where: sessionWhere }),
+    prisma.task.deleteMany({ where: { ownerUid } }),
+    prisma.agentSnapshot.deleteMany({ where: { ownerUid } }),
+    ...(ownedDocIds.length > 0 ? [prisma.ragChunk.deleteMany({ where: { docId: { in: ownedDocIds } } })] : []),
+    prisma.ragDocument.deleteMany({ where: { ownerUid } }),
   ]);
 }
 
@@ -288,18 +317,26 @@ export async function deleteAccountData(accountKey: string, twoFactorCode?: stri
     if (!ok) throw new Error('Mã xác thực 2FA không chính xác.');
   }
 
+  const ownerUid = accountKey === 'guest' ? 'local-guest' : accountKey;
+  const sessionWhere = ownerUid === 'local-guest' ? { OR: [{ userId: ownerUid }, { userId: null }] } : { userId: ownerUid };
+  const ownedSessions = await prisma.chatSession.findMany({ where: sessionWhere, select: { id: true } });
+  const ownedSessionIds = ownedSessions.map((s) => s.id);
+  const ownedDocs = await prisma.ragDocument.findMany({ where: { ownerUid }, select: { id: true } });
+  const ownedDocIds = ownedDocs.map((d) => d.id);
+
   await prisma.$transaction([
-    prisma.chatMessage.deleteMany({}),
-    prisma.chatSession.deleteMany({}),
-    prisma.task.deleteMany({}),
-    prisma.agentSnapshot.deleteMany({}),
-    prisma.ragChunk.deleteMany({}),
-    prisma.ragDocument.deleteMany({}),
-    prisma.feedbackReport.deleteMany({}),
-    prisma.pushSubscription.deleteMany({}),
+    ...(ownedSessionIds.length > 0 ? [prisma.chatMessage.deleteMany({ where: { sessionId: { in: ownedSessionIds } } })] : []),
+    prisma.chatSession.deleteMany({ where: sessionWhere }),
+    prisma.task.deleteMany({ where: { ownerUid } }),
+    prisma.agentSnapshot.deleteMany({ where: { ownerUid } }),
+    ...(ownedDocIds.length > 0 ? [prisma.ragChunk.deleteMany({ where: { docId: { in: ownedDocIds } } })] : []),
+    prisma.ragDocument.deleteMany({ where: { ownerUid } }),
+    prisma.feedbackReport.deleteMany({ where: { ownerUid } }),
+    prisma.pushSubscription.deleteMany({ where: { ownerUid } }),
     prisma.authSessionRecord.deleteMany({ where: { accountKey } }),
     prisma.accountSecurity.deleteMany({ where: { accountKey } }),
-    prisma.userSetting.deleteMany({ where: { id: 1 } }),
-    prisma.userSetting.create({ data: { id: 1 } }),
+    ...(ownerUid === 'local-guest'
+      ? [prisma.userSetting.deleteMany({ where: { id: 1 } }), prisma.userSetting.create({ data: { id: 1 } })]
+      : []),
   ]);
 }

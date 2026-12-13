@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, Check, Copy, Download, Laptop, LogOut, RotateCcw, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bell, Check, Copy, Download, Laptop, LogOut, RotateCcw, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { deleteUser } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
 import { db } from '../../config/firebase';
@@ -28,8 +28,38 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletePhrase, setDeletePhrase] = useState('');
   const [delete2faCode, setDelete2faCode] = useState('');
-  const loadStatus = useCallback(async () => { const r = await apiFetch('/api/account/status'); if (r.ok) setStatus((await r.json()) as AccountSecurityStatus); }, []);
+  const [releaseEmailsOptIn, setReleaseEmailsOptIn] = useState(true);
+  const loadStatus = useCallback(async () => {
+    const r = await apiFetch('/api/account/status');
+    if (r.ok) setStatus((await r.json()) as AccountSecurityStatus);
+    const prefRes = await apiFetch('/api/auth/email-preferences').catch(() => null);
+    if (prefRes?.ok) {
+      const p = (await prefRes.json().catch(() => ({}))) as { releaseEmailsOptIn?: boolean };
+      if (typeof p.releaseEmailsOptIn === 'boolean') setReleaseEmailsOptIn(p.releaseEmailsOptIn);
+    }
+  }, []);
   useEffect(() => { void loadStatus(); }, [loadStatus]);
+
+  const handleToggleReleaseEmail = async () => {
+    const next = !releaseEmailsOptIn;
+    setReleaseEmailsOptIn(next);
+    if (!user) {
+      setMsg(next ? 'Đã bật nhận thông báo cập nhật (áp dụng khi đăng nhập Email).' : 'Đã tắt nhận email cập nhật.');
+      return;
+    }
+    try {
+      const res = await apiFetch('/api/auth/email-preferences', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ releaseEmailsOptIn: next }),
+      });
+      if (res.ok) {
+        setMsg(next ? 'Đã bật nhận Email tóm tắt cập nhật phiên bản mới.' : 'Đã tắt nhận Email thông báo cập nhật phiên bản.');
+      }
+    } catch {
+      setReleaseEmailsOptIn(!next);
+    }
+  };
 
   const handleStartSetup = async () => {
     setBusy(true); setErrMsg(null); setMsg(null);
@@ -119,14 +149,9 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="font-editorial text-2xl font-semibold text-[var(--text-primary)] sm:text-3xl">Bảo mật &amp; Tài khoản</h1>
-        <p className="text-xs text-[var(--text-muted)] sm:text-sm">Bảo vệ dữ liệu, quản lý thiết bị và kiểm soát tài khoản của bạn.</p>
-      </div>
-
+    <div className="space-y-5">
       {msg && <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-2.5 text-xs font-medium text-[var(--accent-primary)]">{msg}</div>}
-      {errMsg && <div className="rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-700">{errMsg}</div>}
+      {errMsg && <div className="danger-zone-surface rounded-2xl border px-4 py-2.5 text-xs font-medium">{errMsg}</div>}
 
       {/* 2FA TOTP Card */}
       <BentoCard hoverable={false} className="space-y-4 !border-[var(--border-hairline)] !bg-[var(--bg-surface)]">
@@ -211,10 +236,10 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         )}
 
         {status?.twoFactorEnabled && (
-          <form onSubmit={(e) => void handleDisable2fa(e)} className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
-            <input type="text" maxLength={12} value={disableCode} onChange={(e) => setDisableCode(e.target.value)} placeholder="Mã 6 số / dự phòng để tắt" className="font-mono-num min-h-[44px] w-48 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs" />
+          <form onSubmit={(e) => void handleDisable2fa(e)} className="flex w-full flex-col gap-2 border-t border-[var(--border-hairline)] pt-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <input type="text" maxLength={12} value={disableCode} onChange={(e) => setDisableCode(e.target.value)} placeholder="Mã 6 số / dự phòng để tắt" className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs sm:w-48" />
             <HintLine text={disableCode ? twoFactorHint(disableCode) : 'Nhập mã 6 chữ số hoặc mã dự phòng để tắt 2FA.'} />
-            <LuxuryButton type="submit" variant="danger" size="md" loading={busy} disabled={!isValidTwoFactorInput(disableCode)} data-attr="2fa-disable-btn">Tắt 2FA</LuxuryButton>
+            <LuxuryButton type="submit" variant="danger" size="md" loading={busy} disabled={!isValidTwoFactorInput(disableCode)} data-attr="2fa-disable-btn" className="min-h-[42px] w-full sm:w-auto">Tắt 2FA</LuxuryButton>
           </form>
         )}
       </BentoCard>
@@ -253,32 +278,58 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         </div>
       </BentoCard>
 
-      {/* Danger Zone */}
-      <BentoCard hoverable={false} className="space-y-4 !border-[#F5C2BE] !bg-[#FDF3F2]">
-        <div className="flex items-center gap-2.5">
-          <ShieldAlert className="h-5 w-5 text-rose-600" strokeWidth={1.7} />
-          <div>
-            <h2 className="font-display text-base font-bold text-rose-700">Vùng nguy hiểm</h2>
-            <p className="text-xs text-rose-700/80">Các hành động này không thể hoàn tác. Hãy cân nhắc kỹ trước khi thực hiện.</p>
+      <BentoCard hoverable={false} className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Bell className="h-4 w-4 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.8} />
+          <div className="min-w-0">
+            <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">Email thông báo cập nhật phiên bản</h3>
+            <p className="text-xs text-[var(--text-muted)]">Nhận bản tin tóm tắt khi Pixel Planner phát hành tính năng mới.</p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={releaseEmailsOptIn}
+          data-attr="security-release-email-toggle"
+          onClick={() => void handleToggleReleaseEmail()}
+          className={`inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors ${
+            releaseEmailsOptIn ? 'bg-[var(--accent-primary)]' : 'bg-[var(--border-strong)]'
+          }`}
+        >
+          <span className={`h-5 w-5 rounded-full bg-white shadow-2xs transition-transform ${releaseEmailsOptIn ? 'translate-x-5' : 'translate-x-0'}`} />
+        </button>
+      </BentoCard>
+
+      {/* Danger Zone — adaptive light/dark rose surface (no glare in Obsidian Dark) */}
+      <BentoCard
+        hoverable={false}
+        data-attr="security-danger-zone"
+        className="danger-zone-surface space-y-4"
+      >
+        <div className="flex items-center gap-2.5">
+          <ShieldAlert className="danger-zone-title h-5 w-5" strokeWidth={1.7} />
+          <div>
+            <h2 className="danger-zone-title font-display text-base font-bold">Vùng nguy hiểm</h2>
+            <p className="danger-zone-subtitle text-xs">Các hành động này không thể hoàn tác. Hãy cân nhắc kỹ trước khi thực hiện.</p>
+          </div>
+        </div>
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap">
           {!resetConfirmOpen ? (
-            <LuxuryButton variant="danger" dangerProminent size="md" onClick={() => setResetConfirmOpen(true)} leftIcon={<RotateCcw className="h-4 w-4" />}>Đặt lại dữ liệu công việc</LuxuryButton>
+            <LuxuryButton variant="danger" dangerProminent size="md" onClick={() => setResetConfirmOpen(true)} className="min-h-[42px] w-full sm:w-auto" leftIcon={<RotateCcw className="h-4 w-4" />}>Đặt lại dữ liệu công việc</LuxuryButton>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-2.5">
-              <span className="text-xs font-semibold text-rose-700">Xóa toàn bộ Tasks &amp; Chat?</span>
+            <div className="danger-zone-surface flex flex-wrap items-center gap-2 rounded-xl border p-2.5">
+              <span className="danger-zone-title text-xs font-semibold">Xóa toàn bộ Tasks &amp; Chat?</span>
               <LuxuryButton variant="danger" dangerProminent size="sm" loading={busy} onClick={() => void handleResetWorkspace()}>Xác nhận</LuxuryButton>
               <LuxuryButton variant="ghost" size="sm" onClick={() => setResetConfirmOpen(false)}>Hủy</LuxuryButton>
             </div>
           )}
-          <LuxuryButton variant="danger" dangerProminent size="md" data-attr="open-delete-account-modal" onClick={() => setDeleteModalOpen(true)} leftIcon={<Trash2 className="h-4 w-4" />}>Xóa vĩnh viễn tài khoản</LuxuryButton>
+          <LuxuryButton variant="danger" dangerProminent size="md" data-attr="open-delete-account-modal" onClick={() => setDeleteModalOpen(true)} className="min-h-[42px] w-full sm:w-auto" leftIcon={<Trash2 className="h-4 w-4" />}>Xóa vĩnh viễn tài khoản</LuxuryButton>
         </div>
       </BentoCard>
 
       <BottomSheetModal open={deleteModalOpen} onClose={() => setDeleteModalOpen(false)} title="Xóa vĩnh viễn tài khoản" subtitle="Hành động này không thể hoàn tác">
         <form onSubmit={(e) => void handleDeleteAccount(e)} className="space-y-3 text-xs">
-          <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-rose-700">
+          <div className="danger-zone-surface flex items-start gap-2 rounded-xl border p-3">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>Toàn bộ Tasks, Chat, Chỉ mục RAG, Thiết lập &amp; Tài khoản Firebase sẽ bị xóa vĩnh viễn.</span>
           </div>

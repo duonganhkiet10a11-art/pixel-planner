@@ -32,7 +32,10 @@ export async function runGeminiLoop(
   const client = new GoogleGenAI({ apiKey });
   const geminiModels = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   const contents: Array<Record<string, unknown>> = [
-    ...recentMessages.slice(-6).map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+    ...recentMessages.slice(-5).map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.role === 'assistant' && m.content.length > 480 ? `${m.content.slice(0, 450)}...` : m.content }],
+    })),
     { role: 'user', parts: [{ text: userMessage }] },
   ];
 

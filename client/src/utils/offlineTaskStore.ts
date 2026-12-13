@@ -54,3 +54,10 @@ export function enqueueOfflineTaskOp(op: OfflineTaskOp): void {
 export function clearOfflineTaskQueue(): void {
   if (typeof window !== 'undefined') window.localStorage.removeItem(QUEUE_KEY);
 }
+
+export function clearOfflineTasksCache(): void {
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem(TASKS_CACHE_KEY);
+    window.localStorage.removeItem(QUEUE_KEY);
+  }
+}

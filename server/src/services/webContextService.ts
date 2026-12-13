@@ -29,8 +29,8 @@ export function extractHttpUrls(text: string): string[] {
   return unique;
 }
 
-function isPrivateIpAddress(ip: string): boolean {
-  const clean = ip.replace(/^::ffff:/i, '');
+export function isPrivateIpAddress(ip: string): boolean {
+  const clean = ip.replace(/^\[|\]$/g, '').replace(/^(?:(?:0+:){5}ffff:|::ffff:)/i, '');
   if (net.isIPv4(clean)) {
     const [a, b] = clean.split('.').map(Number);
     if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
@@ -42,9 +42,80 @@ function isPrivateIpAddress(ip: string): boolean {
   }
   if (net.isIPv6(clean)) {
     const lower = clean.toLowerCase();
-    return lower === '::1' || lower === '::' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80');
+    return (
+      lower === '::1' ||
+      lower === '::' ||
+      lower.startsWith('fc') ||
+      lower.startsWith('fd') ||
+      /^fe[89ab][0-9a-f]/i.test(lower)
+    );
   }
   return true;
+}
+
+export function isRestrictedLocalAiTarget(rawUrl: string): boolean {
+  if (process.env.RENDER !== 'true') {
+    // On desktop/self-hosted dev, still block cloud metadata IPs like 169.254.169.254
+    try {
+      const h = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+      return h === '169.254.169.254' || h === 'metadata.google.internal';
+    } catch {
+      return true;
+    }
+  }
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
+    const h = u.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+    if (!h || h === 'localhost' || h === 'host.docker.internal' || h.endsWith('.local') || h.endsWith('.internal') || h === 'metadata.google.internal') {
+      return true;
+    }
+    if (net.isIP(h) && isPrivateIpAddress(h)) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function isTrustedFreeLlmEndpoint(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    const h = u.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+    const isDefaultLocal = (h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === 'host.docker.internal') && (u.port === '3002' || !u.port);
+    if (isDefaultLocal) return true;
+    const allowedOrigin = process.env.FREELLMAPI_ALLOWED_ORIGIN?.trim().toLowerCase();
+    return Boolean(allowedOrigin && (u.origin.toLowerCase() === allowedOrigin || h === allowedOrigin));
+  } catch {
+    return false;
+  }
+}
+
+export async function readResponseTextBounded(res: Response, maxBytes: number): Promise<string> {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    return (await res.text()).slice(0, maxBytes);
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      const remaining = maxBytes - received;
+      if (remaining <= 0) break;
+      if (value.byteLength > remaining) {
+        chunks.push(value.subarray(0, remaining));
+        received += remaining;
+        await reader.cancel().catch(() => {});
+        break;
+      }
+      chunks.push(value);
+      received += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
 }
 
 export async function isSafePublicUrl(rawUrl: string): Promise<{ ok: true; url: URL } | { ok: false; reason: string }> {
@@ -60,7 +131,7 @@ export async function isSafePublicUrl(rawUrl: string): Promise<{ ok: true; url: 
   if (parsed.username || parsed.password) {
     return { ok: false, reason: 'Đã chặn URL chứa thông tin xác thực nhúng' };
   }
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host === 'metadata.google.internal') {
     return { ok: false, reason: 'Đã chặn địa chỉ nội bộ (SSRF protection)' };
   }
@@ -174,7 +245,7 @@ async function fetchViaBuiltin(url: string, signal?: AbortSignal): Promise<WebSo
   if (!/text\/html|text\/plain|application\/xhtml|markdown/i.test(ctype)) {
     return { url, domain, title: domain, via: 'error', markdown: '', error: `Định dạng không hỗ trợ (${ctype.split(';')[0]})` };
   }
-  const raw = (await res.text()).slice(0, MAX_HTML_BYTES);
+  const raw = await readResponseTextBounded(res, MAX_HTML_BYTES);
   const parsedDoc = /text\/plain|markdown/i.test(ctype)
     ? { title: domain, markdown: raw.slice(0, MAX_MARKDOWN_CHARS) }
     : htmlToCleanMarkdown(raw);

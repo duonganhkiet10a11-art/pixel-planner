@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Copy, Download, MessageCircle } from 'lucide-react';
+import { Check, Code2, Copy, Download, MessageCircle } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import type { LegalModalTab } from '../common/LegalInfoModal';
+import { GITHUB_REPO_URL } from '../../config/appLinks';
 import type { InstallPlatformTab } from './PlatformInstallModal';
 import { DOWNLOAD_TARGETS } from './downloadLinks';
 
@@ -131,6 +132,29 @@ export function LandingDownloadFooter({
         ))}
       </div>
 
+      {/* Open-Source & Zalo Support Banners */}
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-[#E8E2D9] bg-white px-6 py-4">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#1F1B18] text-white">
+            <Code2 className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-[#1F1B18]">Pixel Planner Open Source (MIT License)</div>
+            <p className="text-xs text-[#6E655F]">Kiểm tra mã nguồn đầy đủ, tự host backend &amp; đóng góp trên GitHub.</p>
+          </div>
+        </div>
+        <a
+          href={GITHUB_REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-attr="download-github-repo"
+          className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl border border-[#1F1B18] bg-[#1F1B18] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#332D29]"
+        >
+          <Code2 className="h-4 w-4" />
+          <span>Mã nguồn mở trên GitHub</span>
+        </a>
+      </div>
+
       {/* Zalo Support Banner */}
       <div className="mt-8 flex flex-col gap-4 rounded-2xl border border-[#E8E2D9] bg-[#F5EAE2] px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
@@ -189,6 +213,10 @@ export function LandingDownloadFooter({
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <nav aria-label="Thông tin pháp lý" className="flex flex-wrap items-center gap-3 text-xs text-[#6E655F]">
+            <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" data-attr="footer-github" className="min-h-[36px] inline-flex items-center font-semibold text-[#D96B43] hover:underline">
+              Mã nguồn mở trên GitHub
+            </a>
+            <span aria-hidden="true" className="text-[#D9CFC2]">|</span>
             <button type="button" data-attr="footer-terms" onClick={() => openLegal('terms')} className="min-h-[36px] cursor-pointer hover:text-[#1F1B18]">
               Điều khoản
             </button>

@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { TaskCategory, TaskPriority, RepeatType } from '../types/models';
+import { AlertTriangle } from 'lucide-react';
+import type { Task, TaskCategory, TaskPriority, RepeatType, UserSetting } from '../types/models';
+import { checkScheduleConflict } from '../utils/shiftBriefingUtils';
 import {
   TASK_CATEGORY_OPTIONS,
   TASK_PRIORITY_OPTIONS,
@@ -10,6 +12,8 @@ import { BottomSheetModal, LuxurySelect, ShimmerButton } from './ui';
 interface CreateTaskModalProps {
   open: boolean;
   defaultDate: string;
+  existingTasks?: Task[];
+  settings?: UserSetting;
   onClose: () => void;
   onCreate: (payload: {
     title: string;
@@ -26,6 +30,8 @@ interface CreateTaskModalProps {
 export function CreateTaskModal({
   open,
   defaultDate,
+  existingTasks = [],
+  settings,
   onClose,
   onCreate,
 }: CreateTaskModalProps) {
@@ -175,6 +181,28 @@ export function CreateTaskModal({
           />
           Đánh dấu là sự kiện / ngày quan trọng
         </label>
+
+        {dueTime && settings && (() => {
+          const conflict = checkScheduleConflict(dueTime, existingTasks.filter((t) => t.dueDate === (dueDate || defaultDate)), settings);
+          if (!conflict.hasConflict) return null;
+          return (
+            <div data-testid="schedule-conflict-warning" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {conflict.reason}
+              </span>
+              {conflict.suggestedTime && (
+                <button
+                  type="button"
+                  onClick={() => setDueTime(conflict.suggestedTime!)}
+                  className="cursor-pointer rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold underline"
+                >
+                  Dời sang {conflict.suggestedTime}
+                </button>
+              )}
+            </div>
+          );
+        })()}
 
         <div className="flex justify-end gap-2 pt-2">
           <ShimmerButton type="button" variant="secondary" onClick={onClose}>

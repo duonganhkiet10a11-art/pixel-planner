@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import type { ChatMessage, Task } from '@prisma/client';
 import type { AIVibe } from '../schemas/apiSchemas';
+import { UNTRUSTED_DATA_SYSTEM_RULE, wrapUntrustedDocument } from './promptDefenseGuard';
 import {
   buildDynamicSystemPrompt,
   getProfessionMeta,
@@ -82,7 +83,9 @@ export async function generateTaskPraise(
   if (client) {
     try {
       const prompt = [
-        `Người dùng vừa hoàn thành công việc: "${task.title}" (nhóm: ${task.category}, ưu tiên: ${task.priority}).`,
+        UNTRUSTED_DATA_SYSTEM_RULE,
+        `Người dùng vừa hoàn thành công việc (nhóm: ${task.category}, ưu tiên: ${task.priority}):`,
+        wrapUntrustedDocument('completed_task', task.title),
         remainingCount > 0
           ? `Còn ${remainingCount} việc chưa xong trong ngày. Viết đúng 1-2 câu phản hồi tinh tế, đúng lĩnh vực và đúng cách xưng hô, tuyệt đối không dùng tiếng lóng hay từ ngữ không liên quan.`
           : `Đây là việc cuối cùng trong ngày! Viết 1-2 câu ghi nhận trọn vẹn, nhẹ nhàng và khích lệ nghỉ ngơi đúng phong cách.`,
@@ -144,7 +147,7 @@ export async function chatWithCompanion(
         model: MODEL_NAME,
         contents: historyContents,
         config: {
-          systemInstruction: `${buildDynamicSystemPrompt(vibe, profile)}\n\nNgữ cảnh công việc hôm nay:\n${taskSummary}\nTrả lời súc tích, tinh tế, sát thực tế (dưới 150 từ).`,
+          systemInstruction: `${buildDynamicSystemPrompt(vibe, profile)}\n${UNTRUSTED_DATA_SYSTEM_RULE}\n\n${wrapUntrustedDocument('tasks_summary', taskSummary)}\nTrả lời súc tích, tinh tế, sát thực tế (dưới 150 từ).`,
           temperature: 0.7,
           maxOutputTokens: 420,
         },
@@ -178,7 +181,7 @@ export async function generateReminderMessage(
     try {
       const response = await client.models.generateContent({
         model: MODEL_NAME,
-        contents: `Viết 1 câu ngắn (tối đa 25 từ) nhắc bắt đầu việc "${task.title}" (${task.category}, ưu tiên ${task.priority}).`,
+        contents: `${UNTRUSTED_DATA_SYSTEM_RULE}\nViết 1 câu ngắn (tối đa 25 từ) nhắc bắt đầu việc (${task.category}, ưu tiên ${task.priority}):\n${wrapUntrustedDocument('reminder_task', task.title)}`,
         config: { systemInstruction: buildDynamicSystemPrompt(vibe, profile), temperature: 0.7, maxOutputTokens: 120 },
       });
       const text = response.text?.trim();

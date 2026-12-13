@@ -28,7 +28,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
         <Palette className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.6} />
         <div>
           <div className="editorial-label">Atelier Palette &amp; Acoustics</div>
-          <h2 className="font-display mt-0.5 text-lg font-bold text-[var(--text-primary)]">
+          <h2 className="font-display mt-0.5 text-base font-bold text-[var(--text-primary)] sm:text-lg">
             Bảng Mẫu Màu &amp; Âm Thanh
           </h2>
         </div>
@@ -91,7 +91,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
       </div>
 
       {/* Minimalist SFX Control */}
-      <div className="ceramic-surface space-y-5 rounded-2xl p-5">
+      <div className="space-y-5 border-t border-[var(--border-hairline)] pt-4 sm:ceramic-surface sm:rounded-2xl sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {settings.sfxEnabled ? (

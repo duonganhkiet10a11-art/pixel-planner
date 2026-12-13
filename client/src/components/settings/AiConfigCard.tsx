@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bot, Eye, EyeOff, KeyRound, MessageSquareHeart, Save } from 'lucide-react';
+import { Bot, Eye, EyeOff, KeyRound, Save } from 'lucide-react';
 import type { UserSetting } from '../../types/models';
 import { apiFetch } from '../../lib/api';
 import { COMPANION_PERSONA_PRESETS } from '../../utils/companionPresets';
 import { AI_PROVIDER_OPTIONS, USER_ADDRESSING_OPTIONS } from '../../utils/taskSelectOptions';
 import { BentoCard, LuxurySelect, ShimmerButton, SpotlightBadge } from '../ui';
 import { LocalAiDiscoveryPanel } from './LocalAiDiscoveryPanel';
+import { SettingsAccordion, SettingsRow } from './SettingsAccordion';
 
 interface AiConfigCardProps {
   settings: UserSetting;
@@ -66,7 +67,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
         <div className="flex items-center gap-2.5">
           <Bot className="h-5 w-5 text-[var(--accent-primary)]" />
           <div>
-            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
               Custom AI Companion Studio
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
@@ -79,151 +80,147 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
         </SpotlightBadge>
       </div>
 
-      {/* Custom Companion Name, Persona & Addressing */}
-      <div className="space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/65 p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Tên Người bạn AI</label>
-            <input
-              type="text"
-              maxLength={40}
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              className="min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-semibold text-[var(--text-secondary)]">
-              <MessageSquareHeart className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              Cách xưng hô
-            </label>
-            <LuxurySelect
-              label="Cách xưng hô"
-              value={settings.userAddressing}
-              onChange={(val) => void onUpdate({ userAddressing: val })}
-              options={USER_ADDRESSING_OPTIONS}
-            />
-          </div>
-        </div>
+      {/* Core AI Controls: Name, Addressing, Persona, Main Provider */}
+      <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+        <SettingsRow label="Tên Người bạn AI" description="Tên hiển thị trong khung chat và giọng nói J.A.R.V.I.S.">
+          <input
+            type="text"
+            maxLength={40}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+          />
+        </SettingsRow>
 
-        <div>
-          <label className="mb-1 block text-xs font-semibold text-[var(--text-secondary)]">Tính cách &amp; phong cách giao tiếp</label>
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {COMPANION_PERSONA_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => { setPersonaDraft(p.id); void onUpdate({ companionPersona: p.id }); }}
-                className={`min-h-[44px] rounded-full border px-3 text-[11px] font-medium transition-colors sm:min-h-[34px] ${
-                  personaDraft === p.id ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
-                }`}
-              >
-                {p.id}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              maxLength={120}
-              value={personaDraft}
-              onChange={(e) => setPersonaDraft(e.target.value)}
-              className="min-h-[44px] min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
-            />
-            <ShimmerButton
-              type="button"
-              onClick={() => void onUpdate({ companionName: nameDraft.trim() || 'Claude', companionPersona: personaDraft.trim() || 'Điềm tĩnh chuẩn Claude' })}
-              className="min-h-[44px] px-4 text-xs"
-            >
-              <Save className="h-3.5 w-3.5" />
-              Lưu AI
-            </ShimmerButton>
-          </div>
-        </div>
-      </div>
+        <SettingsRow label="Cách xưng hô" description="Cách trợ lý gọi và phản hồi với bạn">
+          <LuxurySelect
+            label="Cách xưng hô"
+            value={settings.userAddressing}
+            onChange={(val) => void onUpdate({ userAddressing: val })}
+            options={USER_ADDRESSING_OPTIONS}
+          />
+        </SettingsRow>
 
-      {/* AI Provider & Endpoint */}
-      <div className="grid grid-cols-1 gap-4 border-t border-[var(--border-hairline)] pt-4 md:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">AI Provider</label>
+        <SettingsRow label="Nguồn AI chính" description="Chọn bộ não điều phối chính cho Workspace">
           <LuxurySelect
             label="Nhà cung cấp AI"
             value={settings.aiProvider}
             onChange={(val) => void onUpdate({ aiProvider: val })}
             options={AI_PROVIDER_OPTIONS}
           />
+        </SettingsRow>
+      </div>
+
+      <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-4">
+        <label className="block text-xs font-semibold text-[var(--text-secondary)]">Phong cách giao tiếp</label>
+        <div className="flex flex-wrap gap-1.5">
+          {COMPANION_PERSONA_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => { setPersonaDraft(p.id); void onUpdate({ companionPersona: p.id }); }}
+              className={`min-h-[44px] rounded-full border px-3 text-xs font-medium transition-colors sm:min-h-[36px] ${
+                personaDraft === p.id ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-secondary)]'
+              }`}
+            >
+              {p.id}
+            </button>
+          ))}
         </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">Local AI Base URL</label>
-          <input
-            type="url"
-            value={localUrl}
-            onChange={(e) => setLocalUrl(e.target.value)}
-            onBlur={() => void onUpdate({ localAiUrl: localUrl.trim() || 'http://localhost:3002/v1' })}
-            className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">Local Model</label>
+        <div className="flex w-full flex-col gap-2 sm:flex-row">
           <input
             type="text"
-            value={localModel}
-            onChange={(e) => setLocalModel(e.target.value)}
-            onBlur={() => void onUpdate({ localAiModel: localModel.trim() || 'auto' })}
-            className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
+            maxLength={120}
+            value={personaDraft}
+            onChange={(e) => setPersonaDraft(e.target.value)}
+            className="min-h-[44px] w-full min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:outline-none"
           />
-        </div>
-      </div>
-
-      {/* GEMINI_API_KEY Editor */}
-      <form onSubmit={(e) => void handleSaveKey(e)} className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
-        <div className="flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
-            <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            GEMINI_API_KEY
-          </span>
-          {keyStatus.maskedKey && <span className="font-mono-num text-[11px] text-[var(--text-muted)]">Hiện tại: {keyStatus.maskedKey}</span>}
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <input
-              type={showKey ? 'text' : 'password'}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder="Nhập API Key mới..."
-              className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2 pl-3.5 pr-12 text-xs text-[var(--text-primary)] focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setShowKey((s) => !s)}
-              aria-label="Hiện hoặc ẩn API Key"
-              className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--text-muted)]"
-            >
-              {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-          <ShimmerButton type="submit" disabled={savingKey} className="min-h-[44px] px-4 py-2 text-xs">
+          <ShimmerButton
+            type="button"
+            onClick={() => void onUpdate({ companionName: nameDraft.trim() || 'Claude', companionPersona: personaDraft.trim() || 'Điềm tĩnh chuẩn Claude' })}
+            className="min-h-[42px] w-full px-4 text-xs sm:w-auto"
+          >
             <Save className="h-3.5 w-3.5" />
-            Lưu Key
+            Lưu AI
           </ShimmerButton>
         </div>
-        {keyMsg && <p className="text-xs font-medium text-[var(--accent-primary)]">{keyMsg}</p>}
-      </form>
-
-      {/* Local Model Discovery, SQLite FTS5 RAG & Local-Only Lock */}
-      <LocalAiDiscoveryPanel settings={settings} onUpdate={onUpdate} />
-
-      {/* Morning & Evening Brief Times */}
-      <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-4">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Giờ khởi động sáng</label>
-          <input type="time" value={settings.morningBriefTime} onChange={(e) => void onUpdate({ morningBriefTime: e.target.value })} className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Giờ tổng kết tối</label>
-          <input type="time" value={settings.eveningReviewTime} onChange={(e) => void onUpdate({ eveningReviewTime: e.target.value })} className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]" />
-        </div>
       </div>
+
+      <SettingsAccordion
+        title="Cấu hình AI Nâng cao & Local Server"
+        subtitle="Local Base URL, GEMINI_API_KEY, Dual-Model 3B/14B & Bộ nhớ SQLite FTS5 RAG"
+        dataAttr="ai-advanced-accordion"
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">Local AI Base URL</label>
+            <input
+              type="url"
+              value={localUrl}
+              onChange={(e) => setLocalUrl(e.target.value)}
+              onBlur={() => void onUpdate({ localAiUrl: localUrl.trim() || 'http://localhost:3002/v1' })}
+              className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">Local Model</label>
+            <input
+              type="text"
+              value={localModel}
+              onChange={(e) => setLocalModel(e.target.value)}
+              onBlur={() => void onUpdate({ localAiModel: localModel.trim() || 'auto' })}
+              className="font-mono-num min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]"
+            />
+          </div>
+        </div>
+
+        <form onSubmit={(e) => void handleSaveKey(e)} className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-secondary)]">
+              <KeyRound className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              GEMINI_API_KEY
+            </span>
+            {keyStatus.maskedKey && <span className="font-mono-num text-[11px] text-[var(--text-muted)]">Hiện tại: {keyStatus.maskedKey}</span>}
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:flex-row">
+            <div className="relative w-full sm:flex-1">
+              <input
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="Nhập API Key mới..."
+                className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2 pl-3.5 pr-12 text-xs text-[var(--text-primary)] focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((s) => !s)}
+                aria-label="Hiện hoặc ẩn API Key"
+                className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--text-muted)]"
+              >
+                {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+            <ShimmerButton type="submit" disabled={savingKey} className="min-h-[42px] w-full px-4 py-2 text-xs sm:w-auto">
+              <Save className="h-3.5 w-3.5" />
+              Lưu Key
+            </ShimmerButton>
+          </div>
+          {keyMsg && <p className="text-xs font-medium text-[var(--accent-primary)]">{keyMsg}</p>}
+        </form>
+
+        <LocalAiDiscoveryPanel settings={settings} onUpdate={onUpdate} />
+
+        <div className="grid grid-cols-2 gap-3 border-t border-[var(--border-hairline)] pt-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Giờ khởi động sáng</label>
+            <input type="time" value={settings.morningBriefTime} onChange={(e) => void onUpdate({ morningBriefTime: e.target.value })} className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]" />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Giờ tổng kết tối</label>
+            <input type="time" value={settings.eveningReviewTime} onChange={(e) => void onUpdate({ eveningReviewTime: e.target.value })} className="font-mono-num min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-2 text-xs text-[var(--text-primary)]" />
+          </div>
+        </div>
+      </SettingsAccordion>
     </BentoCard>
   );
 }

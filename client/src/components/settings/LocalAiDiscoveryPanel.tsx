@@ -199,14 +199,14 @@ export function LocalAiDiscoveryPanel({
           </span>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex w-full flex-col gap-2 sm:flex-row">
           <input
             type="text"
             value={ragFolder}
             disabled={!caps?.desktopMode}
             onChange={(e) => setRagFolder(e.target.value)}
             placeholder={caps?.desktopMode ? 'Đường dẫn thư mục cần quét...' : 'Sandbox server/data/rag-docs (Web Mode)'}
-            className="font-mono-num min-h-[44px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-xs text-[var(--text-primary)] disabled:opacity-70"
+            className="font-mono-num min-h-[44px] w-full flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 text-xs text-[var(--text-primary)] disabled:opacity-70"
           />
           <input
             ref={ragFileRef}
@@ -219,15 +219,15 @@ export function LocalAiDiscoveryPanel({
               if (f) void handleUploadRagFile(f);
             }}
           />
-          <div className="flex flex-wrap gap-2">
-            <LuxuryButton variant="secondary" size="sm" loading={ragBusy} onClick={() => void handleScanIndex()} data-attr="rag-scan-index" leftIcon={<FolderSearch className="h-3.5 w-3.5" />}>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+            <LuxuryButton variant="secondary" size="sm" loading={ragBusy} onClick={() => void handleScanIndex()} data-attr="rag-scan-index" className="min-h-[42px] w-full sm:w-auto" leftIcon={<FolderSearch className="h-3.5 w-3.5" />}>
               Quét &amp; Lập chỉ mục tài liệu
             </LuxuryButton>
-            <LuxuryButton variant="secondary" size="sm" disabled={ragBusy} onClick={() => ragFileRef.current?.click()} data-attr="rag-upload-file" leftIcon={<Upload className="h-3.5 w-3.5" />}>
+            <LuxuryButton variant="secondary" size="sm" disabled={ragBusy} onClick={() => ragFileRef.current?.click()} data-attr="rag-upload-file" className="min-h-[42px] w-full sm:w-auto" leftIcon={<Upload className="h-3.5 w-3.5" />}>
               Nạp file
             </LuxuryButton>
             {ragDocs.length > 0 && (
-              <LuxuryButton variant="danger" size="sm" disabled={ragBusy} onClick={() => void handleClearRag()} leftIcon={<Trash2 className="h-3.5 w-3.5" />}>
+              <LuxuryButton variant="danger" size="sm" disabled={ragBusy} onClick={() => void handleClearRag()} className="min-h-[42px] w-full sm:w-auto" leftIcon={<Trash2 className="h-3.5 w-3.5" />}>
                 Xóa
               </LuxuryButton>
             )}

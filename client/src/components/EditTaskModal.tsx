@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Repeat } from 'lucide-react';
+import { AlertTriangle, Repeat } from 'lucide-react';
 import type {
   RepeatType,
   Task,
   TaskCategory,
   TaskPriority,
+  UserSetting,
 } from '../types/models';
+import { checkScheduleConflict } from '../utils/shiftBriefingUtils';
 import {
   TASK_CATEGORY_OPTIONS,
   TASK_PRIORITY_OPTIONS,
@@ -15,11 +17,13 @@ import { BottomSheetModal, LuxurySelect, ShimmerButton } from './ui';
 
 interface EditTaskModalProps {
   task: Task | null;
+  existingTasks?: Task[];
+  settings?: UserSetting;
   onClose: () => void;
   onSave: (id: string, patch: Partial<Task>) => Promise<void>;
 }
 
-export function EditTaskModal({ task, onClose, onSave }: EditTaskModalProps) {
+export function EditTaskModal({ task, existingTasks = [], settings, onClose, onSave }: EditTaskModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<TaskCategory>('WORK');
@@ -178,6 +182,28 @@ export function EditTaskModal({ task, onClose, onSave }: EditTaskModalProps) {
           />
           Đánh dấu là Ngày quan trọng
         </label>
+
+        {task && dueTime && settings && (() => {
+          const conflict = checkScheduleConflict(dueTime, existingTasks.filter((t) => t.dueDate === dueDate), settings, task.id);
+          if (!conflict.hasConflict) return null;
+          return (
+            <div data-testid="schedule-conflict-warning" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-700">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {conflict.reason}
+              </span>
+              {conflict.suggestedTime && (
+                <button
+                  type="button"
+                  onClick={() => setDueTime(conflict.suggestedTime!)}
+                  className="cursor-pointer rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold underline"
+                >
+                  Dời sang {conflict.suggestedTime}
+                </button>
+              )}
+            </div>
+          );
+        })()}
 
         {repeatType !== 'NONE' && (
           <button

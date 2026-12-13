@@ -69,17 +69,31 @@ async function processDueTaskReminders(): Promise<void> {
   }
 }
 
+function hhmmToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return Number.isNaN(h) || Number.isNaN(m) ? 0 : h * 60 + m;
+}
+
+function isWithinShiftWindow(nowHHMM: string, targetHHMM: string, windowMinutes: number): boolean {
+  const nowMin = hhmmToMinutes(nowHHMM);
+  const targetMin = hhmmToMinutes(targetHHMM);
+  const diff = (nowMin - targetMin + 1440) % 1440;
+  return diff >= 0 && diff <= windowMinutes;
+}
+
 async function processDailyBriefs(): Promise<void> {
   const setting = await getActiveSettings();
   if (!setting.motivationEnabled) return;
 
   const today = getVietnamToday();
   const currentHHMM = getVietnamHHMM();
+  const isNightShift = hhmmToMinutes(setting.workStartHour) > hhmmToMinutes(setting.workEndHour);
+  const shiftStartTrigger = isNightShift ? setting.workStartHour : setting.morningBriefTime;
+  const shiftEndTrigger = isNightShift ? setting.workEndHour : setting.eveningReviewTime;
 
-  // Stream 2: Morning Boost (catch-up window: morningBriefTime <= now < 12:00)
+  // Stream 2: Shift Start / Morning Boost (supports both Day Shift & Night Shift cross-midnight)
   if (
-    currentHHMM >= setting.morningBriefTime &&
-    currentHHMM < '12:00' &&
+    isWithinShiftWindow(currentHHMM, shiftStartTrigger, 180) &&
     setting.lastMorningBriefDate !== today
   ) {
     await prisma.userSetting.update({
@@ -106,7 +120,9 @@ async function processDailyBriefs(): Promise<void> {
     );
 
     const companion = setting.companionName?.trim() || 'Claude';
-    const title = `${companion} · Khởi động ngày mới · ${todayCount} việc đang chờ`;
+    const title = isNightShift
+      ? `${companion} · Khởi động Ca Đêm · ${todayCount} việc đang chờ`
+      : `${companion} · Khởi động ngày mới · ${todayCount} việc đang chờ`;
     const morningSession = await ensureDefaultChatSession();
 
     const msg = await prisma.chatMessage.create({
@@ -123,15 +139,14 @@ async function processDailyBriefs(): Promise<void> {
     await sendPushToAll({
       title,
       body,
-      url: '/',
+      url: '/?view=workspace',
       tag: `morning-brief-${today}`,
     });
   }
 
-  // Stream 3: Evening Review & Praise (catch-up window: eveningReviewTime <= now <= 23:59)
+  // Stream 3: Shift End / Evening Review & Praise (supports early-morning end of Night Shift)
   if (
-    currentHHMM >= setting.eveningReviewTime &&
-    currentHHMM <= '23:59' &&
+    isWithinShiftWindow(currentHHMM, shiftEndTrigger, 180) &&
     setting.lastEveningReviewDate !== today
   ) {
     await prisma.userSetting.update({

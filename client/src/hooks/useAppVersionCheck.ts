@@ -10,6 +10,7 @@ export interface VersionManifest {
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const JUST_UPDATED_KEY = 'pp_just_updated_version_v1';
+const SEEN_VERSION_KEY = 'pp_seen_app_version_v1';
 const REMOTE_WEB_VERSION_URL = 'https://pixel-planner-153.web.app/version.json';
 
 function isUserIdle(): boolean {
@@ -27,8 +28,20 @@ export function useAppVersionCheck() {
   const [justUpdatedVersion, setJustUpdatedVersion] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const v = window.sessionStorage.getItem(JUST_UPDATED_KEY);
-    if (v) window.sessionStorage.removeItem(JUST_UPDATED_KEY);
-    return v;
+    if (v) {
+      window.sessionStorage.removeItem(JUST_UPDATED_KEY);
+      return v;
+    }
+    try {
+      const seen = window.localStorage.getItem(SEEN_VERSION_KEY);
+      if (seen !== __APP_VERSION__) {
+        window.localStorage.setItem(SEEN_VERSION_KEY, __APP_VERSION__);
+        return __APP_VERSION__;
+      }
+    } catch {
+      // noop
+    }
+    return null;
   });
 
   const applyUpdateNow = useCallback(() => {

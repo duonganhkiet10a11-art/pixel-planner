@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { BottomSheetModal, LuxuryButton } from '../ui';
+import { TurnstileWidget } from '../auth/TurnstileWidget';
 import {
   buildLegalPlainText,
   CONTACT_CHANNELS,
@@ -47,6 +48,8 @@ export function LegalInfoModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const copyValue = async (id: string, value: string) => {
     await navigator.clipboard?.writeText(value).catch(() => {});
@@ -78,21 +81,33 @@ export function LegalInfoModal({
       setErrorMsg('Vui lòng mô tả chi tiết ít nhất 5 ký tự.');
       return;
     }
+    if (!turnstileToken) {
+      setErrorMsg('Vui lòng hoàn tất xác thực bảo mật Cloudflare Turnstile.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
       const res = await apiFetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, contact: contact.trim() || undefined, message: clean, source: 'legal-modal' }),
+        body: JSON.stringify({
+          category,
+          contact: contact.trim() || undefined,
+          message: clean,
+          source: 'legal-modal',
+          turnstileToken,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok) {
+        setTurnstileReset((v) => v + 1);
         setErrorMsg(data.error || 'Chưa thể gửi yêu cầu lúc này.');
         return;
       }
       setSubmittedId(data.id || 'ok');
       setMessage('');
+      setTurnstileReset((v) => v + 1);
     } catch {
       setErrorMsg('Chưa kết nối được máy chủ. Vui lòng bấm "Mở Zalo kèm nội dung" hoặc email DPO.');
     } finally {
@@ -269,6 +284,7 @@ export function LegalInfoModal({
                   placeholder="Nội dung yêu cầu quyền dữ liệu cá nhân (trích xuất/xóa), báo cáo bảo mật hoặc hỗ trợ kỹ thuật..."
                   className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
+                <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} />
                 {errorMsg && <p className="text-xs font-medium text-rose-600">{errorMsg}</p>}
                 {submittedId && (
                   <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-medium text-[var(--accent-primary)]">

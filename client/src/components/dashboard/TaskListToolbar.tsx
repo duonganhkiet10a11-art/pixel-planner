@@ -1,10 +1,74 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Download, ListTodo, Plus, Sparkles, Timer, Trash2, Zap } from 'lucide-react';
 import type { Task } from '../../types/models';
 import { exportTasksToIcs, exportTasksToXlsx } from '../../utils/calendarExport';
 
 export type ScheduleViewMode = 'list' | 'timeline' | 'week';
 export type TaskViewDensity = 'compact' | 'comfort';
+
+const SCHEDULE_MODES: { id: ScheduleViewMode; label: string; Icon: typeof ListTodo }[] = [
+  { id: 'list', label: 'Danh sách', Icon: ListTodo },
+  { id: 'timeline', label: 'Trục giờ', Icon: Timer },
+  { id: 'week', label: 'Lịch tuần', Icon: CalendarDays },
+];
+
+export function SchedulePageHeader({
+  viewMode,
+  onChangeViewMode,
+  onOpenAi,
+}: {
+  viewMode: ScheduleViewMode;
+  onChangeViewMode?: (mode: ScheduleViewMode) => void;
+  onOpenAi?: () => void;
+}) {
+  return (
+    <div
+      data-attr="schedule-page-header"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 px-3 py-2 shadow-2xs backdrop-blur-md sm:px-4"
+    >
+      <div className="flex items-center gap-2">
+        {onOpenAi && (
+          <button
+            type="button"
+            data-attr="schedule-back-ai"
+            onClick={onOpenAi}
+            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            <Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+            <span>Trợ lý AI</span>
+          </button>
+        )}
+        <h2 className="font-editorial hidden text-base font-bold text-[var(--text-primary)] sm:block">
+          Lịch trình
+        </h2>
+      </div>
+
+      <nav aria-label="Chế độ xem lịch trình" className="grid w-full grid-cols-3 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1 sm:flex sm:w-auto">
+        {SCHEDULE_MODES.map(({ id, label, Icon }) => {
+          const active = viewMode === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              data-attr={`schedule-mode-${id}`}
+              aria-pressed={active}
+              onClick={() => onChangeViewMode?.(id)}
+              className={`inline-flex min-h-[32px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-3 sm:text-xs ${
+                active
+                  ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-2xs'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
 
 interface TaskListToolbarProps {
   selectedDate: string;
@@ -14,6 +78,7 @@ interface TaskListToolbarProps {
   onShiftDate: (deltaDays: number) => void;
   onResetToday: () => void;
   onAddTask: () => void;
+  onOpenBrainDump?: () => void;
   onDismissSamples?: () => void;
 }
 
@@ -40,6 +105,7 @@ export function TaskListToolbar({
   onShiftDate,
   onResetToday,
   onAddTask,
+  onOpenBrainDump,
   onDismissSamples,
 }: TaskListToolbarProps) {
   const [exportOpen, setExportOpen] = useState(false);
@@ -98,6 +164,19 @@ export function TaskListToolbar({
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
+
+        {onOpenBrainDump && (
+          <button
+            type="button"
+            data-attr="tasklist-braindump-btn"
+            onClick={onOpenBrainDump}
+            title="Brain Dump · Đổ nhanh suy nghĩ vào lịch"
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)]"
+          >
+            <Zap className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Brain Dump</span>
+          </button>
+        )}
 
         <button
           type="button"

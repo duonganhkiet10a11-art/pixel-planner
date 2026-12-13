@@ -4,16 +4,32 @@ import { useAppVersionCheck } from '../../hooks/useAppVersionCheck';
 export function UpdateToastBanner() {
   const { pendingUpdate, justUpdatedVersion, applyUpdateNow, dismissUpdate, dismissUpdatedToast } = useAppVersionCheck();
 
+  const openWhatsNew = () => {
+    dismissUpdatedToast();
+    window.dispatchEvent(new CustomEvent('pp:open-whats-new'));
+  };
+
   if (justUpdatedVersion && !pendingUpdate) {
     return (
       <div
         role="status"
         data-attr="update-applied-toast"
-        className="fixed bottom-4 right-4 z-[90] flex max-w-sm items-start gap-2.5 rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] px-4 py-3 text-xs shadow-[0_16px_40px_-12px_rgba(31,27,24,0.18)]"
+        className="fixed bottom-9 right-4 z-[90] flex max-w-sm items-start gap-2.5 rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] px-4 py-3 text-xs shadow-[0_16px_40px_-12px_rgba(31,27,24,0.18)]"
       >
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
-        <div className="min-w-0 flex-1 text-[var(--text-primary)]">
-          Pixel Planner đã tự động cập nhật lên phiên bản mới nhất (<span className="font-mono-num font-semibold">v{justUpdatedVersion}</span>) — Tận hưởng tính năng mới!
+        <div className="min-w-0 flex-1 space-y-1.5 text-[var(--text-primary)]">
+          <div>
+            Pixel Planner <span className="font-mono-num font-semibold">v{justUpdatedVersion}</span> đã sẵn sàng — Khám phá nâng cấp mới!
+          </div>
+          <button
+            type="button"
+            onClick={openWhatsNew}
+            data-attr="update-toast-whats-new-btn"
+            className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 text-[11px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)]"
+          >
+            <Sparkles className="h-3 w-3" />
+            <span>Có gì mới (What&apos;s New)</span>
+          </button>
         </div>
         <button
           type="button"

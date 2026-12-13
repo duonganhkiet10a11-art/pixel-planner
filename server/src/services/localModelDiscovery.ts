@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { isRestrictedLocalAiTarget } from './webContextService';
 
 export interface DiscoveredLocalModel {
   id: string;
@@ -45,8 +46,10 @@ function classifyModel(id: string): { tier: DiscoveredLocalModel['tier']; sizeLa
 }
 
 async function fetchJsonSafe(url: string, timeoutMs = 1500): Promise<unknown | null> {
+  const target = rewriteLoopback(url);
+  if (isRestrictedLocalAiTarget(target)) return null;
   try {
-    const res = await fetch(rewriteLoopback(url), { signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     return await res.json();
   } catch {

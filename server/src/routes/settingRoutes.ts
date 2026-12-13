@@ -6,6 +6,7 @@ import { requireAccessPin } from '../lib/security';
 import { emitSettingsSync } from '../lib/socket';
 import { updateApiKeySchema, updateSettingsSchema } from '../schemas/apiSchemas';
 import { setOfflineLockState } from '../services/offlineEgressGuard';
+import { isRestrictedLocalAiTarget } from '../services/webContextService';
 
 export const settingRouter = Router();
 
@@ -19,8 +20,9 @@ settingRouter.get('/api-key-status', (_req: Request, res: Response) => {
 });
 
 async function probeEndpoint(url: string): Promise<boolean> {
+  if (isRestrictedLocalAiTarget(url)) return false;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(1500) });
     return res.ok;
   } catch {
     return false;

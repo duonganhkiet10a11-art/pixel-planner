@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { Paperclip, Send, Square } from 'lucide-react';
+import { AudioLines, ChevronDown, Plus, Send, Square, Zap } from 'lucide-react';
 import { useLocalVoice } from '../../hooks/useLocalVoice';
-import type { ParsedAttachment } from '../../types/models';
+import type { AIProvider, ParsedAttachment } from '../../types/models';
+import { AI_PROVIDER_OPTIONS } from '../../utils/taskSelectOptions';
 import { AttachmentChip } from './AttachmentChip';
 import { VoiceMicButton } from './VoiceControlBar';
 
@@ -14,6 +15,10 @@ export function ChatInputForm({
   isParsingFile = false,
   parsingFileName,
   attachmentError = null,
+  variant = 'default',
+  aiProvider,
+  onChangeProvider,
+  onOpenLiveVoice,
   onPickFile,
   onRemoveAttachment,
   onAbort,
@@ -28,6 +33,10 @@ export function ChatInputForm({
   isParsingFile?: boolean;
   parsingFileName?: string | null;
   attachmentError?: string | null;
+  variant?: 'default' | 'centered-pill';
+  aiProvider?: AIProvider;
+  onChangeProvider?: (provider: AIProvider) => void;
+  onOpenLiveVoice?: () => void;
   onPickFile?: (file: File) => void;
   onRemoveAttachment?: () => void;
   onAbort?: () => void;
@@ -38,6 +47,8 @@ export function ChatInputForm({
 }) {
   const [draft, setDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [liveVoiceHint, setLiveVoiceHint] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -107,7 +118,8 @@ export function ChatInputForm({
     }
   }, [autoFocusSignal, disabled, submitting]);
 
-  const canSubmit = !disabled && !submitting && !isParsingFile && (draft.trim().length > 0 || Boolean(pendingAttachment));
+  const hasContent = draft.trim().length > 0 || Boolean(pendingAttachment);
+  const canSubmit = !disabled && !submitting && !isParsingFile && hasContent;
 
   const submitNow = async () => {
     const trimmed = draft.trim();
@@ -145,11 +157,30 @@ export function ChatInputForm({
     }
   };
 
+  const handleLiveVoiceToggle = () => {
+    if (onOpenLiveVoice) {
+      onOpenLiveVoice();
+      return;
+    }
+    setLiveVoiceHint(true);
+    toggleListening();
+    window.setTimeout(() => setLiveVoiceHint(false), 2200);
+  };
+
+  const isCentered = variant === 'centered-pill';
+
   return (
-    <form
+      <form
       onSubmit={(e) => void handleSubmit(e)}
-      className={`rounded-2xl border bg-[var(--surface-elevated)] p-2.5 shadow-xs transition-colors ${
-        disabled ? 'border-[var(--accent-primary)]/40 bg-[var(--surface-elevated)]/85' : 'border-[var(--border-hairline)] focus-within:border-[var(--accent-primary)]'
+      data-testid={isCentered ? 'centered-pill-composer' : 'pinned-pill-composer'}
+      className={`border bg-[var(--surface-elevated)] transition-[border-color,box-shadow,background-color] duration-200 ${
+        isCentered
+          ? 'rounded-[28px] p-2 shadow-[0_18px_42px_-16px_rgba(31,27,24,0.16)]'
+          : 'rounded-[28px] p-1.5 shadow-[0_8px_24px_-10px_rgba(31,27,24,0.12)] sm:rounded-3xl sm:p-2'
+      } ${
+        disabled
+          ? 'border-[var(--accent-primary)]/40 bg-[var(--surface-elevated)]/85'
+          : 'border-[var(--border-hairline)] focus-within:border-amber-500/45 focus-within:shadow-[0_0_0_3px_rgba(217,119,6,0.10)]'
       }`}
     >
       <input
@@ -163,7 +194,7 @@ export function ChatInputForm({
       />
 
       {(isParsingFile || pendingAttachment || attachmentError || voiceError) && (
-        <div className="px-1 pt-0.5">
+        <div className="px-2 pt-1">
           <AttachmentChip
             attachment={pendingAttachment}
             isParsing={isParsingFile}
@@ -174,7 +205,7 @@ export function ChatInputForm({
         </div>
       )}
 
-      <div className="flex items-end gap-1 px-0.5 sm:gap-1.5 sm:px-1">
+      <div className="flex items-end gap-1 px-0.5 sm:gap-1.5">
         {onPickFile && (
           <button
             type="button"
@@ -182,10 +213,64 @@ export function ChatInputForm({
             onClick={() => fileInputRef.current?.click()}
             title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh"
             aria-label="Đính kèm tài liệu hoặc ảnh"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] disabled:opacity-45 sm:h-10 sm:w-10"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-transform duration-150 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] active:scale-[0.985] disabled:opacity-45"
           >
-            <Paperclip className="h-4 w-4" strokeWidth={1.8} />
+            <Plus className="h-4 w-4" strokeWidth={2} />
           </button>
+        )}
+
+        {isCentered && aiProvider && onChangeProvider && (
+          <div className="relative shrink-0 self-center">
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label="Chọn nhanh chế độ AI"
+              aria-expanded={modelMenuOpen}
+              data-attr="composer-model-pill"
+              onClick={() => setModelMenuOpen((v) => !v)}
+              className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-150 hover:border-amber-500/40 active:scale-[0.985] disabled:opacity-45"
+            >
+              <Zap className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
+              <span className="whitespace-nowrap">
+                {aiProvider === 'freellmapi' ? 'FreeLLMAPI' : aiProvider === 'gemini' ? 'Gemini' : 'Ollama Local'}
+              </span>
+              <ChevronDown className={`h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${modelMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {modelMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setModelMenuOpen(false)} />
+                <div
+                  role="menu"
+                  className="animate-popover-origin absolute bottom-full left-0 z-30 mb-2 min-w-[168px] origin-bottom-left rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1 shadow-xl backdrop-blur-xl"
+                >
+                  {AI_PROVIDER_OPTIONS.map((opt) => {
+                    const active = aiProvider === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          onChangeProvider(opt.value);
+                          setModelMenuOpen(false);
+                        }}
+                        className={`flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 text-left text-[11px] font-semibold transition-colors ${
+                          active
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
+                            : 'text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-[var(--border-strong)]'}`} />
+                          <span>{opt.value === 'freellmapi' ? 'FreeLLMAPI' : opt.value === 'gemini' ? 'Gemini' : 'Ollama Local'}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         )}
 
         <textarea
@@ -199,7 +284,7 @@ export function ChatInputForm({
             if (window.innerWidth < 1024) {
               window.setTimeout(() => {
                 textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-              }, 180);
+              }, 160);
             }
           }}
           onChange={(e) => handleDraftChange(e.target.value)}
@@ -208,16 +293,9 @@ export function ChatInputForm({
               ? `${companionName} đang trả lời...`
               : pendingAttachment
                 ? `Hỏi về ${pendingAttachment.fileName}...`
-                : `Nhắn cho ${companionName}...`
+                : `Hỏi ${companionName}...`
           }
-          className="min-h-[38px] min-w-0 flex-1 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:min-h-[40px] sm:text-sm"
-        />
-
-        <VoiceMicButton
-          isListening={isListening}
-          sttSupported={sttSupported}
-          disabled={disabled}
-          onToggle={toggleListening}
+          className="min-h-[40px] min-w-0 flex-1 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent px-1.5 py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
         />
 
         {disabled && onAbort ? (
@@ -225,19 +303,42 @@ export function ChatInputForm({
             type="button"
             onClick={onAbort}
             aria-label="Dừng phản hồi"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700 sm:h-10 sm:w-10"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
           </button>
-        ) : (
+        ) : hasContent ? (
           <button
             type="submit"
             disabled={!canSubmit}
             aria-label="Gửi lệnh cho AI Agent"
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:w-10"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Send className="h-4 w-4" />
           </button>
+        ) : (
+          <div className="flex shrink-0 items-center gap-1">
+            <VoiceMicButton
+              isListening={isListening}
+              sttSupported={sttSupported}
+              disabled={disabled}
+              onToggle={toggleListening}
+            />
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={handleLiveVoiceToggle}
+              aria-label="Live Voice"
+              title={liveVoiceHint ? 'Live Voice đang lắng nghe' : 'Live Voice · Đọc & hội thoại rảnh tay'}
+              className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+                isListening
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]'
+              }`}
+            >
+              <AudioLines className="h-4 w-4" strokeWidth={1.8} />
+            </button>
+          </div>
         )}
       </div>
     </form>

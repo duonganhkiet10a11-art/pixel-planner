@@ -7,6 +7,7 @@ import { AnimatedCheckbox } from '../ui';
 
 interface SortableTaskRowProps {
   task: Task;
+  staggerIndex?: number;
   density?: 'compact' | 'comfort';
   todayDate?: string;
   isBusy: boolean;
@@ -34,6 +35,7 @@ const PRIORITY_DOT: Record<Task['priority'], string> = {
 
 export function SortableTaskRow({
   task,
+  staggerIndex = 0,
   density = 'compact',
   todayDate,
   isBusy,
@@ -163,7 +165,10 @@ export function SortableTaskRow({
         </button>
       )}
 
-      <div className="min-w-0 flex-1">
+      <div
+        className="animate-stagger-item min-w-0 flex-1"
+        style={{ animationDelay: `${Math.min(staggerIndex, 8) * 35}ms` }}
+      >
         <div className="flex items-start justify-between gap-2">
           <div
             onClick={task.description ? () => setExpanded((v) => !v) : undefined}
@@ -179,9 +184,7 @@ export function SortableTaskRow({
                 title={`Ưu tiên: ${task.priority}`}
               />
               <span
-                className={`min-w-0 max-w-full ${
-                  isCompact && !expanded ? 'line-clamp-2' : 'break-words'
-                }`}
+                className="min-w-0 flex-1 break-words line-clamp-2 pr-2"
               >
                 <span
                   className={`break-words text-sm font-medium leading-[1.6] transition-colors duration-300 ${

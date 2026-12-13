@@ -10,6 +10,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from '../../utils/pushManager';
+import { dispatchInAppNudge } from '../../hooks/useWorkReminderNudge';
 import { BentoCard, ShimmerButton } from '../ui';
 
 interface SubscribedDevice {
@@ -103,8 +104,11 @@ export function DevicePushCard() {
     setBusy(true);
     setFeedback(null);
     try {
-      await sendTestPushNotification();
-      setFeedback('Đã gửi thông báo khích lệ thử nghiệm tới các thiết bị!');
+      const res = await sendTestPushNotification().catch(() => null);
+      const title = res?.title || 'Pixel Planner · Thông báo khích lệ';
+      const body = res?.body || 'Nhịp làm việc & lời khích lệ từ AI Companion đã sẵn sàng đồng hành cùng bạn!';
+      dispatchInAppNudge(title, body);
+      setFeedback('Đã gửi thông báo khích lệ thử nghiệm tới thiết bị & In-App!');
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Không thể gửi thử.');
     } finally {
@@ -129,33 +133,33 @@ export function DevicePushCard() {
         />
         <div>
           <div className="editorial-label">Multi-Device Sync &amp; Push</div>
-          <h2 className="font-display mt-0.5 text-lg font-bold text-[var(--text-primary)]">
+          <h2 className="font-display mt-0.5 text-base font-bold text-[var(--text-primary)] sm:text-lg">
             Kết Nối Thiết Bị &amp; Test Thông Báo
           </h2>
         </div>
       </div>
 
-      {/* QR Code + Editable Origin URL + Quick Copy */}
-      <div className="ceramic-surface flex flex-col items-center gap-4 rounded-2xl p-4 sm:flex-row">
-        <div className="shrink-0 rounded-2xl bg-white p-3 shadow-sm">
-          <QRCodeSVG value={resolvedQrValue} size={112} />
+      {/* QR Code + Editable Origin URL + Quick Copy (centered & touch-friendly for iPhone/Android) */}
+      <div className="flex flex-col items-center gap-4 border-t border-[var(--border-hairline)] pt-4 sm:ceramic-surface sm:flex-row sm:rounded-2xl sm:p-4">
+        <div className="mx-auto shrink-0 rounded-2xl bg-white p-3 shadow-sm sm:mx-0">
+          <QRCodeSVG value={resolvedQrValue} size={116} />
         </div>
         <div className="min-w-0 w-full space-y-2">
-          <label className="editorial-label block">
+          <label className="editorial-label block text-center sm:text-left">
             Đường dẫn mở trên iPhone
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <input
               type="text"
               value={qrUrl}
               onChange={(e) => setQrUrl(e.target.value)}
-              className="font-mono-num min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:min-h-[36px]"
+              className="font-mono-num min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => void handleCopyUrl()}
               aria-label="Sao chép đường dẫn"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-[36px]"
+              className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-glass)] px-4 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:w-auto"
             >
               {copied ? (
                 <>
@@ -165,12 +169,12 @@ export function DevicePushCard() {
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" strokeWidth={1.6} />
-                  <span>Copy</span>
+                  <span>Copy liên kết</span>
                 </>
               )}
             </button>
           </div>
-          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+          <p className="text-center text-[11px] leading-relaxed text-[var(--text-muted)] sm:text-left">
             Tự động nhận diện địa chỉ hiện tại (Tailscale HTTPS hoặc IP LAN). Bạn có thể chỉnh sửa trực tiếp nếu muốn trỏ sang domain khác.
           </p>
         </div>
@@ -249,7 +253,7 @@ export function DevicePushCard() {
           type="button"
           disabled={busy}
           onClick={() => void handleSendTest()}
-          className="w-full py-2.5 text-xs"
+          className="min-h-[44px] w-full py-2.5 text-xs"
         >
           <Rocket className="h-4 w-4" strokeWidth={1.6} />
           Gửi thử thông báo khích lệ ngay

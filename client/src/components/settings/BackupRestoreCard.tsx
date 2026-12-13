@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Database, Download, ShieldCheck, Upload } from 'lucide-react';
 import { apiFetch, apiUrl } from '../../lib/api';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
+import { SettingsRow } from './SettingsAccordion';
 
 interface BackupEntry {
   filename: string;
@@ -84,7 +85,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="h-5 w-5 text-[var(--accent-primary)]" />
           <div>
-            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
               Sao Lưu &amp; Khôi Phục Dữ Liệu
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
@@ -97,37 +98,41 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
         </SpotlightBadge>
       </div>
 
-      {/* Export / Import JSON */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <ShimmerButton
-          type="button"
-          variant="primary"
-          onClick={handleExport}
-          className="py-2.5 text-xs"
-        >
-          <Download className="h-4 w-4" />
-          Xuất dữ liệu (.json)
-        </ShimmerButton>
+      {/* Export / Import JSON Rows */}
+      <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
+        <SettingsRow label="Xuất toàn bộ dữ liệu (.json)" description="Tải bản sao đầy đủ Tasks, Hội thoại và Cài đặt cá nhân">
+          <ShimmerButton
+            type="button"
+            variant="primary"
+            onClick={handleExport}
+            className="min-h-[44px] w-full py-2 text-xs sm:w-auto sm:px-4"
+          >
+            <Download className="h-4 w-4" />
+            Xuất (.json)
+          </ShimmerButton>
+        </SettingsRow>
 
-        <ShimmerButton
-          type="button"
-          variant="secondary"
-          disabled={busy}
-          onClick={() => fileInputRef.current?.click()}
-          className="py-2.5 text-xs"
-        >
-          <Upload className="h-4 w-4" />
-          Khôi phục từ (.json)
-        </ShimmerButton>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,application/json"
-          onChange={(e) => void handleImportFile(e)}
-          className="hidden"
-        />
+        <SettingsRow label="Khôi phục từ tệp sao lưu" description="Nạp lại dữ liệu từ tệp .json đã xuất trước đó">
+          <ShimmerButton
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => fileInputRef.current?.click()}
+            className="min-h-[44px] w-full py-2 text-xs sm:w-auto sm:px-4"
+          >
+            <Upload className="h-4 w-4" />
+            Khôi phục (.json)
+          </ShimmerButton>
+        </SettingsRow>
       </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={(e) => void handleImportFile(e)}
+        className="hidden"
+      />
 
       {/* Server Auto-Backup Snapshots */}
       <div className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)]/80 p-3.5">

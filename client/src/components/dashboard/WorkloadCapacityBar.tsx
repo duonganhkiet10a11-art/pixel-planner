@@ -1,5 +1,5 @@
 import type { BreakPreference, EnergyPeak, Task } from '../../types/models';
-import { getCadenceMinutes, parseMinutes } from '../../utils/timeScheduleUtils';
+import { computeShiftDurationHours, getCadenceMinutes } from '../../utils/timeScheduleUtils';
 
 interface WorkloadCapacityBarProps {
   tasks: Task[];
@@ -29,9 +29,7 @@ export function WorkloadCapacityBar({
   const totalMin = tasks.reduce((acc, t) => acc + getTaskDurationMinutes(t, focus), 0);
   const estHours = Math.round((totalMin / 60) * 10) / 10;
 
-  const sMin = parseMinutes(workStartHour) ?? 540;
-  const eMin = parseMinutes(workEndHour) ?? 1080;
-  const availHours = Math.max(1, Math.round((Math.max(60, eMin - sMin) / 60) * 10) / 10);
+  const availHours = computeShiftDurationHours(workStartHour, workEndHour);
   const pct = Math.min(100, Math.round((estHours / availHours) * 100));
 
   return (

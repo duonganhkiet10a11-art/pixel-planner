@@ -1,10 +1,11 @@
-import { Clock, Flame, Sun, Target } from 'lucide-react';
+import { Clock, Flame, MoonStar, Sun, Target } from 'lucide-react';
 import type { OnboardingFormState } from './OnboardingSteps';
 import {
   BREAK_PREFERENCE_OPTIONS,
   ENERGY_PEAK_OPTIONS,
   PLANNING_STYLE_OPTIONS,
 } from '../../utils/companionPresets';
+import { detectShiftMode, SHIFT_PRESETS } from '../../utils/timeScheduleUtils';
 
 export function OnboardingScheduleSteps({
   step,
@@ -88,6 +89,35 @@ export function OnboardingScheduleSteps({
 
   return (
     <div className="space-y-4">
+      <div className="grid grid-cols-3 gap-2">
+        {(['DAY', 'NIGHT', 'CUSTOM'] as const).map((mode) => {
+          const currentMode = detectShiftMode(form.workStartHour, form.workEndHour);
+          const active = currentMode === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => {
+                if (mode === 'DAY') onPatch({ workStartHour: SHIFT_PRESETS.DAY.workStartHour, workEndHour: SHIFT_PRESETS.DAY.workEndHour });
+                else if (mode === 'NIGHT') onPatch({ workStartHour: SHIFT_PRESETS.NIGHT.workStartHour, workEndHour: SHIFT_PRESETS.NIGHT.workEndHour, energyPeak: 'NIGHT_OWL' });
+                else if (currentMode !== 'CUSTOM') onPatch({ workStartHour: '09:00', workEndHour: '18:00' });
+              }}
+              className={`min-h-[44px] cursor-pointer rounded-2xl border px-2.5 py-2 text-left transition-colors ${
+                active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'ceramic-surface text-[var(--text-primary)]'
+              }`}
+            >
+              <div className="flex items-center gap-1 text-xs font-bold">
+                {mode === 'NIGHT' && <MoonStar className="h-3 w-3" />}
+                <span>{mode === 'DAY' ? 'Ca Ngày' : mode === 'NIGHT' ? 'Ca Đêm' : 'Tùy chỉnh'}</span>
+              </div>
+              <div className="font-mono-num text-[10px] opacity-80">
+                {mode === 'DAY' ? '06:00–23:00' : mode === 'NIGHT' ? '18:00–06:00' : `${form.workStartHour}–${form.workEndHour}`}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cloud, Sparkles, UploadCloud, User } from 'lucide-react';
+import { CalendarPlus, Cloud, Compass, Sparkles, UploadCloud, User, Zap } from 'lucide-react';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
@@ -20,6 +20,8 @@ interface CompanionChatCardProps {
   sessions: ChatSession[]; activeSessionId: string | null; celebrateTrigger: number; externalTyping?: boolean;
   isAgentExecuting: boolean; agentStage: AgentStage; latestReceipt: AgentReceipt | null;
   appliedPlanIds?: Record<string, boolean>;
+  hideDesktopHistory?: boolean;
+  onOpenLiveVoice?: () => void;
   onChangeProvider: (provider: AIProvider) => Promise<void>; onSelectCompanion?: (name: string) => void;
   onOpenStudio: () => void; onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
@@ -28,17 +30,21 @@ interface CompanionChatCardProps {
   onRenameSession: (id: string, title: string) => Promise<void>; onDeleteSession: (id: string) => Promise<void>;
   onAbortAgent: () => Promise<void>; onUndoAgent: () => Promise<void>; onClearMessages: () => Promise<void>;
   onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
+  onViewSchedule?: () => void;
 }
 
 const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const;
+const CHIP_ICONS = [CalendarPlus, Zap, Compass, Sparkles] as const;
 
 export function CompanionChatCard({
   companionName, profession, customRoleTitle, aiProvider, providerStatus, messages,
   streamingText = '', followUpChips = [], sessions, activeSessionId, celebrateTrigger,
   externalTyping = false, isAgentExecuting, latestReceipt, appliedPlanIds = {},
+  hideDesktopHistory = false,
+  onOpenLiveVoice,
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
-  onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks,
+  onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks, onViewSchedule,
 }: CompanionChatCardProps) {
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [showChipsOverride, setShowChipsOverride] = useState(false);
@@ -50,6 +56,7 @@ export function CompanionChatCard({
   const professionMeta = getProfessionOption(profession, customRoleTitle);
   const displayName = companionName.trim() || 'An';
   const hasUserStarted = messages.some((m) => m.role === 'user');
+  const isEmptyStage = messages.length === 0 && !streamingText;
   const showChips = !hasUserStarted || showChipsOverride;
   const { speakingId, speak } = useLocalVoice();
 
@@ -100,7 +107,7 @@ export function CompanionChatCard({
 
   const handleToggleHistory = () => {
     const isDesktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
-    if (isDesktop) setHistoryDesktopOpen((v) => !v);
+    if (isDesktop && !hideDesktopHistory) setHistoryDesktopOpen((v) => !v);
     else setHistoryMobileOpen((v) => !v);
   };
 
@@ -115,12 +122,31 @@ export function CompanionChatCard({
     if (promptText) void onRegenerateMessage(assistantMessageId, promptText);
   };
 
+  const composerProps = {
+    companionName: displayName,
+    disabled: isAgentExecuting,
+    autoFocusSignal: focusInputSignal,
+    pendingAttachment,
+    isParsingFile,
+    parsingFileName,
+    attachmentError,
+    aiProvider,
+    onChangeProvider: (p: AIProvider) => void onChangeProvider(p),
+    onOpenLiveVoice,
+    onPickFile: (f: File) => void processSelectedFile(f),
+    onRemoveAttachment: clearAttachment,
+    onAbort: () => void onAbortAgent(),
+    onNewSession: () => void onCreateSession(),
+    onTypingChange: setIsChatTyping,
+    onSubmitText: sendText,
+  };
+
   return (
     <section
       aria-label="AI Companion Studio"
       data-attr="companion-studio-card"
       {...dragHandlers}
-      className="relative flex h-[calc(100dvh-10.5rem)] max-h-[calc(100dvh-10.5rem)] min-h-[400px] w-full min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] transition-colors duration-200 sm:p-5 lg:h-[calc(100dvh-7.5rem)] lg:max-h-[calc(100dvh-7.5rem)]"
+      className="relative flex h-full min-h-0 w-full min-w-0 max-w-full flex-col gap-2 overflow-hidden bg-transparent p-0 transition-colors duration-200 lg:h-[calc(100dvh-7.25rem)] lg:max-h-[calc(100dvh-7.25rem)] lg:rounded-3xl lg:border lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:p-5 lg:shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)]"
     >
       {isDragActive && (
         <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent-primary)] bg-[var(--surface-subtle)]/90 px-6 text-center backdrop-blur-xs">
@@ -136,9 +162,9 @@ export function CompanionChatCard({
         </div>
       )}
 
-      {/* Top Header: Editorial Title + Overflow Menu + 3 AI Personality Pills */}
-      <div className="shrink-0 space-y-2.5 border-b border-[var(--border-hairline)] pb-3 pt-1">
-        <div className="flex items-start justify-between gap-2">
+      {/* Compact Desktop Header + Companion Pills */}
+      <div className="shrink-0 space-y-2 pb-1 lg:border-b lg:border-[var(--border-hairline)] lg:pb-3 lg:pt-0.5">
+        <div className="hidden items-start justify-between gap-2 lg:flex">
           <div className="min-w-0">
             <h2 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
               AI Companion Studio
@@ -165,32 +191,52 @@ export function CompanionChatCard({
         </div>
 
         {onSelectCompanion && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn người bạn AI">
-            {COMPANION_PILLS.map(({ name, Icon }) => {
-              const active = displayName.toLowerCase() === name.toLowerCase();
-              return (
-                <button
-                  key={name}
-                  type="button"
-                  disabled={isAgentExecuting}
-                  data-attr={`companion-switch-${name.toLowerCase()}`}
-                  onClick={() => onSelectCompanion(name)}
-                  className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors sm:min-h-[34px] ${
-                    active ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs' : 'border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-border)]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                  <span>{name}</span>
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn người bạn AI">
+              {COMPANION_PILLS.map(({ name, Icon }) => {
+                const active = displayName.toLowerCase() === name.toLowerCase();
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={isAgentExecuting}
+                    data-attr={`companion-switch-${name.toLowerCase()}`}
+                    onClick={() => onSelectCompanion(name)}
+                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                      active ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs' : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-border)]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
+                    <span>{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="lg:hidden">
+              <AiCompanionStage
+                companionName={displayName}
+                profession={profession}
+                professionLabel={professionMeta.shortLabel}
+                aiProvider={aiProvider}
+                providerStatus={providerStatus}
+                isUserTyping={isChatTyping || externalTyping}
+                isAiThinking={isAgentExecuting}
+                celebrateTrigger={celebrateTrigger}
+                hasMessages={messages.length > 0}
+                onToggleHistory={handleToggleHistory}
+                onChangeProvider={(p) => void onChangeProvider(p)}
+                onOpenStudio={onOpenStudio}
+                onClearMessages={() => void onClearMessages()}
+              />
+            </div>
           </div>
         )}
       </div>
 
       <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
         <ChatHistoryDrawer
-          openDesktop={historyDesktopOpen}
+          openDesktop={hideDesktopHistory ? false : historyDesktopOpen}
           openMobile={historyMobileOpen}
           sessions={sessions}
           activeSessionId={activeSessionId}
@@ -203,26 +249,87 @@ export function CompanionChatCard({
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <ChatMessageStream
-            messages={messages}
-            streamingText={streamingText}
-            followUpChips={followUpChips}
-            companionName={displayName}
-            greeting={professionMeta.greeting}
-            disabled={isAgentExecuting}
-            appliedPlanIds={appliedPlanIds}
-            receiptKey={latestReceipt?.id ?? ''}
-            onRegenerate={handleRegenerate}
-            onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
-            onQuickPrompt={(txt) => void sendText(txt)}
-            onBatchAddTasks={handleBatchApply}
-            speakingId={speakingId}
-            onToggleSpeak={(id, text) => speak(text, id)}
-          />
+          {isEmptyStage ? (
+            <>
+              {/* Desktop Centered Floating Pill Stage */}
+              <div className="relative hidden min-h-0 flex-1 flex-col items-center justify-center gap-6 px-4 lg:flex bg-[radial-gradient(circle_at_50%_42%,rgba(217,119,6,0.085),transparent_62%)]">
+                <div className="space-y-2 text-center">
+                  <span className="animate-ambient-pulse mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)] ring-1 ring-amber-500/25 shadow-[0_0_32px_-8px_rgba(217,119,6,0.35)]">
+                    <Sparkles className="h-5 w-5" strokeWidth={1.7} />
+                  </span>
+                  <h3 className="font-editorial text-2xl font-semibold text-[var(--text-primary)]">
+                    {displayName} sẵn sàng đồng hành cùng bạn
+                  </h3>
+                  <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
+                    {professionMeta.greeting}
+                  </p>
+                </div>
 
-          {/* Pinned Footer: Action Receipt + Quick Chips + Always-Visible Composer */}
-          <div className="shrink-0 space-y-2 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] pt-2.5">
-            <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} />
+                <div className="w-full max-w-2xl">
+                  <ChatInputForm {...composerProps} variant="centered-pill" />
+                </div>
+
+                <div className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label="Gợi ý lệnh nhanh">
+                  {professionMeta.promptChips.map((chip, idx) => {
+                    const ChipIcon = CHIP_ICONS[idx % CHIP_ICONS.length];
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        disabled={isAgentExecuting}
+                        onClick={() => void sendText(chip)}
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-amber-500/40 hover:bg-amber-500/[0.06] active:scale-[0.985] disabled:opacity-45"
+                      >
+                        <ChipIcon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] opacity-85" strokeWidth={1.75} />
+                        <span>{chip}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Mobile Edge-to-Edge Empty Stream */}
+              <div className="flex min-h-0 flex-1 flex-col lg:hidden">
+                <ChatMessageStream
+                  messages={messages}
+                  streamingText={streamingText}
+                  followUpChips={followUpChips}
+                  companionName={displayName}
+                  greeting={professionMeta.greeting}
+                  disabled={isAgentExecuting}
+                  appliedPlanIds={appliedPlanIds}
+                  receiptKey={latestReceipt?.id ?? ''}
+                  onRegenerate={handleRegenerate}
+                  onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
+                  onQuickPrompt={(txt) => void sendText(txt)}
+                  onBatchAddTasks={handleBatchApply}
+                  speakingId={speakingId}
+                  onToggleSpeak={(id, text) => speak(text, id)}
+                />
+              </div>
+            </>
+          ) : (
+            <ChatMessageStream
+              messages={messages}
+              streamingText={streamingText}
+              followUpChips={followUpChips}
+              companionName={displayName}
+              greeting={professionMeta.greeting}
+              disabled={isAgentExecuting}
+              appliedPlanIds={appliedPlanIds}
+              receiptKey={latestReceipt?.id ?? ''}
+              onRegenerate={handleRegenerate}
+              onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
+              onQuickPrompt={(txt) => void sendText(txt)}
+              onBatchAddTasks={handleBatchApply}
+              speakingId={speakingId}
+              onToggleSpeak={(id, text) => speak(text, id)}
+            />
+          )}
+
+          {/* Bottom Composer (pinned on mobile always, pinned on desktop when chat has messages) */}
+          <div className={`${isEmptyStage ? 'lg:hidden' : ''} shrink-0 space-y-2 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:border-t lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:pb-0`}>
+            <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} onViewSchedule={onViewSchedule} />
 
             {showChips ? (
               <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Gợi ý lệnh nhanh">
@@ -232,7 +339,7 @@ export function CompanionChatCard({
                     type="button"
                     disabled={isAgentExecuting}
                     onClick={() => void sendText(chip)}
-                    className="min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
+                    className="min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {chip}
                   </button>
@@ -251,21 +358,7 @@ export function CompanionChatCard({
               </div>
             )}
 
-            <ChatInputForm
-              companionName={displayName}
-              disabled={isAgentExecuting}
-              autoFocusSignal={focusInputSignal}
-              pendingAttachment={pendingAttachment}
-              isParsingFile={isParsingFile}
-              parsingFileName={parsingFileName}
-              attachmentError={attachmentError}
-              onPickFile={(f) => void processSelectedFile(f)}
-              onRemoveAttachment={clearAttachment}
-              onAbort={() => void onAbortAgent()}
-              onNewSession={() => void onCreateSession()}
-              onTypingChange={setIsChatTyping}
-              onSubmitText={sendText}
-            />
+            <ChatInputForm {...composerProps} />
           </div>
         </div>
       </div>

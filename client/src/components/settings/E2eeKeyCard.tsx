@@ -41,7 +41,7 @@ export function E2eeKeyCard({ userId, onKeyUpdated }: { userId: string; onKeyUpd
         <div className="flex items-center gap-2.5">
           <Lock className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.7} />
           <div>
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
               Khóa Mã Hóa Cá Nhân (Zero-Knowledge E2EE)
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
@@ -55,8 +55,8 @@ export function E2eeKeyCard({ userId, onKeyUpdated }: { userId: string; onKeyUpd
         </span>
       </div>
 
-      <form onSubmit={(e) => void handleSave(e)} className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
+      <form onSubmit={(e) => void handleSave(e)} className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative w-full min-w-0 sm:flex-1">
           <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
           <input
             type={showPass ? 'text' : 'password'}
@@ -64,19 +64,27 @@ export function E2eeKeyCard({ userId, onKeyUpdated }: { userId: string; onKeyUpd
             onChange={(e) => setPassphrase(e.target.value)}
             placeholder={hasCustom ? 'Nhập mật khẩu/PIN mới để đổi khóa E2EE...' : 'Đặt mật khẩu/PIN khôi phục E2EE (tối thiểu 6 ký tự)...'}
             data-attr="e2ee-passphrase-input"
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-10 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-12 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
           />
           <button
             type="button"
             onClick={() => setShowPass((v) => !v)}
             aria-label={showPass ? 'Ẩn khóa mã hóa' : 'Hiện khóa mã hóa'}
-            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
 
-        <LuxuryButton type="submit" variant="primary" size="md" loading={saving} disabled={passphrase.trim().length < E2EE_MIN_LENGTH} data-attr="e2ee-save-key-btn">
+        <LuxuryButton
+          type="submit"
+          variant="primary"
+          size="md"
+          loading={saving}
+          disabled={passphrase.trim().length < E2EE_MIN_LENGTH}
+          data-attr="e2ee-save-key-btn"
+          className="min-h-[42px] w-full sm:w-auto"
+        >
           {hasCustom ? 'Đổi Khóa Mã Hóa' : 'Đặt Khóa Mã Hóa'}
         </LuxuryButton>
       </form>

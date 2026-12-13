@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 
@@ -19,6 +19,19 @@ export function BottomSheetModal({
   children,
   maxWidthClass = 'md:max-w-lg',
 }: BottomSheetModalProps) {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -32,7 +45,8 @@ export function BottomSheetModal({
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
+          style={{ zIndex: 999 }}
+          className="fixed inset-0 z-[999] flex items-end justify-center md:items-center md:p-6"
           role="dialog"
           aria-modal="true"
         >
@@ -42,15 +56,16 @@ export function BottomSheetModal({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/25 backdrop-blur-sm"
+            style={{ zIndex: 998 }}
+            className="fixed inset-0 z-[998] bg-black/50 backdrop-blur-sm"
           />
 
           <motion.div
-            initial={{ y: '100%', opacity: 0.85 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0 }}
-            transition={{ type: 'spring', damping: 30, stiffness: 320 }}
-            drag="y"
+            initial={isMobile ? { y: '100%', opacity: 0.9 } : { scale: 0.96, opacity: 0, y: 6 }}
+            animate={isMobile ? { y: 0, opacity: 1 } : { scale: 1, opacity: 1, y: 0 }}
+            exit={isMobile ? { y: '100%', opacity: 0 } : { scale: 0.96, opacity: 0, y: 4 }}
+            transition={{ duration: isMobile ? 0.28 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+            drag={isMobile ? 'y' : false}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0, bottom: 0.4 }}
             onDragEnd={(_e, info) => {
@@ -59,7 +74,9 @@ export function BottomSheetModal({
               }
             }}
             data-lenis-prevent
-            className={`luxury-glass relative z-10 w-full ${maxWidthClass} max-h-[88dvh] overflow-y-auto rounded-t-3xl md:rounded-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl`}
+            onClick={(e) => e.stopPropagation()}
+            style={{ zIndex: 999 }}
+            className={`luxury-glass relative z-[999] w-full ${maxWidthClass} max-h-[88dvh] overflow-y-auto rounded-t-3xl md:rounded-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl`}
           >
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[var(--border-strong)] md:hidden" />
 

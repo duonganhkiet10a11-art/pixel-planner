@@ -1,11 +1,13 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { prisma, getVietnamToday } from '../lib/prisma';
+import { canAccessChatSession, resolveOwnerUid } from '../lib/requestAuth';
 import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../lib/socket';
 import { abortRequestSchema, addPlanTasksSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
 import { executeAgentTool, getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
 import { runAiAgent } from '../services/aiAgentEngine';
 import { ensureDefaultChatSession, autoTitleSessionFromMessage, buildMergedProfile, mapTasksSnapshot, serializeActionReceipt } from '../services/chatSessionService';
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
+import { auditPublicUrl } from '../services/webAuditorService';
 
 export const aiRouter = Router();
 const activeControllers = new Map<string, AbortController>();
@@ -25,9 +27,16 @@ aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction
 aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
-    const requestedSessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
-    const session = await ensureDefaultChatSession(requestedSessionId);
-    const messages = await prisma.chatMessage.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: 'asc' }, take: limit });
+    const requestedSessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId.trim() : '';
+    if (!requestedSessionId) {
+      res.json([]);
+      return;
+    }
+    if (!(await canAccessChatSession(requestedSessionId, req.verifiedUid))) {
+      res.status(403).json({ error: 'Forbidden: you do not own this chat session' });
+      return;
+    }
+    const messages = await prisma.chatMessage.findMany({ where: { sessionId: requestedSessionId }, orderBy: { createdAt: 'asc' }, take: limit });
     res.json(messages);
   } catch (err) { next(err); }
 });
@@ -45,6 +54,7 @@ aiRouter.post('/abort', (req: Request, res: Response, next: NextFunction) => {
 async function executeChatTurn(
   rawBody: unknown,
   controller: AbortController,
+  ownerUid: string,
   hooks?: { onDelta?: (chunk: string) => void; onStage?: (stage: 1 | 2 | 3, label: string) => void }
 ) {
   const parsed = chatRequestSchema.parse(rawBody);
@@ -57,7 +67,7 @@ async function executeChatTurn(
   const today = getVietnamToday();
   const [setting, session] = await Promise.all([
     prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } }),
-    ensureDefaultChatSession(parsed.sessionId),
+    ensureDefaultChatSession(parsed.sessionId, ownerUid),
   ]);
   const activeVibe = parsed.vibe ?? (setting.aiVibe === 'WARM_COACH' ? 'WARM_COACH' : 'CALM_FOCUS');
 
@@ -76,7 +86,7 @@ async function executeChatTurn(
 
   const [recentMessages, todayTasks, userMsgCount] = await Promise.all([
     prisma.chatMessage.findMany({ where: { sessionId: session.id }, orderBy: { createdAt: 'desc' }, take: 6 }),
-    prisma.task.findMany({ where: { dueDate: today }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] }),
+    prisma.task.findMany({ where: { ownerUid, dueDate: today }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] }),
     prisma.chatMessage.count({ where: { sessionId: session.id, role: 'user' } }),
   ]);
 
@@ -91,7 +101,7 @@ async function executeChatTurn(
 
   const agentResult = await runAiAgent({
     userMessage: content,
-    todayTasks: mapTasksSnapshot(parsed.tasksSnapshot, todayTasks, today),
+    todayTasks: mapTasksSnapshot(parsed.tasksSnapshot, todayTasks, today, ownerUid),
     recentMessages: recentMessages.reverse(),
     vibe: activeVibe,
     profile: buildMergedProfile(setting, parsed),
@@ -103,6 +113,7 @@ async function executeChatTurn(
     localOnlyLock: parsed.localOnlyLock ?? Boolean(setting.localOnlyLock),
     attachmentContext: parsed.attachmentContext,
     attachmentName: parsed.attachmentMeta?.fileName,
+    ownerUid,
     signal: controller.signal,
     onDelta: hooks?.onDelta,
     onStage: hooks?.onStage,
@@ -129,15 +140,15 @@ async function executeChatTurn(
     prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } }),
   ]);
 
-  if (userMessage) emitNewAiMessage(userMessage);
-  emitNewAiMessage(assistantMessage);
+  if (userMessage) emitNewAiMessage(userMessage, ownerUid);
+  emitNewAiMessage(assistantMessage, ownerUid);
   if (agentResult.executedActions.length > 0) {
     emitTasksMutated({
       action: 'agent_executed',
       executedActions: agentResult.executedActions,
       agentTrace: agentResult.agentTrace,
       undoAvailable: Boolean(agentResult.undoSnapshotId),
-    });
+    }, ownerUid);
   }
 
   return {
@@ -176,7 +187,8 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
   sendEvent('status', { stage: 1, label: 'Đang phân tích ý định...' });
 
   try {
-    const result = await executeChatTurn(req.body, controller, {
+    const ownerUid = resolveOwnerUid(req);
+    const result = await executeChatTurn(req.body, controller, ownerUid, {
       onStage: (stage, label) => sendEvent('status', { stage, label }),
       onDelta: (delta) => sendEvent('delta', { delta }),
     });
@@ -198,7 +210,8 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
   const onClose = () => { if (!res.writableEnded) controller.abort(); };
   res.on('close', onClose);
   try {
-    const result = await executeChatTurn(req.body, controller);
+    const ownerUid = resolveOwnerUid(req);
+    const result = await executeChatTurn(req.body, controller, ownerUid);
     res.status(201).json(result.payload);
   } catch (err) {
     if ((err as Error).name === 'AbortError') { res.status(499).json({ aborted: true, message: 'Request aborted by user' }); return; }
@@ -211,14 +224,15 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
 
 aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const parsed = autoScheduleSchema.parse(req.body ?? {});
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const targetDate = parsed.dueDate ?? getTodayDate();
-    const ctx: AgentExecutionContext = { today: targetDate, profile: buildMergedProfile(setting, parsed), snapshotId: null, executedActions: [] };
+    const ctx: AgentExecutionContext = { today: targetDate, ownerUid, profile: buildMergedProfile(setting, parsed), snapshotId: null, executedActions: [] };
     const action = await runTimeBlockSchedule(ctx, { dueDate: targetDate });
     const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'tool', detail: `reschedule_tasks: ${action.summary}` }];
-    const tasks = await prisma.task.findMany({ where: { dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
-    if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'auto_schedule', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) });
+    const tasks = await prisma.task.findMany({ where: { ownerUid, dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+    if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'auto_schedule', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) }, ownerUid);
     res.json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
     next(err);
@@ -227,14 +241,15 @@ aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFu
 
 aiRouter.post('/add-plan-tasks', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const parsed = addPlanTasksSchema.parse(req.body ?? {});
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const targetDate = parsed.dueDate ?? getTodayDate();
-    const ctx: AgentExecutionContext = { today: targetDate, profile: buildMergedProfile(setting, {}), snapshotId: null, executedActions: [] };
+    const ctx: AgentExecutionContext = { today: targetDate, ownerUid, profile: buildMergedProfile(setting, {}), snapshotId: null, executedActions: [] };
     const action = await executeAgentTool('create_tasks', { tasks: parsed.tasks }, ctx);
     const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'tool', detail: `create_tasks: ${action.summary}` }];
-    const tasks = await prisma.task.findMany({ where: { dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
-    if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'add_plan_tasks', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) });
+    const tasks = await prisma.task.findMany({ where: { ownerUid, dueDate: targetDate }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+    if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'add_plan_tasks', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) }, ownerUid);
     res.status(201).json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
     next(err);
@@ -246,6 +261,10 @@ aiRouter.patch('/messages/:id/apply-plan', async (req: Request, res: Response, n
     const id = String(req.params.id);
     const msg = await prisma.chatMessage.findUnique({ where: { id } });
     if (!msg) { res.status(404).json({ error: 'Message not found' }); return; }
+    if (!msg.sessionId || !(await canAccessChatSession(msg.sessionId, req.verifiedUid))) {
+      res.status(403).json({ error: 'Forbidden: you do not own this message' });
+      return;
+    }
     let parsed: Record<string, unknown> = {};
     if (msg.actionReceiptJson) {
       try { parsed = JSON.parse(msg.actionReceiptJson) as Record<string, unknown>; } catch { parsed = {}; }
@@ -260,12 +279,13 @@ aiRouter.patch('/messages/:id/apply-plan', async (req: Request, res: Response, n
   }
 });
 
-aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) => {
+aiRouter.post('/undo', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await restoreLatestSnapshot();
+    const ownerUid = resolveOwnerUid(req);
+    const result = await restoreLatestSnapshot(ownerUid);
     const agentTrace: AgentTraceStep[] = [{ step: 1, phase: 'undo', detail: result.restored ? `Restored ${result.snapshotId}` : 'No snapshot' }];
     if (result.restored) {
-      const latestWithReceipt = await prisma.chatMessage.findFirst({ where: { role: 'assistant', actionReceiptJson: { not: null } }, orderBy: { createdAt: 'desc' } });
+      const latestWithReceipt = await prisma.chatMessage.findFirst({ where: { role: 'assistant', actionReceiptJson: { not: null }, session: { userId: ownerUid } }, orderBy: { createdAt: 'desc' } });
       if (latestWithReceipt?.actionReceiptJson) {
         try {
           const parsed = JSON.parse(latestWithReceipt.actionReceiptJson) as Record<string, unknown>;
@@ -277,18 +297,54 @@ aiRouter.post('/undo', async (_req: Request, res: Response, next: NextFunction) 
         executedActions: [{ tool: 'undo', summary: `Đã khôi phục ${result.restoredCount} công việc (${result.actionLabel}).`, affectedTaskIds: result.tasks.map((t) => t.id) }],
         agentTrace,
         undoAvailable: false,
-      });
+      }, ownerUid);
     }
     res.json({ ...result, agentTrace });
   } catch (err) { next(err); }
 });
 
+aiRouter.post('/web-audit', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!rawUrl) {
+      res.status(400).json({ error: 'Vui lòng cung cấp URL hợp lệ để kiểm tra.' });
+      return;
+    }
+    const report = await auditPublicUrl(rawUrl);
+    res.json(report);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Không thể kiểm tra URL này.';
+    if (msg.startsWith('SSRF_BLOCKED:')) {
+      res.status(400).json({ error: msg });
+      return;
+    }
+    next(err);
+  }
+});
+
 aiRouter.delete('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : undefined;
-    const result = await prisma.chatMessage.deleteMany(sessionId ? { where: { sessionId } } : undefined);
-    if (sessionId) await prisma.chatSession.updateMany({ where: { id: sessionId }, data: { title: 'Cuộc trò chuyện mới' } });
-    emitAiMessagesCleared();
+    const ownerUid = resolveOwnerUid(req);
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId.trim() : '';
+    if (sessionId) {
+      if (!(await canAccessChatSession(sessionId, req.verifiedUid))) {
+        res.status(403).json({ error: 'Forbidden: you do not own this chat session' });
+        return;
+      }
+      const result = await prisma.chatMessage.deleteMany({ where: { sessionId } });
+      await prisma.chatSession.updateMany({ where: { id: sessionId }, data: { title: 'Cuộc trò chuyện mới' } });
+      emitAiMessagesCleared(ownerUid);
+      res.json({ deletedCount: result.count });
+      return;
+    }
+
+    const sessionWhere = ownerUid === 'local-guest' ? { OR: [{ userId: ownerUid }, { userId: null }] } : { userId: ownerUid };
+    const owned = await prisma.chatSession.findMany({ where: sessionWhere, select: { id: true } });
+    const ownedIds = owned.map((s) => s.id);
+    const result = ownedIds.length > 0
+      ? await prisma.chatMessage.deleteMany({ where: { sessionId: { in: ownedIds } } })
+      : { count: 0 };
+    emitAiMessagesCleared(ownerUid);
     res.json({ deletedCount: result.count });
   } catch (err) { next(err); }
 });

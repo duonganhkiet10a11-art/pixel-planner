@@ -37,7 +37,7 @@ interface SwNotificationEvent extends SwExtendableEvent {
   notification: { data?: { url?: string }; close(): void };
 }
 
-const CACHE_VERSION = 'pp-shell-v4';
+const CACHE_VERSION = 'pp-shell-v5';
 const SHELL_URLS = [
   '/',
   '/index.html',

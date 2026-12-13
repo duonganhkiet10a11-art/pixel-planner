@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import type { ChatMessage } from '../../types/models';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -46,11 +46,23 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
+  const [showScrollDown, setShowScrollDown] = useState(false);
+
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    const el = scrollContainerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+  };
 
   useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    scrollToBottom('smooth');
   }, [messages.length, messages[messages.length - 1]?.id, streamingText, receiptKey]);
+
+  const handleStreamScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollDown(distFromBottom > 72);
+  };
 
   const handleCopy = (id: string, text: string) => {
     void navigator.clipboard?.writeText(text).then(() => {
@@ -69,7 +81,13 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   const showFollowUps = !disabled && !streamingText && lastMsg?.role === 'assistant' && followUpChips.length > 0;
 
   return (
-    <div ref={scrollContainerRef} data-lenis-prevent className="custom-scrollbar mobile-scroll-touch min-h-0 flex-1 space-y-3.5 overflow-y-auto pb-2 pr-1">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleStreamScroll}
+        data-lenis-prevent
+        className="custom-scrollbar mobile-scroll-touch min-h-0 flex-1 space-y-3.5 overflow-y-auto pb-3 pr-1"
+      >
       {messages.length === 0 && !streamingText && (
         <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-4 text-center">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
@@ -173,6 +191,14 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
+            {(receiptMeta.providerUsed === 'local-fallback' || receiptMeta.providerUsed === 'offline') && (
+              <span
+                data-testid="local-fallback-badge"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]"
+              >
+                ⚡ Chế độ AI Nội Bộ
+              </span>
+            )}
             <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
               <MarkdownMessage content={msg.content} />
             </div>
@@ -258,6 +284,19 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             </button>
           ))}
         </div>
+      )}
+      </div>
+
+      {showScrollDown && (messages.length > 0 || Boolean(streamingText)) && (
+        <button
+          type="button"
+          onClick={() => scrollToBottom('smooth')}
+          data-attr="chat-scroll-bottom"
+          aria-label="Cuộn xuống tin nhắn mới nhất"
+          className="absolute bottom-3 left-1/2 z-20 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--surface-glass-strong)] text-[var(--text-primary)] shadow-md backdrop-blur-md transition-transform hover:scale-105 hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]"
+        >
+          <ArrowDown className="h-4 w-4" strokeWidth={2} />
+        </button>
       )}
     </div>
   );

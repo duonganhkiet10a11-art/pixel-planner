@@ -30,6 +30,7 @@ export interface AgentTraceStep {
 
 export interface AgentExecutionContext {
   today: string;
+  ownerUid?: string;
   userMessage?: string;
   profile: UserProfileContext;
   snapshotId: string | null;
@@ -79,14 +80,26 @@ export async function runTimeBlockSchedule(
   ctx: AgentExecutionContext,
   args: { dueDate?: string; scheduledTime?: string; titles?: string[]; taskIds?: string[] }
 ): Promise<ExecutedAction> {
+  const ownerUid = ctx.ownerUid || 'local-guest';
   const targetDate = args.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(args.dueDate) ? args.dueDate : ctx.today;
   const meta = getProfessionMeta(ctx.profile);
   const startMin = toMinutes(ctx.profile.workStartHour || meta.defaultWorkStartHour);
-  const rawEnd = Math.max(startMin + 60, toMinutes(ctx.profile.workEndHour || meta.defaultWorkEndHour));
+  const parsedEnd = toMinutes(ctx.profile.workEndHour || meta.defaultWorkEndHour);
+  const crossMidnight = parsedEnd < startMin;
+  const toShiftMin = (hhmm: string) => {
+    const m = toMinutes(hhmm);
+    return crossMidnight && m < startMin && m <= parsedEnd + 60 ? m + 1440 : m;
+  };
+  const shiftDateForMinutes = (baseDate: string, absMin: number) => {
+    if (absMin < 1440) return baseDate;
+    const [ty, tm, td] = baseDate.split('-').map(Number);
+    return new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
+  };
+  const rawEnd = parsedEnd > startMin ? parsedEnd : crossMidnight ? parsedEnd + 1440 : startMin + 60;
   const { blocked, hardCutoff } = parseBlockedRanges(ctx.profile.dailyBriefingNote);
   const endMin = hardCutoff && hardCutoff > startMin + 45 ? Math.min(rawEnd, hardCutoff) : rawEnd;
 
-  const pending = await prisma.task.findMany({ where: { dueDate: targetDate, isCompleted: false }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+  const pending = await prisma.task.findMany({ where: { ownerUid, dueDate: targetDate, isCompleted: false }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
   const candidates = args.taskIds?.length || args.titles?.length ? pending.filter((t) => matchesTaskSemantic(t, args.taskIds, args.titles)) : pending;
   if (candidates.length === 0) return { tool: 'reschedule_tasks', summary: 'Không có công việc chờ nào cần chia lịch.', affectedTaskIds: [] };
 
@@ -100,7 +113,7 @@ export async function runTimeBlockSchedule(
   const fixedOccupied: Array<[number, number]> = pending
     .filter((t) => !candidateIds.has(t.id) && isValidTime(t.dueTime))
     .map((t) => {
-      const s = toMinutes(t.dueTime!);
+      const s = toShiftMin(t.dueTime!);
       return [s, s + inferTaskDuration(t.title, t.description, baseBlock)] as [number, number];
     });
 
@@ -124,7 +137,8 @@ export async function runTimeBlockSchedule(
       const startHint = explicitTargetMin !== null ? explicitTargetMin : resolveEnergyCursor(toSchedule[i].priority, peakStart, peakEnd, startMin, endMin, taskDur);
       const slot = findFreeTimeSlot(startHint, taskDur, blocked, fixedOccupied, gap, startMin, endMin);
       const dueTime = fromMinutes(slot);
-      await tx.task.update({ where: { id: toSchedule[i].id }, data: { dueTime, reminderAt: buildVietnamReminderDate(targetDate, dueTime), orderIndex: i } });
+      const reminderDate = shiftDateForMinutes(targetDate, slot);
+      await tx.task.update({ where: { id: toSchedule[i].id }, data: { dueTime, reminderAt: buildVietnamReminderDate(reminderDate, dueTime), orderIndex: i } });
       fixedOccupied.push([slot, slot + taskDur]);
       slots.push({ id: toSchedule[i].id, title: toSchedule[i].title, dueTime });
     }
@@ -142,9 +156,21 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
     if (items.length === 0) return { tool: 'create_tasks', summary: 'Không có task hợp lệ để tạo.', affectedTaskIds: [] };
     await ensureSnapshot(ctx, 'create_tasks');
 
+    const ownerUid = ctx.ownerUid || 'local-guest';
     const meta = getProfessionMeta(ctx.profile);
     const startMin = toMinutes(ctx.profile.workStartHour || meta.defaultWorkStartHour);
-    const endMin = Math.max(startMin + 60, toMinutes(ctx.profile.workEndHour || meta.defaultWorkEndHour));
+    const parsedEnd = toMinutes(ctx.profile.workEndHour || meta.defaultWorkEndHour);
+    const crossMidnight = parsedEnd < startMin;
+    const toShiftMin = (hhmm: string) => {
+      const m = toMinutes(hhmm);
+      return crossMidnight && m < startMin && m <= parsedEnd + 60 ? m + 1440 : m;
+    };
+    const shiftDateForMinutes = (baseDate: string, absMin: number) => {
+      if (absMin < 1440) return baseDate;
+      const [ty, tm, td] = baseDate.split('-').map(Number);
+      return new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
+    };
+    const endMin = parsedEnd > startMin ? parsedEnd : crossMidnight ? parsedEnd + 1440 : startMin + 60;
     const { blocked } = parseBlockedRanges(ctx.profile.dailyBriefingNote);
     const { block, gap } = resolveCadence(ctx.profile, meta.defaultBlockMinutes, meta.defaultBreakMinutes);
     const [peakStart, peakEnd] = getEnergyPeakWindow(ctx.profile.energyPeak, startMin, endMin);
@@ -152,10 +178,10 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
     const getDateState = async (d: string) => {
       const cached = dateState.get(d);
       if (cached) return cached;
-      const existing = await prisma.task.findMany({ where: { dueDate: d, isCompleted: false }, orderBy: [{ orderIndex: 'asc' }] });
+      const existing = await prisma.task.findMany({ where: { ownerUid, dueDate: d, isCompleted: false }, orderBy: [{ orderIndex: 'asc' }] });
       const occupied: Array<[number, number]> = existing
         .filter((t) => isValidTime(t.dueTime))
-        .map((t) => { const s = toMinutes(t.dueTime!); return [s, s + inferTaskDuration(t.title, t.description, block)] as [number, number]; });
+        .map((t) => { const s = toShiftMin(t.dueTime!); return [s, s + inferTaskDuration(t.title, t.description, block)] as [number, number]; });
       const availMin = computeAvailableMinutes(startMin, endMin, blocked, []);
       const st = { existing, occupied, maxOrder: existing.reduce((m, t) => Math.max(m, t.orderIndex), -1), availMin };
       dateState.set(d, st);
@@ -185,40 +211,42 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
 
       let slotMin: number;
       if (hasFixedTime && (Boolean(item.fixed) || isReschedule || /họp|meeting|hẹn|khám|hội chẩn|chốt|ca trực|đột xuất/i.test(title))) {
-        slotMin = toMinutes(rawTime);
-        const colliding = st.existing.filter((t) => t.id !== existingMatch?.id && isValidTime(t.dueTime) && toMinutes(t.dueTime!) < slotMin + taskDur && toMinutes(t.dueTime!) + inferTaskDuration(t.title, t.description, block) > slotMin);
-        st.occupied = st.occupied.filter(([s]) => !colliding.some((c) => toMinutes(c.dueTime!) === s));
+        slotMin = toShiftMin(rawTime);
+        const colliding = st.existing.filter((t) => t.id !== existingMatch?.id && isValidTime(t.dueTime) && toShiftMin(t.dueTime!) < slotMin + taskDur && toShiftMin(t.dueTime!) + inferTaskDuration(t.title, t.description, block) > slotMin);
+        st.occupied = st.occupied.filter(([s]) => !colliding.some((c) => toShiftMin(c.dueTime!) === s));
         st.occupied.push([slotMin, slotMin + taskDur]);
         for (const col of colliding) {
           const colDur = inferTaskDuration(col.title, col.description, block);
           const nextMin = findFreeTimeSlot(startMin, colDur, blocked, st.occupied, gap, startMin, endMin);
           const nextTime = fromMinutes(nextMin);
-          await prisma.task.update({ where: { id: col.id }, data: { dueTime: nextTime, reminderAt: buildVietnamReminderDate(dueDate, nextTime) } });
+          const nextRemDate = shiftDateForMinutes(dueDate, nextMin);
+          await prisma.task.update({ where: { id: col.id }, data: { dueTime: nextTime, reminderAt: buildVietnamReminderDate(nextRemDate, nextTime) } });
           col.dueTime = nextTime;
           st.occupied.push([nextMin, nextMin + colDur]);
           shiftedSummaries.push(`${col.title}→${nextTime}`);
         }
       } else {
-        const hint = hasFixedTime ? toMinutes(rawTime) : resolveEnergyCursor(priority, peakStart, peakEnd, startMin, endMin, taskDur);
+        const hint = hasFixedTime ? toShiftMin(rawTime) : resolveEnergyCursor(priority, peakStart, peakEnd, startMin, endMin, taskDur);
         slotMin = hasFixedTime
-          ? findFreeTimeSlot(hint, taskDur, [], st.occupied, gap)
+          ? findFreeTimeSlot(hint, taskDur, [], st.occupied, gap, startMin, endMin)
           : findFreeTimeSlot(hint, taskDur, blocked, st.occupied, gap, startMin, endMin);
         st.occupied.push([slotMin, slotMin + taskDur]);
       }
 
       const dueTime = fromMinutes(slotMin);
+      const effectiveDate = shiftDateForMinutes(dueDate, slotMin);
       const labels = Array.isArray(item.labels) && item.labels.length > 0 ? item.labels.map(String) : inferred.labels;
       const durTag = taskDur !== block ? ` [${taskDur}p]` : '';
       const description = typeof item.description === 'string' && item.description.trim() ? `${item.description.trim()}${durTag} [${labels.join(' · ')}]` : `${durTag ? `${durTag.trim()} ` : ''}[${labels.join(' · ')}]`;
       const category = (['WORK', 'STUDY', 'HEALTH', 'PERSONAL'].includes(String(item.category)) ? String(item.category) : inferred.category) as TaskCategoryType;
       if (existingMatch) {
-        const updated = await prisma.task.update({ where: { id: existingMatch.id }, data: { dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), priority } });
+        const updated = await prisma.task.update({ where: { id: existingMatch.id }, data: { dueDate: effectiveDate, dueTime, reminderAt: buildVietnamReminderDate(effectiveDate, dueTime), priority } });
         existingMatch.dueTime = dueTime;
         createdIds.push(updated.id);
         movedTitles.push(`${updated.title}→${dueTime}`);
       } else {
         st.maxOrder += 1;
-        const task = await prisma.task.create({ data: { title, description, category, priority, dueDate, dueTime, reminderAt: buildVietnamReminderDate(dueDate, dueTime), orderIndex: st.maxOrder } });
+        const task = await prisma.task.create({ data: { ownerUid, title, description, category, priority, dueDate: effectiveDate, dueTime, reminderAt: buildVietnamReminderDate(effectiveDate, dueTime), orderIndex: st.maxOrder } });
         st.existing.push(task);
         createdIds.push(task.id);
         createdTitles.push(`${task.title} (${dueTime})`);
@@ -238,25 +266,27 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
   }
 
   if (name === 'complete_tasks' || name === 'delete_tasks') {
+    const ownerUid = ctx.ownerUid || 'local-guest';
     const args = rawArgs as { query?: string; titles?: string[]; taskIds?: string[]; dueDate?: string };
-    const pool = await prisma.task.findMany({ where: { ...(args.dueDate ? { dueDate: args.dueDate } : {}), ...(name === 'complete_tasks' ? { isCompleted: false } : {}) } });
+    const pool = await prisma.task.findMany({ where: { ownerUid, ...(args.dueDate ? { dueDate: args.dueDate } : {}), ...(name === 'complete_tasks' ? { isCompleted: false } : {}) } });
     const matched = pool.filter((t) => matchesTaskSemantic(t, args.taskIds, args.titles, args.query));
     if (matched.length === 0) return { tool: name, summary: 'Không tìm thấy công việc khớp yêu cầu.', affectedTaskIds: [] };
     await ensureSnapshot(ctx, name);
     const ids = matched.map((t) => t.id);
-    if (name === 'complete_tasks') await prisma.task.updateMany({ where: { id: { in: ids } }, data: { isCompleted: true, completedAt: new Date() } });
-    else await prisma.task.deleteMany({ where: { id: { in: ids } } });
+    if (name === 'complete_tasks') await prisma.task.updateMany({ where: { id: { in: ids }, ownerUid }, data: { isCompleted: true, completedAt: new Date() } });
+    else await prisma.task.deleteMany({ where: { id: { in: ids }, ownerUid } });
     const action: ExecutedAction = { tool: name, summary: `${name === 'complete_tasks' ? 'Đã hoàn thành' : 'Đã xóa'} ${ids.length} việc: ${matched.map((m) => m.title).join(', ')}`, affectedTaskIds: ids };
     ctx.executedActions.push(action);
     return action;
   }
   if (name === 'clear_completed') {
+    const ownerUid = ctx.ownerUid || 'local-guest';
     const dueDate = typeof rawArgs.dueDate === 'string' ? rawArgs.dueDate : undefined;
-    const completed = await prisma.task.findMany({ where: { isCompleted: true, ...(dueDate ? { dueDate } : {}) } });
+    const completed = await prisma.task.findMany({ where: { ownerUid, isCompleted: true, ...(dueDate ? { dueDate } : {}) } });
     if (completed.length === 0) return { tool: 'clear_completed', summary: 'Không có việc đã hoàn thành để dọn.', affectedTaskIds: [] };
     await ensureSnapshot(ctx, 'clear_completed');
     const ids = completed.map((t) => t.id);
-    await prisma.task.deleteMany({ where: { id: { in: ids } } });
+    await prisma.task.deleteMany({ where: { id: { in: ids }, ownerUid } });
     const action: ExecutedAction = { tool: 'clear_completed', summary: `Đã dọn sạch ${ids.length} việc đã hoàn thành.`, affectedTaskIds: ids };
     ctx.executedActions.push(action);
     return action;

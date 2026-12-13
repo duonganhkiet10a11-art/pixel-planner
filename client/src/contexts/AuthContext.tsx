@@ -21,6 +21,7 @@ import {
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
 import { apiFetch } from '../lib/api';
+import { reconnectAuthenticatedSocket } from '../lib/socket';
 import { readApiError } from '../lib/apiErrors';
 import { identifyAnalyticsUser, resetAnalyticsUser } from '../utils/analytics';
 
@@ -93,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(safetyTimer);
         setUser(nextUser);
         setIsAuthInitializing(false);
+        reconnectAuthenticatedSocket();
         if (nextUser) {
           identifyAnalyticsUser(nextUser.uid, { email: nextUser.email, displayName: nextUser.displayName });
           void apiFetch('/api/account/status')

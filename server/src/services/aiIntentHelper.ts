@@ -54,10 +54,11 @@ export function classifyChatIntent(
   const lower = userMessage.trim().toLowerCase();
   if (detectDirectMutationCommand(lower)) return { intent: 'schedule_action', subType: 'direct_mutate' };
 
+  const isKnowledgeIntro = /^(?:chia\s+sẻ(?:\s+về)?|nhắc\s+lại)\b/i.test(lower);
   const hasExplicitScheduleVerb =
     /\b(?:xếp|sắp\s*xếp|chia|lên)\s+(?:lại\s+)?(?:giúp|cho|hộ)?\s*(?:mình|tôi|em|anh|chị|bạn)?\s*(?:\d+\s*)?(?:lịch|việc|đầu\s+việc|task|công\s+việc|phiên|khung\s+giờ|buổi)\b/i.test(lower)
     || /\b(?:tạo|thêm|chèn|bổ\s+sung|nhắc)\s+(?:gấp\s+)?(?:giúp|cho|hộ|vào)?\s*(?:mình|tôi|em|anh|chị|bạn)?\s*(?:\d+\s*)?(?:việc|đầu\s+việc|task|công\s+việc|cuộc\s+họp|lịch|phiên)\b/i.test(lower)
-    || /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|dời|chuyển|chèn|nhắc)\b/i.test(lower)
+    || (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|dời|chuyển|chèn|nhắc)\b/i.test(lower))
     || /\b(?:dời|chuyển|đổi\s*giờ)\s+(?:lịch|việc|task|công\s+việc|[\p{L}\d\s]{2,40}?)\s+(?:sang|tới|đến|vào|lúc)\s+\d{1,2}[:hg]\d{0,2}/iu.test(lower)
     || /\b(?:đưa\s+vào\s+lịch|vào\s+khung\s+giờ\s+vàng|time-?block)\b/i.test(lower);
 

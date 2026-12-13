@@ -4,27 +4,31 @@ import type { UserProfileContext } from './professionRegistry';
 
 const DEFAULT_TITLE = 'Cuộc trò chuyện mới';
 
-export async function ensureDefaultChatSession(preferredId?: string | null) {
+export async function ensureDefaultChatSession(preferredId?: string | null, ownerUid = 'local-guest') {
+  const isOwner = (uid?: string | null) => uid === ownerUid || (ownerUid === 'local-guest' && uid === null);
   if (preferredId?.trim()) {
     const found = await prisma.chatSession.findUnique({
       where: { id: preferredId.trim() },
     });
-    if (found) return found;
+    if (found && isOwner(found.userId)) return found;
   }
 
   const latest = await prisma.chatSession.findFirst({
+    where: ownerUid === 'local-guest' ? { OR: [{ userId: ownerUid }, { userId: null }] } : { userId: ownerUid },
     orderBy: { updatedAt: 'desc' },
   });
   if (latest) return latest;
 
   const created = await prisma.chatSession.create({
-    data: { title: DEFAULT_TITLE },
+    data: { title: DEFAULT_TITLE, userId: ownerUid },
   });
 
-  await prisma.chatMessage.updateMany({
-    where: { sessionId: null },
-    data: { sessionId: created.id },
-  });
+  if (ownerUid === 'local-guest') {
+    await prisma.chatMessage.updateMany({
+      where: { sessionId: null },
+      data: { sessionId: created.id },
+    });
+  }
 
   return created;
 }
@@ -88,17 +92,20 @@ export function buildMergedProfile(
     workStartHour: overrides.workStartHour ?? setting.workStartHour,
     workEndHour: overrides.workEndHour ?? setting.workEndHour,
     dailyFocusGoal: overrides.dailyFocusGoal ?? setting.dailyFocusGoal,
+    styleProfile: overrides.styleProfile ?? null,
   };
 }
 
 export function mapTasksSnapshot(
   snapshot: Array<{ title: string; category: string; priority: string; isCompleted: boolean; dueTime?: string | null }> | undefined,
   fallbackTasks: Task[],
-  today: string
+  today: string,
+  ownerUid = 'local-guest'
 ): Task[] {
   if (!snapshot?.length) return fallbackTasks;
   return snapshot.map((t, idx) => ({
     id: `snap-${idx}`,
+    ownerUid,
     title: t.title,
     description: null,
     category: t.category,

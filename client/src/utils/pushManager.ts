@@ -56,8 +56,42 @@ export function isPushSupported(): boolean {
 
 export async function getCurrentPushSubscription(): Promise<PushSubscription | null> {
   if (!isPushSupported()) return null;
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
+  try {
+    const reg = await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (!reg) return null;
+    return await reg.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
+export async function showLocalBrowserNotification(title: string, body: string): Promise<void> {
+  if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 1000)),
+      ]);
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, {
+          body,
+          icon: '/icons/icon-192.png?v=4',
+          badge: '/icons/icon-192.png?v=4',
+          tag: 'pixel-planner-nudge',
+        });
+        return;
+      }
+    }
+    new Notification(title, { body, icon: '/icons/icon-192.png?v=4' });
+  } catch {
+    // Ignore restricted Notification constructor on iOS Safari outside standalone
+  }
 }
 
 export async function subscribeToPush(): Promise<PushSubscription> {
@@ -111,7 +145,12 @@ export async function unsubscribeFromPush(): Promise<void> {
   await sub.unsubscribe();
 }
 
-export async function sendTestPushNotification(): Promise<void> {
+export async function sendTestPushNotification(): Promise<{ sent?: number; title?: string; body?: string }> {
   const res = await apiFetch('/api/push/test', { method: 'POST' });
   if (!res.ok) throw new Error('Gửi thông báo thử thất bại.');
+  const data = (await res.json().catch(() => ({}))) as { sent?: number; title?: string; body?: string };
+  if (data.title && data.body) {
+    void showLocalBrowserNotification(data.title, data.body);
+  }
+  return data;
 }

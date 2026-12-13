@@ -12,8 +12,18 @@ export interface PaletteActions {
 }
 
 /** Global Ctrl/Cmd + K command palette (works from any focus target). */
-export function CommandPaletteHost({ actions }: { actions: PaletteActions }) {
+export function CommandPaletteHost({
+  actions,
+  openSignal = 0,
+}: {
+  actions: PaletteActions;
+  openSignal?: number;
+}) {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (openSignal > 0) setOpen(true);
+  }, [openSignal]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

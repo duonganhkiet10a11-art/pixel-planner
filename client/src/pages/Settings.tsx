@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import type { UserSetting } from '../types/models';
 import { AiConfigCard } from '../components/settings/AiConfigCard';
@@ -11,14 +11,20 @@ import { SettingsShell, type SettingsTabId } from '../components/settings/Settin
 
 export interface SettingsPageProps {
   settings: UserSetting;
+  requestedTab?: SettingsTabId;
+  requestedTabSeq?: number;
   onUpdate: (patch: Partial<UserSetting>) => Promise<void>;
   onSyncAll: () => Promise<void>;
   onOpenLanding?: () => void;
 }
 
-export function Settings({ settings, onUpdate, onSyncAll, onOpenLanding }: SettingsPageProps) {
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('profile');
+export function Settings({ settings, requestedTab, requestedTabSeq = 0, onUpdate, onSyncAll, onOpenLanding }: SettingsPageProps) {
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(requestedTab ?? 'profile');
   const { user } = useAuth();
+
+  useEffect(() => {
+    if (requestedTab && requestedTabSeq > 0) setActiveTab(requestedTab);
+  }, [requestedTab, requestedTabSeq]);
 
   return (
     <SettingsShell
@@ -30,7 +36,15 @@ export function Settings({ settings, onUpdate, onSyncAll, onOpenLanding }: Setti
       {activeTab === 'profile' && <ProfilePreferencesTab settings={settings} onUpdate={onUpdate} />}
       {activeTab === 'ai' && <AiConfigCard settings={settings} onUpdate={onUpdate} />}
       {activeTab === 'security' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          <div className="space-y-1">
+            <h1 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
+              Bảo mật &amp; Tài khoản
+            </h1>
+            <p className="text-xs text-[var(--text-muted)] sm:text-sm">
+              Bảo vệ dữ liệu, quản lý thiết bị và kiểm soát tài khoản của bạn.
+            </p>
+          </div>
           <E2eeKeyCard userId={user?.uid || 'guest'} onKeyUpdated={() => void onSyncAll()} />
           <SecurityAccountTab
             onSyncAll={onSyncAll}

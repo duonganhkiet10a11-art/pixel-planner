@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MoonStar, Plus } from 'lucide-react';
 import type { Task, TaskCategory } from '../../types/models';
-import { addDaysToDate, parseMinutes } from '../../utils/timeScheduleUtils';
+import {
+  addDaysToDate,
+  buildTimelineHourSlots,
+  getShiftBadgeLabel,
+  isCrossMidnightShift,
+  toShiftRelativeMinutes,
+} from '../../utils/timeScheduleUtils';
 
 interface WeeklyPlannerViewProps {
   todayDate: string;
   tasks: Task[];
+  workStartHour?: string;
+  workEndHour?: string;
   onEdit: (task: Task) => void;
   onFocusTask: (task: Task) => void;
   onQuickCreateDate?: (date: string) => void;
 }
-
-const WEEK_HOURS = Array.from({ length: 15 }, (_, i) => i + 7); // 07:00 -> 21:00
 
 const TONE_CARD: Record<TaskCategory, string> = {
   WORK: 'border-[#F2CFC0] bg-[#FFF0EB] text-[#1F1B18]',
@@ -36,11 +42,16 @@ function fmtShortDay(dateStr: string): string {
 export function WeeklyPlannerView({
   todayDate,
   tasks,
+  workStartHour = '09:00',
+  workEndHour = '18:00',
   onEdit,
   onFocusTask,
   onQuickCreateDate,
 }: WeeklyPlannerViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
+  const hourSlots = useMemo(() => buildTimelineHourSlots(workStartHour, workEndHour), [workStartHour, workEndHour]);
+  const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
+  const shiftLabel = getShiftBadgeLabel(workStartHour, workEndHour);
 
   const mondayDate = useMemo(() => {
     const baseMon = getMondayOfDate(todayDate);
@@ -76,6 +87,9 @@ export function WeeklyPlannerView({
             <ChevronLeft className="h-4 w-4" />
           </button>
           <h2 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">{rangeTitle}</h2>
+          <span className="hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex">
+            {shiftLabel}
+          </span>
           <button
             type="button"
             onClick={() => setWeekOffset((w) => w + 1)}
@@ -109,7 +123,10 @@ export function WeeklyPlannerView({
 
       <div className="overflow-x-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60">
         <div className="min-w-[920px]">
-          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+          <div
+            className="grid border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+            style={{ gridTemplateColumns: '68px repeat(7, minmax(0, 1fr))' }}
+          >
             <div className="flex items-center justify-center py-3 text-[11px] font-semibold text-[var(--text-muted)]">
               Giờ
             </div>
@@ -129,69 +146,83 @@ export function WeeklyPlannerView({
           </div>
 
           <div className="divide-y divide-[var(--border-hairline)]">
-            {WEEK_HOURS.map((hour) => {
-              const slotStart = hour * 60;
+            {hourSlots.map((slot) => {
+              const slotStart = slot.offsetMinutes;
               const slotEnd = slotStart + 60;
               return (
-                <div key={hour} className="grid min-h-[56px] grid-cols-[64px_repeat(7,minmax(0,1fr))]">
-                  <div className="font-mono-num flex items-start justify-center pt-2 text-[11px] font-medium text-[var(--text-muted)]">
-                    {String(hour).padStart(2, '0')}:00
-                  </div>
-                  {days.map((d) => {
-                    const cellTasks = tasks.filter((t) => {
-                      if (t.dueDate !== d.date) return false;
-                      const m = parseMinutes(t.dueTime);
-                      return m !== null && m >= slotStart && m < slotEnd;
-                    });
-                    return (
-                      <div
-                        key={d.date}
-                        className={`space-y-1 border-l border-[var(--border-hairline)] p-1 ${
-                          d.isToday ? 'bg-[var(--accent-soft)]/50' : 'bg-[var(--bg-surface)]/75'
-                        }`}
-                      >
-                        {hour === 12 && cellTasks.length === 0 ? (
-                          <div className="rounded-lg bg-[var(--surface-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-muted)]">
-                            12:00 – 13:00 Ăn trưa
-                          </div>
-                        ) : (
-                          cellTasks.map((task) => (
-                            <div
-                              key={task.id}
-                              onClick={() => onEdit(task)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => { if (e.key === 'Enter') onEdit(task); }}
-                              className={`cursor-pointer rounded-xl border px-2 py-1.5 text-left transition-shadow hover:shadow-xs ${
-                                TONE_CARD[task.category] ?? TONE_CARD.WORK
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-1">
-                                <span className="font-mono-num text-[10px] font-semibold text-[var(--text-muted)]">
-                                  {task.dueTime}
-                                </span>
-                                {!task.isCompleted && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      onFocusTask(task);
-                                    }}
-                                    className="rounded px-1 text-[9px] font-bold text-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
-                                  >
-                                    ▶
-                                  </button>
-                                )}
-                              </div>
-                              <div className={`line-clamp-2 text-[11px] font-semibold leading-snug ${task.isCompleted ? 'line-through opacity-60' : ''}`}>
-                                {task.title}
-                              </div>
+                <div key={`${slot.hour}-${slot.isNextDay ? 'next' : 'cur'}`}>
+                  {slot.isMidnightBoundary && (
+                    <div className="flex items-center gap-2 border-y border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-1.5 text-[11px] font-bold text-[var(--accent-primary)]">
+                      <MoonStar className="h-3.5 w-3.5 shrink-0" />
+                      <span className="font-mono-num">00:00 · Ngày kế tiếp</span>
+                    </div>
+                  )}
+                  <div
+                    className="grid min-h-[56px]"
+                    style={{ gridTemplateColumns: '68px repeat(7, minmax(0, 1fr))' }}
+                  >
+                    <div className="font-mono-num flex flex-col items-center justify-start pt-2 text-[11px] font-medium text-[var(--text-muted)]">
+                      <span>{slot.label}</span>
+                      {crossMidnight && slot.isNextDay && (
+                        <span className="text-[9px] text-[var(--accent-primary)]">+1d</span>
+                      )}
+                    </div>
+                    {days.map((d) => {
+                      const cellTasks = tasks.filter((t) => {
+                        if (t.dueDate !== d.date) return false;
+                        const m = toShiftRelativeMinutes(t.dueTime, workStartHour, workEndHour);
+                        return m !== null && m >= slotStart && m < slotEnd;
+                      });
+                      return (
+                        <div
+                          key={d.date}
+                          className={`space-y-1 border-l border-[var(--border-hairline)] p-1 ${
+                            d.isToday ? 'bg-[var(--accent-soft)]/50' : 'bg-[var(--bg-surface)]/75'
+                          }`}
+                        >
+                          {!crossMidnight && slot.hour === 12 && cellTasks.length === 0 ? (
+                            <div className="rounded-lg bg-[var(--surface-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-muted)]">
+                              12:00 – 13:00 Ăn trưa
                             </div>
-                          ))
-                        )}
-                      </div>
-                    );
-                  })}
+                          ) : (
+                            cellTasks.map((task) => (
+                              <div
+                                key={task.id}
+                                onClick={() => onEdit(task)}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => { if (e.key === 'Enter') onEdit(task); }}
+                                className={`cursor-pointer rounded-xl border px-2 py-1.5 text-left transition-shadow hover:shadow-xs ${
+                                  TONE_CARD[task.category] ?? TONE_CARD.WORK
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="font-mono-num text-[10px] font-semibold text-[var(--text-muted)]">
+                                    {task.dueTime}
+                                  </span>
+                                  {!task.isCompleted && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        onFocusTask(task);
+                                      }}
+                                      className="rounded px-1 text-[9px] font-bold text-[var(--accent-primary)] hover:bg-[var(--bg-surface)]"
+                                    >
+                                      ▶
+                                    </button>
+                                  )}
+                                </div>
+                                <div className={`line-clamp-2 text-[11px] font-semibold leading-snug ${task.isCompleted ? 'line-through opacity-60' : ''}`}>
+                                  {task.title}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })}

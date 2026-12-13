@@ -1,7 +1,16 @@
 import { useState } from 'react';
-import { Calendar, Check, MoreHorizontal, Pencil, Play, Plus, Sun, Trash2, Utensils } from 'lucide-react';
+import { Calendar, Check, MoonStar, MoreHorizontal, Pencil, Play, Plus, Sun, Trash2, Utensils } from 'lucide-react';
 import type { BreakPreference, EnergyPeak, Task, TaskCategory } from '../../types/models';
-import { getCadenceMinutes, getGoldenHourRange, parseMinutes, parseRestWindows } from '../../utils/timeScheduleUtils';
+import {
+  computeShiftDurationHours,
+  formatMinutes,
+  getCadenceMinutes,
+  getGoldenHourRange,
+  isCrossMidnightShift,
+  parseMinutes,
+  parseRestWindows,
+  toShiftRelativeMinutes,
+} from '../../utils/timeScheduleUtils';
 
 interface MobileWorkspaceViewProps {
   selectedDate: string;
@@ -58,12 +67,13 @@ export function MobileWorkspaceView({
   onDismissSamples,
 }: MobileWorkspaceViewProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
   const { focus } = getCadenceMinutes(breakPreference);
-  const golden = getGoldenHourRange(energyPeak);
-  const restWindows = parseRestWindows(dailyBriefingNote);
+  const golden = getGoldenHourRange(energyPeak, workStartHour, workEndHour);
+  const restWindows = parseRestWindows(dailyBriefingNote, workStartHour, workEndHour);
   const totalMin = tasks.reduce((acc, t) => acc + parseDurationMin(t, focus), 0);
   const estHours = Math.round((totalMin / 60) * 10) / 10;
-  const availHours = Math.max(1, Math.round(((parseMinutes(workEndHour) ?? 1080) - (parseMinutes(workStartHour) ?? 540)) / 60 * 10) / 10);
+  const availHours = computeShiftDurationHours(workStartHour, workEndHour);
   const pct = Math.min(100, Math.round((estHours / availHours) * 100));
   const remainHours = Math.max(0, Math.round((availHours - estHours) * 10) / 10);
 
@@ -71,8 +81,13 @@ export function MobileWorkspaceView({
     timeZone: 'Asia/Ho_Chi_Minh', weekday: 'short', day: 'numeric', month: 'short',
   }).format(new Date(`${selectedDate}T12:00:00+07:00`));
 
-  const sortedTasks = [...tasks].sort((a, b) => (a.dueTime ?? '23:59').localeCompare(b.dueTime ?? '23:59'));
-  const lunchRest = restWindows.find((r) => r.start >= 660 && r.end <= 900);
+  const sortedTasks = [...tasks].sort((a, b) => {
+    const ma = toShiftRelativeMinutes(a.dueTime, workStartHour, workEndHour) ?? 9999;
+    const mb = toShiftRelativeMinutes(b.dueTime, workStartHour, workEndHour) ?? 9999;
+    return ma - mb;
+  });
+  const lunchRest = restWindows[0];
+  let shownMidnightDivider = false;
 
   return (
     <div className="space-y-3 md:hidden" data-attr="mobile-workspace-view">
@@ -128,20 +143,29 @@ export function MobileWorkspaceView({
       <div className="space-y-2.5">
         {sortedTasks.map((task) => {
           const m = parseMinutes(task.dueTime);
+          const shiftMin = toShiftRelativeMinutes(task.dueTime, workStartHour, workEndHour);
+          const needsMidnightHeader =
+            crossMidnight && !shownMidnightDivider && shiftMin !== null && shiftMin >= 1440;
+          if (needsMidnightHeader) shownMidnightDivider = true;
           const durMin = parseDurationMin(task, focus);
-          const endMin = m !== null ? Math.min(23 * 60 + 55, m + durMin) : null;
-          const endStr = endMin !== null ? `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}` : '';
-          const isGolden = m !== null && m >= golden.start && m <= golden.end;
+          const endStr = m !== null ? formatMinutes(m + durMin) : '';
+          const isGolden = shiftMin !== null && shiftMin >= golden.start && shiftMin <= golden.end;
           const tags = parseTags(task);
           const menuOpen = openMenuId === task.id;
 
           return (
-            <div
-              key={task.id}
-              className={`relative rounded-3xl border p-4 shadow-[0_8px_22px_-12px_rgba(31,27,24,0.08)] ${
-                isGolden ? 'border-[var(--accent-border)] border-l-4 border-l-[var(--accent-primary)] bg-[var(--accent-soft)]' : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
-              }`}
-            >
+            <div key={task.id} className="space-y-2.5">
+              {needsMidnightHeader && (
+                <div className="flex items-center gap-2 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-[11px] font-bold text-[var(--accent-primary)]">
+                  <MoonStar className="h-3.5 w-3.5 shrink-0" />
+                  <span className="font-mono-num">00:00 · Ngày kế tiếp</span>
+                </div>
+              )}
+              <div
+                className={`relative rounded-3xl border p-4 shadow-[0_8px_22px_-12px_rgba(31,27,24,0.08)] ${
+                  isGolden ? 'border-[var(--accent-border)] border-l-4 border-l-[var(--accent-primary)] bg-[var(--accent-soft)]' : 'border-[var(--border-hairline)] bg-[var(--bg-surface)]'
+                }`}
+              >
               <div className="flex items-start gap-3">
                 <div className={`font-mono-num w-12 shrink-0 pt-0.5 text-center text-xs font-bold leading-relaxed ${isGolden ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'}`}>
                   <div>{task.dueTime || '--:--'}</div>
@@ -150,8 +174,8 @@ export function MobileWorkspaceView({
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-sm font-bold ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
+                  <div className="flex flex-wrap items-start gap-1.5">
+                    <span className={`min-w-0 flex-1 break-words line-clamp-2 pr-2 text-sm font-bold ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
                       {task.title}
                     </span>
                     {isGolden && (
@@ -199,6 +223,7 @@ export function MobileWorkspaceView({
                 </div>
               </div>
             </div>
+            </div>
           );
         })}
 
@@ -206,14 +231,18 @@ export function MobileWorkspaceView({
           <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_8px_22px_-12px_rgba(31,27,24,0.06)]">
             <div className="flex items-start gap-3">
               <div className="font-mono-num w-12 shrink-0 text-center text-xs font-bold text-[var(--text-primary)]">
-                <div>12:00</div><div className="text-[10px] font-normal text-[var(--text-muted)]">–</div><div>13:30</div>
+                <div>{formatMinutes(lunchRest.start)}</div>
+                <div className="text-[10px] font-normal text-[var(--text-muted)]">–</div>
+                <div>{formatMinutes(lunchRest.end)}</div>
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
                   <Utensils className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                  <span>Nghỉ trưa</span>
+                  <span>{crossMidnight ? 'Nghỉ giữa ca' : 'Nghỉ trưa'}</span>
                 </div>
-                <div className="text-xs text-[var(--text-muted)]">Ăn uống, nghỉ ngơi, nạp năng lượng</div>
+                <div className="text-xs text-[var(--text-muted)]">
+                  {crossMidnight ? 'Thư giãn mắt, uống nước, nạp năng lượng' : 'Ăn uống, nghỉ ngơi, nạp năng lượng'}
+                </div>
               </div>
             </div>
           </div>

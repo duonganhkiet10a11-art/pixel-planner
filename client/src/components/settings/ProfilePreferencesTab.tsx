@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import type { UserSetting } from '../../types/models';
 import { BentoCard, LuxuryButton } from '../ui';
 import { ProfessionProfileCard } from './ProfessionProfileCard';
+import { SettingsRow } from './SettingsAccordion';
 import { ThemeSoundCard } from './ThemeSoundCard';
 
 export function ProfilePreferencesTab({
@@ -34,44 +35,40 @@ export function ProfilePreferencesTab({
   };
 
   return (
-    <div className="space-y-6">
-      <BentoCard hoverable={false} className="space-y-4">
-        <div className="flex items-center gap-2.5">
+    <div className="space-y-5">
+      <BentoCard hoverable={false} className="space-y-3">
+        <div className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-3">
           <UserCheck className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.6} />
-          <div>
-            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              Hồ Sơ Cá Nhân &amp; Giờ Điểm Tin
-            </h2>
-            <p className="text-xs text-[var(--text-muted)]">
-              Tên gọi riêng và khung giờ AI gửi điểm tin đầu ngày / tổng kết tối
-            </p>
-          </div>
+          <h2 className="font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
+            Hồ sơ cá nhân
+          </h2>
         </div>
 
-        <form onSubmit={(e) => void handleSaveName(e)} className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
-          <div className="min-w-0 flex-1">
-            <label className="mb-1 block text-[11px] font-semibold text-[var(--text-secondary)]">
-              Tên hiển thị cá nhân
-            </label>
+        <SettingsRow
+          label="Tên hiển thị cá nhân"
+          description="AI dùng tên này khi chào hỏi, gửi điểm tin đầu ca và tổng kết cuối ca"
+        >
+          <form onSubmit={(e) => void handleSaveName(e)} className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
             <input
               type="text"
               maxLength={80}
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
-              placeholder="Ví dụ: Anh Kiệt, Minh Anh..."
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              placeholder="Anh Kiệt, Minh Anh..."
+              className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none sm:text-xs"
             />
-          </div>
-          <LuxuryButton
-            type="submit"
-            variant="primary"
-            size="md"
-            data-attr="profile-save-display-name"
-            leftIcon={saved ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
-          >
-            {saved ? 'Đã lưu' : 'Lưu tên'}
-          </LuxuryButton>
-        </form>
+            <LuxuryButton
+              type="submit"
+              variant="primary"
+              size="md"
+              data-attr="profile-save-display-name"
+              className="w-full min-h-[42px] sm:w-auto"
+              leftIcon={saved ? <Check className="h-3.5 w-3.5" /> : <Save className="h-3.5 w-3.5" />}
+            >
+              {saved ? 'Đã lưu' : 'Lưu tên'}
+            </LuxuryButton>
+          </form>
+        </SettingsRow>
       </BentoCard>
 
       <ProfessionProfileCard settings={settings} onUpdate={onUpdate} />

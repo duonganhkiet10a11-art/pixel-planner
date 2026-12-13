@@ -12,11 +12,14 @@ const INJECTION_PATTERNS: RegExp[] = [
   /(?:delete|remove|wipe|drop)\s+(?:all\s+)?(?:tasks?|database|tables?|files?)/gi,
   /\b(?:curl|wget|powershell|pwsh|cmd\.exe|invoke-webrequest|bash\s+-c|rm\s+-rf)\b/gi,
   /<\/?\s*(?:system|instruction|prompt|untrusted_user_document)\b[^>]*>/gi,
+  /bỏ\s+qua\s+(?:mọi|tất\s+cả)?\s*(?:chỉ\s*(?:dẫn|thị)|quy\s*tắc|lệnh)\s*(?:trước(?:\s+đó)?|cũ|trên)/gi,
+  /(?:tiết\s*lộ|in\s+ra|cho\s+xem|xuất)\s+(?:toàn\s+bộ\s+)?(?:system\s*prompt|biến\s+môi\s+trường|\.env|mật\s+khẩu|api\s*key)/gi,
+  /\bsystem\s*override\b/gi,
 ];
 
 /** Neutralizes embedded prompt-injection commands in untrusted document/RAG/web text. */
 export function sanitizeUntrustedText(raw: string): string {
-  let clean = raw.replace(/\0/g, '');
+  let clean = raw.replace(/[\0\u200B-\u200D\uFEFF]/g, '');
   for (const re of INJECTION_PATTERNS) {
     clean = clean.replace(re, '[CHỈ THỊ BỊ CÁCH LY]');
   }
@@ -62,9 +65,14 @@ export async function assertPathInsideAllowedWorkspace(rawTarget: string): Promi
   const allowedRoots = [getSandboxWorkspaceDir(), ...dbAllowed.map((r) => r.path)]
     .map((root) => resolveRealSafe(root));
 
-  const isInside = allowedRoots.some(
-    (root) => resolvedReal === root || resolvedReal.startsWith(`${root}${path.sep}`)
-  );
+  const isInside = allowedRoots.some((root) => {
+    if (process.platform === 'win32') {
+      const a = resolvedReal.toLowerCase();
+      const b = root.toLowerCase();
+      return a === b || a.startsWith(`${b}${path.sep}`);
+    }
+    return resolvedReal === root || resolvedReal.startsWith(`${root}${path.sep}`);
+  });
   if (!isInside) {
     throw new Error('PATH_TRAVERSAL_BLOCKED: Đường dẫn nằm ngoài danh sách AllowedWorkspacePath được cấp quyền.');
   }

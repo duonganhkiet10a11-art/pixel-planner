@@ -85,13 +85,17 @@ pushRouter.post('/test', async (_req: Request, res: Response, next: NextFunction
     });
 
     const companion = setting.companionName?.trim() || 'Claude';
-    const title = `${companion} · Pixel Planner đã kết nối thành công!`;
-    const body = `Kênh thông báo đẩy của ${companion} (${setting.companionPersona}) đã sẵn sàng nhắc lịch cho bạn.`;
+    const isNightShift = setting.workStartHour > setting.workEndHour;
+    const shiftText = isNightShift
+      ? `Ca Đêm (${setting.workStartHour}–${setting.workEndHour})`
+      : `Ca Ngày (${setting.workStartHour}–${setting.workEndHour})`;
+    const title = `${companion} · Pixel Planner đã sẵn sàng nhắc lịch!`;
+    const body = `Đang đồng bộ theo ${shiftText} · Đỉnh năng lượng ${setting.energyPeak}. Cứ giữ nhịp tập trung nhẹ nhàng nhé!`;
 
     const result = await sendPushToAll({
       title,
       body,
-      url: '/',
+      url: '/?view=workspace',
       tag: 'pixel-planner-test',
     });
 

@@ -5,6 +5,7 @@ import type { ChatMessage, Task, UserSetting } from '../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { enqueueOfflineTaskOp, writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import { soundManager } from '../utils/soundManager';
+import { recordUserStyleSignal } from '../utils/userStyleLearning';
 import { useAgentExecution, type AgentStage } from './useAgentExecution';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 import type { CreateCloudTaskInput } from './useFirestoreSync';
@@ -92,6 +93,7 @@ export function useWorkspaceActions({
   }, [activeSettings.localOnlyLock, cloud, isConnected, syncNow]);
 
   const handleCreateTask = useCallback(async (payload: CreateCloudTaskInput) => {
+    recordUserStyleSignal(payload.category, false, activeSettings);
     if (cloud.cloudEnabled) return cloud.createCloudTask(payload);
     try {
       const res = await apiFetch('/api/tasks', {
@@ -153,6 +155,7 @@ export function useWorkspaceActions({
   }, [cloud, isConnected, setTasks, syncNow]);
 
   const handleToggleTask = useCallback(async (task: Task) => {
+    if (!task.isCompleted) recordUserStyleSignal(task.category, true, activeSettings);
     if (cloud.cloudEnabled) {
       const result = await cloud.toggleCloudTask(task);
       if (result.isCompleted) triggerSuccessSound(result.remainingCount);

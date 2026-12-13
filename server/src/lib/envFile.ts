@@ -7,7 +7,11 @@ export function upsertEnvKeys(updates: Record<string, string>): void {
   const lines = content ? content.split(/\r?\n/) : [];
 
   for (const [key, value] of Object.entries(updates)) {
-    const formatted = `${key}="${value}"`;
+    if (!/^[A-Z0-9_]+$/.test(key) || /[\r\n\0]/.test(value)) {
+      throw new Error('ENV_INJECTION_BLOCKED: Giá trị biến môi trường chứa ký tự không hợp lệ.');
+    }
+    const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const formatted = `${key}="${escaped}"`;
     const idx = lines.findIndex((line) => line.startsWith(`${key}=`));
     if (idx >= 0) {
       lines[idx] = formatted;

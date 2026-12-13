@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('pixelDesktop', {
   isDesktop: true,
   getOfflineLock: () => ipcRenderer.invoke('offline-lock:get'),
   setOfflineLock: (enabled: boolean) => ipcRenderer.invoke('offline-lock:set', Boolean(enabled)),
+  diskPickFolder: () => ipcRenderer.invoke('disk:pick-folder'),
+  diskApplyPlan: (folderPath: string, items: unknown[]) => ipcRenderer.invoke('disk:apply-plan', folderPath, items),
+  diskUndoPlan: (undoLog: unknown[]) => ipcRenderer.invoke('disk:undo-plan', undoLog),
   installUpdate: () => ipcRenderer.invoke('app-update:install'),
   onUpdateStatus: (cb: (payload: { status: string; version?: string }) => void) => {
     const handler = (_e: unknown, payload: unknown) => cb(payload as { status: string; version?: string });

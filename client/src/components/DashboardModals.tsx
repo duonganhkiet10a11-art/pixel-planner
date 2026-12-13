@@ -51,11 +51,13 @@ export function DashboardModals({
 }: DashboardModalsProps) {
   return (
     <Suspense fallback={null}>
-      {editingTask && <EditTaskModal task={editingTask} onClose={onCloseEdit} onSave={onSaveEdit} />}
+      {editingTask && <EditTaskModal task={editingTask} existingTasks={activeTasks} settings={activeSettings} onClose={onCloseEdit} onSave={onSaveEdit} />}
       {Boolean(createDateModal) && (
         <CreateTaskModal
           open={Boolean(createDateModal)}
           defaultDate={createDateModal ?? today}
+          existingTasks={activeTasks}
+          settings={activeSettings}
           onClose={onCloseCreate}
           onCreate={onCreateTask}
         />
@@ -75,6 +77,8 @@ export function DashboardModals({
           today={today}
           tasks={activeTasks}
           energyPeak={activeSettings.energyPeak}
+          workStartHour={activeSettings.workStartHour}
+          workEndHour={activeSettings.workEndHour}
           onClose={onCloseDailyRitual}
           onMovePendingToTomorrow={onMovePendingToTomorrow}
         />

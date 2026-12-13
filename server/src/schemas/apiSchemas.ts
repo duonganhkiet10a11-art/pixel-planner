@@ -39,12 +39,21 @@ export type PlanningStyle = z.infer<typeof PlanningStyleEnum>;
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+function isValidCalendarDate(val: string): boolean {
+  if (!dateRegex.test(val)) return false;
+  const [y, m, d] = val.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+const validDateSchema = z.string().regex(dateRegex, 'Expected YYYY-MM-DD').refine(isValidCalendarDate, 'Ngày lịch không hợp lệ.');
+
 export const createTaskSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(255),
   description: z.string().trim().max(2000).nullable().optional(),
   category: CategoryEnum.default('PERSONAL'),
   priority: PriorityEnum.default('MEDIUM'),
-  dueDate: z.string().regex(dateRegex, 'Expected YYYY-MM-DD'),
+  dueDate: validDateSchema,
   dueTime: z.string().regex(timeRegex, 'Expected HH:mm').nullable().optional(),
   reminderAt: z.string().datetime({ offset: true }).or(z.string().datetime()).nullable().optional(),
   isImportantDay: z.boolean().default(false),
@@ -112,6 +121,7 @@ export const chatRequestSchema = z
     workStartHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     workEndHour: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
     dailyFocusGoal: z.number().int().min(1).max(20).optional(),
+    styleProfile: z.string().trim().max(900).optional(),
     tasksSnapshot: z
       .array(
         z.object({
@@ -119,7 +129,7 @@ export const chatRequestSchema = z
           category: CategoryEnum.default('WORK'),
           priority: PriorityEnum.default('MEDIUM'),
           isCompleted: z.boolean().default(false),
-          dueTime: z.string().nullable().optional(),
+          dueTime: z.string().regex(timeRegex, 'Expected HH:mm').nullable().optional(),
         })
       )
       .max(40)
@@ -162,7 +172,10 @@ export const updateSettingsSchema = z.object({
   theme: ThemeEnum.optional(),
   morningBriefTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
   eveningReviewTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
-});
+}).refine(
+  (d) => !(d.workStartHour && d.workEndHour && d.workStartHour === d.workEndHour),
+  { message: 'Giờ bắt đầu và kết thúc ca không được trùng nhau.', path: ['workEndHour'] }
+);
 
 export const pushSubscribeSchema = z.union([
   z.object({
@@ -207,14 +220,14 @@ export const abortRequestSchema = z.object({
 });
 
 export const addPlanTasksSchema = z.object({
-  dueDate: z.string().regex(dateRegex, 'Expected YYYY-MM-DD').optional(),
+  dueDate: validDateSchema.optional(),
   tasks: z
     .array(
       z.object({
         title: z.string().trim().min(1).max(255),
         description: z.string().trim().max(500).optional(),
         scheduledTime: z.string().regex(timeRegex, 'Expected HH:mm').optional(),
-        durationMinutes: z.number().min(10).max(360).optional(),
+        durationMinutes: z.number().int().min(5).max(720).optional(),
         priority: PriorityEnum.optional(),
         category: CategoryEnum.optional(),
         fixed: z.boolean().optional(),

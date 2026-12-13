@@ -15,6 +15,12 @@ const FIELD_LABELS: Record<string, string> = {
   requestId: 'Mã yêu cầu',
   sessionId: 'Phiên trò chuyện',
   name: 'Tên',
+  workStartHour: 'Giờ bắt đầu ca',
+  workEndHour: 'Giờ kết thúc ca',
+  scheduledTime: 'Khung giờ',
+  durationMinutes: 'Thời lượng (phút)',
+  localAiUrl: 'Địa chỉ AI Local',
+  apiKey: 'API Key',
 };
 
 function fieldLabel(path: ReadonlyArray<PropertyKey>): string {

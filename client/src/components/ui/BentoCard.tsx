@@ -10,9 +10,9 @@ export interface BentoCardProps extends HTMLAttributes<HTMLDivElement> {
 
 const PADDING_MAP = {
   none: '',
-  sm: 'p-4 sm:p-5',
-  md: 'p-6 sm:p-7',
-  lg: 'p-7 sm:p-9',
+  sm: 'p-3.5 sm:p-5',
+  md: 'p-4 sm:p-6',
+  lg: 'p-5 sm:p-8',
 };
 
 export function BentoCard({

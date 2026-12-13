@@ -18,6 +18,7 @@ export interface MessageReceiptMeta {
   intent?: 'general_chat' | 'schedule_action';
   proposedTasks?: PlanTaskCandidate[];
   isApplied: boolean;
+  providerUsed?: string;
 }
 
 export function parseMessageReceiptMeta(raw?: string | null): MessageReceiptMeta {
@@ -28,12 +29,14 @@ export function parseMessageReceiptMeta(raw?: string | null): MessageReceiptMeta
       intent?: 'general_chat' | 'schedule_action';
       proposedTasks?: PlanTaskCandidate[];
       isApplied?: boolean;
+      providerUsed?: string;
     };
     return {
       sources: Array.isArray(parsed.sources) ? parsed.sources : [],
       intent: parsed.intent === 'general_chat' || parsed.intent === 'schedule_action' ? parsed.intent : undefined,
       proposedTasks: Array.isArray(parsed.proposedTasks) ? parsed.proposedTasks : undefined,
       isApplied: Boolean(parsed.isApplied),
+      providerUsed: typeof parsed.providerUsed === 'string' ? parsed.providerUsed : undefined,
     };
   } catch {
     return { sources: [], isApplied: false };
@@ -157,7 +160,11 @@ export function ResearchSourceBar({
             {(expanded ? planTasks : planTasks.slice(0, 4)).map((pt, idx) => {
               const dotColors = ['bg-[var(--accent-primary)]', 'bg-[var(--accent-secondary)]', 'bg-[#3B82F6]', 'bg-[#8B5CF6]'];
               return (
-                <li key={`${pt.title}-${idx}`} className="flex items-center justify-between gap-2">
+                <li
+                  key={`${pt.title}-${idx}`}
+                  style={{ animationDelay: `${Math.min(idx, 10) * 35}ms` }}
+                  className="animate-stagger-item flex items-center justify-between gap-2"
+                >
                   <span className="flex min-w-0 items-center gap-2 text-[var(--text-primary)]">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${dotColors[idx % dotColors.length]}`} />
                     <span className="truncate font-medium">{pt.title}</span>

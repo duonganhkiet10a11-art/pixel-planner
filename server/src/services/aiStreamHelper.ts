@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { isRestrictedLocalAiTarget } from './webContextService';
 import type { Task } from '@prisma/client';
 import type { AiProvider } from '../schemas/apiSchemas';
 import type { ExecutedAction } from './agentTools';
@@ -55,7 +56,7 @@ export interface DualModelRoutingOptions {
 
 function isLoopbackEndpoint(rawUrl: string): boolean {
   try {
-    const host = new URL(rawUrl).hostname.toLowerCase();
+    const host = new URL(rawUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase();
     return host === '127.0.0.1' || host === 'localhost' || host === 'host.docker.internal' || host === '::1';
   } catch {
     return false;
@@ -86,6 +87,7 @@ export function buildProviderChain(
 
   const pushLocalSafe = (attempt: ProviderAttempt) => {
     if (lock && !isLoopbackEndpoint(attempt.url)) return;
+    if (isRestrictedLocalAiTarget(attempt.url)) return;
     if (process.env.RENDER === 'true' && isLoopbackEndpoint(attempt.url)) return;
     chain.push(attempt);
   };

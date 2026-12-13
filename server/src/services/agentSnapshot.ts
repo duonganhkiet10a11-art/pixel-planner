@@ -2,16 +2,16 @@ import type { Task } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 
 /** Persist a full pre-mutation Task snapshot so POST /api/ai/undo can restore cleanly. */
-export async function capturePreviousSnapshot(actionLabel: string): Promise<string> {
-  const tasks = await prisma.task.findMany({ orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+export async function capturePreviousSnapshot(actionLabel: string, ownerUid = 'local-guest'): Promise<string> {
+  const tasks = await prisma.task.findMany({ where: { ownerUid }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
   const snap = await prisma.agentSnapshot.create({
-    data: { actionLabel, tasksJson: JSON.stringify(tasks) },
+    data: { ownerUid, actionLabel, tasksJson: JSON.stringify(tasks) },
   });
   return snap.id;
 }
 
 /** Restore the most recent un-restored AgentSnapshot inside an atomic Prisma transaction. */
-export async function restoreLatestSnapshot(): Promise<{
+export async function restoreLatestSnapshot(ownerUid = 'local-guest'): Promise<{
   restored: boolean;
   snapshotId?: string;
   actionLabel?: string;
@@ -19,21 +19,22 @@ export async function restoreLatestSnapshot(): Promise<{
   tasks: Task[];
 }> {
   const latest = await prisma.agentSnapshot.findFirst({
-    where: { restored: false },
+    where: { ownerUid, restored: false },
     orderBy: { createdAt: 'desc' },
   });
   if (!latest) {
-    const tasks = await prisma.task.findMany({ orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+    const tasks = await prisma.task.findMany({ where: { ownerUid }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
     return { restored: false, restoredCount: 0, tasks };
   }
 
   const parsed = JSON.parse(latest.tasksJson) as Array<Record<string, unknown>>;
   const restoredTasks = await prisma.$transaction(async (tx) => {
-    await tx.task.deleteMany({});
+    await tx.task.deleteMany({ where: { ownerUid } });
     for (const item of parsed) {
       await tx.task.create({
         data: {
           id: String(item.id),
+          ownerUid,
           title: String(item.title),
           description: (item.description as string | null) ?? null,
           category: String(item.category ?? 'WORK'),
@@ -52,7 +53,7 @@ export async function restoreLatestSnapshot(): Promise<{
       });
     }
     await tx.agentSnapshot.update({ where: { id: latest.id }, data: { restored: true } });
-    return tx.task.findMany({ orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
+    return tx.task.findMany({ where: { ownerUid }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] });
   });
 
   return {

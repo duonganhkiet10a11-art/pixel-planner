@@ -4,8 +4,8 @@ import { BrandLogo } from '../common/BrandLogo';
 
 const NAV_LINKS = [
   { id: 'features', label: 'Tính năng' },
-  { id: 'video-demo', label: 'Video Demo' },
-  { id: 'local-security', label: 'Bảo mật Local' },
+  { id: 'video-demo', label: 'Demo v1.0.2' },
+  { id: 'local-security', label: 'Bảo mật 3 lớp' },
   { id: 'download', label: 'Tải ứng dụng' },
 ] as const;
 

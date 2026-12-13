@@ -9,6 +9,7 @@ datasource db {
 
 model Task {
   id             String    @id @default(uuid())
+  ownerUid       String    @default("local-guest")
   title          String
   description    String?
   category       String    @default("PERSONAL")
@@ -57,6 +58,7 @@ model MotivationQuote {
 
 model PushSubscription {
   id         String   @id @default(uuid())
+  ownerUid   String   @default("local-guest")
   endpoint   String   @unique
   p256dh     String
   auth       String
@@ -104,6 +106,7 @@ model UserSetting {
 
 model AgentSnapshot {
   id          String   @id @default(uuid())
+  ownerUid    String   @default("local-guest")
   actionLabel String
   tasksJson   String
   restored    Boolean  @default(false)
@@ -112,6 +115,7 @@ model AgentSnapshot {
 
 model RagDocument {
   id         String   @id @default(uuid())
+  ownerUid   String   @default("local-guest")
   filePath   String   @unique
   fileName   String
   fileType   String
@@ -131,6 +135,7 @@ model RagChunk {
 
 model FeedbackReport {
   id        String   @id @default(uuid())
+  ownerUid  String   @default("local-guest")
   category  String   @default("feedback")
   contact   String?
   message   String
@@ -159,11 +164,36 @@ model AllowedWorkspacePath {
 }
 
 model AuthSessionRecord {
-  id             String   @id @default(uuid())
-  accountKey     String
-  sessionVersion Int      @default(1)
-  deviceLabel    String
-  browserInfo    String
-  lastSeenAt     DateTime @default(now())
-  createdAt      DateTime @default(now())
+  id                       String   @id @default(uuid())
+  accountKey               String
+  sessionVersion           Int      @default(1)
+  twoFactorVerifiedVersion Int      @default(0)
+  deviceLabel              String
+  browserInfo              String
+  lastSeenAt               DateTime @default(now())
+  createdAt                DateTime @default(now())
+}
+
+model EmailAuthAccount {
+  email              String   @id
+  fullName           String
+  passwordHash       String
+  firebaseUid        String?
+  isVerified         Boolean  @default(false)
+  releaseEmailsOptIn Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model EmailOtpCode {
+  id        String    @id @default(uuid())
+  email     String
+  purpose   String
+  codeHash  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email, purpose])
 }

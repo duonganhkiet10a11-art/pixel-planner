@@ -123,7 +123,7 @@ export function useFirestoreSync(
       unsubTasks();
       unsubSettings();
     };
-  }, [uid]);
+  }, [uid, paused]);
 
   const cloudImportantTasks = useMemo(() => {
     const today = getVietnamToday();

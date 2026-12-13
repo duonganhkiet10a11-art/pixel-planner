@@ -1,5 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  applyElectronDiskPlan,
+  resolveRealPathSafe,
+  scanElectronFolder,
+  undoElectronDiskPlan,
+  type ElectronDiskItem,
+  type ElectronDiskUndoEntry,
+} from './diskHelper';
+
+const approvedFolders = new Set<string>();
+const recordedUndoMoves = new Set<string>();
 import { createAppTray, resolveResourcePath, type ElectronWindowBasic } from './trayHelper';
 import { initDesktopAutoUpdater } from './updaterHelper';
 
@@ -22,6 +33,7 @@ interface ElectronModuleLike {
     };
   };
   ipcMain: { handle: (channel: string, listener: (_e: unknown, ...args: unknown[]) => unknown) => void };
+  dialog: { showOpenDialog: (win: unknown, opts: Record<string, unknown>) => Promise<{ canceled: boolean; filePaths: string[] }> };
   session: {
     defaultSession: {
       webRequest: {
@@ -94,6 +106,7 @@ function createMainWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
+    autoHideMenuBar: true,
     backgroundColor: '#FAF8F5',
     icon: winIcon,
     title: 'Pixel Planner — Luxury Time Studio',
@@ -126,9 +139,9 @@ function createMainWindow() {
     return { action: 'deny' };
   });
 
-  const devUrl = process.env.PIXEL_RENDERER_URL || 'http://127.0.0.1:5173';
+  const devUrl = process.env.PIXEL_RENDERER_URL || 'http://127.0.0.1:5173/?view=workspace';
   if (!electron.app.isPackaged && process.env.NODE_ENV === 'development') {
-    void win.loadURL(devUrl);
+    void win.loadURL(devUrl.includes('?') ? devUrl : `${devUrl}?view=workspace`);
   } else {
     void win.loadURL(`http://127.0.0.1:${process.env.PORT}/?view=workspace`);
   }
@@ -139,6 +152,41 @@ electron.ipcMain.handle('offline-lock:get', () => ({ offlineLockActive }));
 electron.ipcMain.handle('offline-lock:set', (_e, enabled) => {
   offlineLockActive = Boolean(enabled);
   return { offlineLockActive };
+});
+electron.ipcMain.handle('disk:pick-folder', async () => {
+  if (!mainWindow) return { canceled: true };
+  const picked = await electron.dialog.showOpenDialog(mainWindow, {
+    title: 'Chọn 1 thư mục cần sắp xếp (Downloads / Documents / Desktop)',
+    defaultPath: electron.app.getPath('downloads'),
+    properties: ['openDirectory'],
+  });
+  if (picked.canceled || !picked.filePaths?.[0]) return { canceled: true };
+  try {
+    const scanned = scanElectronFolder(picked.filePaths[0]);
+    approvedFolders.add(scanned.folderPath);
+    return scanned;
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Thư mục không hợp lệ.' };
+  }
+});
+electron.ipcMain.handle('disk:apply-plan', (_e, folderPath, items) => {
+  const realFolder = resolveRealPathSafe(String(folderPath || ''));
+  if (!approvedFolders.has(realFolder)) {
+    throw new Error('FOLDER_NOT_APPROVED: Thư mục chưa được chọn hợp lệ qua hộp thoại hệ thống.');
+  }
+  const undoLog = applyElectronDiskPlan(realFolder, (items ?? []) as ElectronDiskItem[]);
+  for (const entry of undoLog) {
+    recordedUndoMoves.add(`${entry.toPath}::${entry.fromPath}`);
+  }
+  return { undoLog };
+});
+electron.ipcMain.handle('disk:undo-plan', (_e, undoLog) => {
+  const restored = undoElectronDiskPlan(
+    (undoLog ?? []) as ElectronDiskUndoEntry[],
+    approvedFolders,
+    recordedUndoMoves
+  );
+  return { restored };
 });
 
 if (!electron.app.requestSingleInstanceLock()) {

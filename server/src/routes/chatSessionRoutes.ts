@@ -1,7 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { canAccessChatSession } from '../lib/requestAuth';
+import { canAccessChatSession, LOCAL_GUEST_UID, resolveOwnerUid } from '../lib/requestAuth';
 import { ensureDefaultChatSession } from '../services/chatSessionService';
 
 export const chatSessionRouter = Router();
@@ -18,13 +18,14 @@ const renameSessionSchema = z.object({
 // GET /api/chat/sessions
 chatSessionRouter.get('/sessions', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await ensureDefaultChatSession();
+    const ownerUid = resolveOwnerUid(req);
+    await ensureDefaultChatSession(undefined, ownerUid);
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
 
     const sessions = await prisma.chatSession.findMany({
       where: req.verifiedUid
-        ? { OR: [{ userId: req.verifiedUid }, { userId: null }] }
-        : { userId: null },
+        ? { userId: req.verifiedUid }
+        : { OR: [{ userId: LOCAL_GUEST_UID }, { userId: null }] },
       orderBy: { updatedAt: 'desc' },
       include: {
         _count: { select: { messages: true } },
@@ -58,10 +59,11 @@ chatSessionRouter.get('/sessions', async (req: Request, res: Response, next: Nex
 chatSessionRouter.post('/sessions', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = createSessionSchema.parse(req.body ?? {});
+    const ownerUid = resolveOwnerUid(req);
     const session = await prisma.chatSession.create({
       data: {
         title: parsed.title || 'Cuộc trò chuyện mới',
-        userId: req.verifiedUid ?? null,
+        userId: ownerUid,
       },
     });
     res.status(201).json({
@@ -127,7 +129,7 @@ chatSessionRouter.delete('/sessions/:id', async (req: Request, res: Response, ne
       return;
     }
     await prisma.chatSession.delete({ where: { id } });
-    const nextActive = await ensureDefaultChatSession();
+    const nextActive = await ensureDefaultChatSession(undefined, resolveOwnerUid(req));
     res.json({ deleted: true, id, nextActiveSessionId: nextActive.id });
   } catch (err) {
     next(err);

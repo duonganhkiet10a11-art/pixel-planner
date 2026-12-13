@@ -98,18 +98,26 @@ export async function scanAndIndexDirectory(requestedFolder?: string): Promise<R
     }
     const fullPath = path.join(targetDir, entry);
     try {
-      const stat = await fs.stat(fullPath);
-      if (!stat.isFile() || stat.size > MAX_ATTACHMENT_BYTES) {
+      const realFile = await fs.realpath(fullPath);
+      const insideRoot = process.platform === 'win32'
+        ? realFile.toLowerCase().startsWith(`${targetDir.toLowerCase()}${path.sep}`)
+        : realFile.startsWith(`${targetDir}${path.sep}`);
+      if (!insideRoot) {
         skippedFiles += 1;
         continue;
       }
-      const buf = await fs.readFile(fullPath);
+      const lstat = await fs.lstat(fullPath);
+      if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_ATTACHMENT_BYTES) {
+        skippedFiles += 1;
+        continue;
+      }
+      const buf = await fs.readFile(realFile);
       const text = await extractRagTextFromBuffer(buf, entry);
       if (!text.trim()) {
         skippedFiles += 1;
         continue;
       }
-      await upsertIndexedDocument(fullPath, entry, text, stat.size);
+      await upsertIndexedDocument(realFile, entry, text, lstat.size);
       indexedFiles += 1;
     } catch {
       skippedFiles += 1;

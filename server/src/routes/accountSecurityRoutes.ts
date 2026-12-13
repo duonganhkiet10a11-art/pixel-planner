@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import { toUserMessage } from '../lib/zodVietnamese';
 import { emitAiMessagesCleared, emitTasksSync } from '../lib/socket';
+import { resolveOwnerUid } from '../lib/requestAuth';
 import {
   beginTwoFactorSetup,
   deleteAccountData,
@@ -59,9 +60,9 @@ accountSecurityRouter.post('/2fa/setup', async (req: Request, res: Response, nex
 // POST /api/account/2fa/enable
 accountSecurityRouter.post('/2fa/enable', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { accountKey } = resolveAccountContext(req);
+    const { accountKey, deviceSessionId } = resolveAccountContext(req);
     const { code } = codeSchema.parse(req.body ?? {});
-    const out = await enableTwoFactor(accountKey, code);
+    const out = await enableTwoFactor(accountKey, code, req.verifiedUid ? 'Tài khoản Cloud' : 'Workspace Local', deviceSessionId);
     res.json(out);
   } catch (err) {
     res.status(400).json({ error: toUserMessage(err, 'Không thể kích hoạt 2FA.') });
@@ -71,9 +72,9 @@ accountSecurityRouter.post('/2fa/enable', async (req: Request, res: Response, ne
 // POST /api/account/2fa/verify
 accountSecurityRouter.post('/2fa/verify', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { accountKey, clientKey } = resolveAccountContext(req);
+    const { accountKey, clientKey, deviceSessionId } = resolveAccountContext(req);
     const { code } = codeSchema.parse(req.body ?? {});
-    const ok = await verifyTwoFactorCode(accountKey, code, clientKey);
+    const ok = await verifyTwoFactorCode(accountKey, code, clientKey, deviceSessionId);
     if (!ok) {
       res.status(400).json({ verified: false, error: 'Mã xác thực 6 số hoặc mã dự phòng không đúng.' });
       return;
@@ -118,11 +119,12 @@ accountSecurityRouter.post('/sessions/revoke-others', async (req: Request, res: 
 });
 
 // POST /api/account/reset-workspace
-accountSecurityRouter.post('/reset-workspace', async (_req: Request, res: Response, next: NextFunction) => {
+accountSecurityRouter.post('/reset-workspace', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await resetWorkspaceData();
-    emitTasksSync('deleted');
-    emitAiMessagesCleared();
+    const ownerUid = resolveOwnerUid(req);
+    await resetWorkspaceData(ownerUid);
+    emitTasksSync('deleted', undefined, ownerUid);
+    emitAiMessagesCleared(ownerUid);
     res.json({ reset: true });
   } catch (err) {
     next(err);
@@ -133,6 +135,7 @@ accountSecurityRouter.post('/reset-workspace', async (_req: Request, res: Respon
 accountSecurityRouter.post('/delete', async (req: Request, res: Response) => {
   try {
     const { accountKey, clientKey } = resolveAccountContext(req);
+    const ownerUid = resolveOwnerUid(req);
     const parsed = deleteAccountSchema.parse(req.body ?? {});
     const cleanConfirm = parsed.confirmText.toUpperCase();
     if (!['XOA TAI KHOAN', 'XÓA TÀI KHOẢN', 'DELETE'].includes(cleanConfirm) && !parsed.confirmText.includes('@')) {
@@ -140,8 +143,8 @@ accountSecurityRouter.post('/delete', async (req: Request, res: Response) => {
       return;
     }
     await deleteAccountData(accountKey, parsed.code, clientKey);
-    emitTasksSync('deleted');
-    emitAiMessagesCleared();
+    emitTasksSync('deleted', undefined, ownerUid);
+    emitAiMessagesCleared(ownerUid);
     res.json({ deleted: true });
   } catch (err) {
     if (err instanceof TwoFactorRateLimitError) {

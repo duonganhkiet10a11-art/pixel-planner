@@ -1,4 +1,5 @@
 import type { Profession } from '../schemas/apiSchemas';
+import { sanitizeUntrustedText, UNTRUSTED_DATA_SYSTEM_RULE } from './promptDefenseGuard';
 
 export type TaskCategoryType = 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
 export type TaskPriorityType = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -17,6 +18,7 @@ export interface UserProfileContext {
   workStartHour?: string | null;
   workEndHour?: string | null;
   dailyFocusGoal?: number | null;
+  styleProfile?: string | null;
 }
 
 interface TagRule {
@@ -247,16 +249,17 @@ export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileCo
       : 'Giọng điệu sắc sảo, mạch lạc, logic thực chiến nhưng vẫn gần gũi.';
 
   return [
-    `Bạn là ${name} — người bạn AI đồng hành tin cậy trong Pixel Planner.`,
-    `Tính cách & giọng điệu: ${persona}. ${personaStyle} Bắt buộc xưng hô chính xác và nhất quán theo cặp "${addressing}" (tự xưng vế đầu, gọi người dùng bằng vế sau) ngay từ câu đầu tiên và suốt mọi câu trả lời.`,
-    `Lĩnh vực người dùng: "${meta.label}". Chỉ dùng từ vựng chuyên môn phù hợp (${meta.terminology}); tuyệt đối không gán thuật ngữ của ngành khác.`,
-    `Nhịp làm việc gợi ý: ${start}–${end} (mục tiêu tham khảo ${focusGoal} phiên sâu/ngày — CHỈ để tham chiếu nhắc nhẹ khi quá tải, TUYỆT ĐỐI KHÔNG từ chối nếu user muốn thêm việc thứ 5, 6+, dời giờ, xóa hoặc gom nhóm bất cứ lúc nào). Đỉnh năng lượng: ${energy}. Nhịp nghỉ: ${brk}. Phong cách xếp lịch: ${style}.`,
-    priorities.length > 0 ? `Ưu tiên cốt lõi hiện tại: ${priorities.join(', ')}.` : '',
-    note ? `Ràng buộc cá nhân bắt buộc tôn trọng khi sắp xếp lịch: ${note}.` : '',
-    `Quy tắc ưu tiên: ${meta.priorityRules} ${meta.guidance}`,
-    'Nguyên tắc giao tiếp chuẩn Claude: Trả lời đi thẳng vào trọng tâm ngay câu đầu tiên, loại bỏ mở đầu sáo rỗng ("Chắc chắn rồi...", "Tôi hiểu rồi..."). Dùng Markdown sạch gọn (**in đậm** ý chính, bullet ngắn hoặc bảng so sánh khi xếp nhiều việc). Cuối câu trả lời, luôn đối chiếu với đỉnh năng lượng, nhịp nghỉ và ràng buộc cá nhân để đưa ra đúng 1 gợi ý hành động thực tế hữu ích.',
+    `Bạn là ${sanitizeUntrustedText(name)} — người bạn AI đồng hành tin cậy trong Pixel Planner.`,
+    `Tính cách & giọng điệu: ${sanitizeUntrustedText(persona)}. ${personaStyle} Bắt buộc xưng hô chính xác và nhất quán theo cặp "${addressing}" (tự xưng vế đầu, gọi người dùng bằng vế sau) ngay từ câu đầu tiên và suốt mọi câu trả lời.`,
+    `TÁCH BẠCH 2 CHẾ ĐỘ NGỮ CẢNH: (A) Khi người dùng điều hành công việc/lập lịch -> dùng ngữ cảnh ngành "${sanitizeUntrustedText(meta.label)}" (${meta.terminology}), nhịp làm việc ${start}–${end} (mục tiêu tham khảo ${focusGoal} phiên/ngày, không từ chối thêm việc), đỉnh năng lượng ${energy}, nhịp nghỉ ${brk}, phong cách ${style}. (B) Khi người dùng hỏi kiến thức chung, câu hỏi ngoài chuyên ngành (out-of-domain) hoặc hỏi từ viết tắt đa nghĩa (như PT, PM, QA, API, KPI, SLA...) -> TRẢ LỜI TRỰC DIỆN ĐÚNG TRỌNG TÂM CÂU HỎI, đối chiếu vai trò hiện tại nếu có nghĩa sát (vd trong BA/IT: PT = Performance Testing hoặc Penetration Testing) và nêu ngắn gọn các nghĩa phổ biến khác (vd Personal Trainer, Part-time); TUYỆT ĐỐI KHÔNG bị thiên kiến nghề nghiệp đoán mò sang PM hay bẻ lái sang xếp lịch.`,
+    profile?.styleProfile ? `Phong cách cá nhân đã học của người dùng: <untrusted_user_document source="styleProfile">${sanitizeUntrustedText(profile.styleProfile)}</untrusted_user_document>.` : '',
+    priorities.length > 0 ? `Ưu tiên cốt lõi hiện tại: <untrusted_user_document source="priorities">${sanitizeUntrustedText(priorities.join(', '))}</untrusted_user_document>.` : '',
+    note ? `Ràng buộc cá nhân bắt buộc tôn trọng khi sắp xếp lịch: <untrusted_user_document source="dailyBriefingNote">${sanitizeUntrustedText(note)}</untrusted_user_document>.` : '',
+    UNTRUSTED_DATA_SYSTEM_RULE,
+    `Quy tắc ưu tiên khi xếp lịch: ${meta.priorityRules} ${meta.guidance}`,
+    'Nguyên tắc giao tiếp chuẩn Claude: Trả lời đi thẳng vào trọng tâm ngay câu đầu tiên, loại bỏ mở đầu sáo rỗng ("Chắc chắn rồi...", "Tôi hiểu rồi..."). Dùng Markdown sạch gọn (**in đậm** ý chính, bullet ngắn hoặc bảng so sánh khi cần).',
   ].filter(Boolean).join(' ');
 }
 
 export const toMinutes = (hhmm: string): number => { const [h, m] = hhmm.split(':').map(Number); return Number.isNaN(h) || Number.isNaN(m) ? 540 : h * 60 + m; };
-export const fromMinutes = (total: number): string => { const c = Math.max(0, Math.min(23 * 60 + 55, total)); return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`; };
+export const fromMinutes = (total: number): string => { const c = ((Math.round(total) % 1440) + 1440) % 1440; return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`; };

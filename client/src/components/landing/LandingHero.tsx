@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  Code2,
   FileDown,
   HeartPulse,
   LayoutList,
@@ -15,6 +16,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
+import { GITHUB_REPO_URL } from '../../config/appLinks';
 
 interface LandingHeroProps {
   downloadingDocx: boolean;
@@ -76,18 +78,18 @@ export function LandingHero({
     <section id="top" className="mx-auto w-full max-w-6xl px-4 pt-8 sm:px-6 sm:pt-12">
       <div className="mx-auto max-w-3xl space-y-5 text-center">
         <div className="inline-flex items-center rounded-full border border-[#E8E2D9] bg-[#F3ECE4] px-4 py-1.5 text-xs font-medium text-[#6E655F]">
-          Local-First AI · Bảo mật 2 lớp · Đa nền tảng
+          J.A.R.V.I.S. Executive Co-Pilot · v1.0.2 · Bảo mật 3 lớp
         </div>
 
         <h1 className="font-editorial mx-auto max-w-[18ch] text-balance text-[36px] font-semibold leading-[1.12] text-[#1F1B18] sm:text-[52px]">
-          Trợ lý AI sắp xếp thời gian theo nhịp sinh học của riêng bạn
+          Trợ lý AI điều hành công việc theo nhịp Ca Ngày &amp; Ca Đêm
         </h1>
 
         <p className="mx-auto max-w-xl text-pretty text-[15px] leading-[1.65] text-[#6E655F] sm:text-base">
-          Lên kế hoạch thông minh hơn. Sống cân bằng hơn. Tất cả dữ liệu nằm trên thiết bị của bạn.
+          Hermès Workspace tối giản, J.A.R.V.I.S. Voice HUD, Trục giờ vắt qua 00:00, Web Auditor và bảo mật OTP + Cloudflare Turnstile.
         </p>
 
-        <div className="flex flex-col items-stretch justify-center gap-3 pt-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-stretch justify-center gap-3 pt-2 sm:flex-row sm:flex-wrap sm:items-center">
           <button
             type="button"
             data-attr="hero-open-workspace"
@@ -108,6 +110,17 @@ export function LandingHero({
             <FileDown className="h-4 w-4 text-[#D96B43]" strokeWidth={1.8} />
             <span>{downloadingDocx ? 'Đang tạo .docx...' : 'Tải Cẩm nang .docx'}</span>
           </button>
+
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-attr="hero-github-repo"
+            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[#E8E2D9] bg-[#FAF8F5] px-6 text-sm font-semibold text-[#1F1B18] transition-colors hover:border-[#1F1B18] sm:w-auto"
+          >
+            <Code2 className="h-4 w-4 text-[#D96B43]" strokeWidth={1.8} />
+            <span>Mã nguồn mở trên GitHub</span>
+          </a>
         </div>
       </div>
 

@@ -108,6 +108,7 @@ localAiRouter.post('/rag/index', async (req: Request, res: Response, next: NextF
       res.status(400).json({ error: 'Đường dẫn thư mục không hợp lệ.' });
       return;
     }
+    const summary = await scanAndIndexDirectory(isCloudRestricted() ? undefined : folderPath);
     if (folderPath && isDesktopModeEnabled()) {
       await prisma.userSetting.upsert({
         where: { id: 1 },
@@ -115,10 +116,13 @@ localAiRouter.post('/rag/index', async (req: Request, res: Response, next: NextF
         create: { id: 1, ragFolderPath: folderPath },
       });
     }
-    const summary = await scanAndIndexDirectory(isCloudRestricted() ? undefined : folderPath);
     const documents = await listRagDocuments();
     res.json({ summary: { ...summary, folderUsed: isDesktopModeEnabled() ? summary.folderUsed : 'sandbox/rag-docs' }, documents });
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith('PATH_TRAVERSAL_BLOCKED:')) {
+      res.status(403).json({ error: err.message });
+      return;
+    }
     next(err);
   }
 });

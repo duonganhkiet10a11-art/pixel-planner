@@ -11,13 +11,14 @@ import {
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { motion } from 'framer-motion';
 import { Sparkles, Star } from 'lucide-react';
-import type { BreakPreference, EnergyPeak, Profession, Task } from '../../types/models';
+import type { BreakPreference, EnergyPeak, Profession, Task, UserSetting } from '../../types/models';
 import { areSamplesDismissed, buildSampleTasks, dismissSampleTasks } from '../../utils/sampleTasks';
-import { addDaysToDate } from '../../utils/timeScheduleUtils';
+import { addDaysToDate, isCrossMidnightShift, parseMinutes } from '../../utils/timeScheduleUtils';
 import { BentoCard } from '../ui';
 import { MobileWorkspaceView } from './MobileWorkspaceView';
+import { ShiftBriefingCard } from './ShiftBriefingCard';
 import { SortableTaskRow } from './SortableTaskRow';
-import { TaskListToolbar, type ScheduleViewMode, type TaskViewDensity } from './TaskListToolbar';
+import { SchedulePageHeader, TaskListToolbar, type ScheduleViewMode, type TaskViewDensity } from './TaskListToolbar';
 import { TimeBlockTimeline } from './TimeBlockTimeline';
 import { WeeklyPlannerView } from './WeeklyPlannerView';
 import { WorkloadCapacityBar } from './WorkloadCapacityBar';
@@ -36,11 +37,14 @@ interface TaskListCardProps {
   dailyBriefingNote?: string;
   workStartHour?: string;
   workEndHour?: string;
+  settings?: UserSetting;
   viewMode?: ScheduleViewMode;
   onChangeViewMode?: (mode: ScheduleViewMode) => void;
   highlightedTaskIds?: string[];
   onFocusTask?: (task: Task) => void;
   onQuickCreateDate?: (date: string) => void;
+  onOpenBrainDump?: () => void;
+  onOpenAi?: () => void;
   onToggle: (task: Task) => Promise<void>;
   onToggleImportant: (task: Task) => Promise<void>;
   onEdit: (task: Task) => void;
@@ -64,11 +68,14 @@ export const TaskListCard = memo(function TaskListCard({
   dailyBriefingNote,
   workStartHour = '09:00',
   workEndHour = '18:00',
+  settings,
   viewMode: controlledViewMode,
   onChangeViewMode,
   highlightedTaskIds = [],
   onFocusTask,
   onQuickCreateDate,
+  onOpenBrainDump,
+  onOpenAi,
   onToggle,
   onToggleImportant,
   onEdit,
@@ -92,9 +99,19 @@ export const TaskListCard = memo(function TaskListCard({
     ? buildSampleTasks(defaultDate).map((s) => ({ ...s, isCompleted: sampleDoneIds.includes(s.id) }))
     : tasks;
 
-  const scopedTasks = effectiveTasks.filter(
-    (t) => t.dueDate === selectedDate || (selectedDate === defaultDate && t.dueDate < defaultDate && !t.isCompleted)
-  );
+  const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
+  const nextDate = addDaysToDate(selectedDate, 1);
+  const endLimitMin = parseMinutes(workEndHour) ?? 360;
+
+  const scopedTasks = effectiveTasks.filter((t) => {
+    if (t.dueDate === selectedDate) return true;
+    if (selectedDate === defaultDate && t.dueDate < defaultDate && !t.isCompleted) return true;
+    if (crossMidnight && t.dueDate === nextDate) {
+      const m = parseMinutes(t.dueTime);
+      return m !== null && m <= endLimitMin;
+    }
+    return false;
+  });
 
   const filteredTasks = scopedTasks.filter((task) => {
     if (filter === 'PENDING') return !task.isCompleted;
@@ -145,41 +162,53 @@ export const TaskListCard = memo(function TaskListCard({
 
   if (viewMode === 'week') {
     return (
-      <WeeklyPlannerView
-        todayDate={defaultDate}
-        tasks={effectiveTasks}
-        onEdit={handleEditOrAdd}
-        onFocusTask={(t) => onFocusTask?.(t)}
-        onQuickCreateDate={onQuickCreateDate}
-      />
+      <div className="space-y-3">
+        <SchedulePageHeader viewMode={viewMode} onChangeViewMode={onChangeViewMode} onOpenAi={onOpenAi} />
+        <div key="view-week" className="animate-executive-view">
+          <WeeklyPlannerView
+            todayDate={defaultDate}
+            tasks={effectiveTasks}
+            workStartHour={workStartHour}
+            workEndHour={workEndHour}
+            onEdit={handleEditOrAdd}
+            onFocusTask={(t) => onFocusTask?.(t)}
+            onQuickCreateDate={onQuickCreateDate}
+          />
+        </div>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <MobileWorkspaceView
-        selectedDate={selectedDate}
-        tasks={scopedTasks}
-        energyPeak={energyPeak}
-        breakPreference={breakPreference}
-        dailyBriefingNote={dailyBriefingNote}
-        workStartHour={workStartHour}
-        workEndHour={workEndHour}
-        isSampleMode={isSampleMode}
-        onToggle={(t) => void handleToggle(t)}
-        onEdit={handleEditOrAdd}
-        onDelete={(id) => void handleDelete(id)}
-        onFocusTask={(t) => onFocusTask?.(t)}
-        onAddTask={() => onQuickCreateDate?.(selectedDate)}
-        onOpenWeekView={onChangeViewMode ? () => onChangeViewMode('week') : undefined}
-        onDismissSamples={handleDismissSamples}
-      />
+    <div className="space-y-3 sm:space-y-4">
+      <SchedulePageHeader viewMode={viewMode} onChangeViewMode={onChangeViewMode} onOpenAi={onOpenAi} />
+      {settings && onOpenBrainDump && (
+        <ShiftBriefingCard tasks={effectiveTasks} settings={settings} today={defaultDate} onOpenBrainDump={onOpenBrainDump} />
+      )}
+      {viewMode === 'list' && (
+        <MobileWorkspaceView
+          selectedDate={selectedDate}
+          tasks={scopedTasks}
+          energyPeak={energyPeak}
+          breakPreference={breakPreference}
+          dailyBriefingNote={dailyBriefingNote}
+          workStartHour={workStartHour}
+          workEndHour={workEndHour}
+          isSampleMode={isSampleMode}
+          onToggle={(t) => void handleToggle(t)}
+          onEdit={handleEditOrAdd}
+          onDelete={(id) => void handleDelete(id)}
+          onFocusTask={(t) => onFocusTask?.(t)}
+          onAddTask={() => onQuickCreateDate?.(selectedDate)}
+          onDismissSamples={handleDismissSamples}
+        />
+      )}
 
       <BentoCard
         hoverable={false}
         spotlight={false}
         padding="none"
-        className="hidden flex-col gap-4 !rounded-3xl !border-[var(--border-hairline)] !bg-[var(--bg-surface)] p-5 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] md:flex"
+        className={`${viewMode === 'list' ? 'hidden md:flex' : 'flex'} flex-col gap-4 !rounded-3xl !border-[var(--border-hairline)] !bg-[var(--bg-surface)] p-3.5 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-5`}
       >
         <TaskListToolbar
           selectedDate={selectedDate}
@@ -189,6 +218,7 @@ export const TaskListCard = memo(function TaskListCard({
           onShiftDate={(d) => setSelectedDate((cur) => addDaysToDate(cur, d))}
           onResetToday={() => setSelectedDate(defaultDate)}
           onAddTask={() => onQuickCreateDate?.(selectedDate)}
+          onOpenBrainDump={onOpenBrainDump}
           onDismissSamples={handleDismissSamples}
         />
 
@@ -202,17 +232,21 @@ export const TaskListCard = memo(function TaskListCard({
         />
 
         {viewMode === 'timeline' ? (
-          <TimeBlockTimeline
-            tasks={scopedTasks}
-            energyPeak={energyPeak}
-            breakPreference={breakPreference}
-            dailyBriefingNote={dailyBriefingNote}
-            onToggle={(t) => void handleToggle(t)}
-            onEdit={handleEditOrAdd}
-            onFocusTask={(t) => onFocusTask?.(t)}
-          />
+          <div key="view-timeline" className="animate-executive-view">
+            <TimeBlockTimeline
+              tasks={scopedTasks}
+              energyPeak={energyPeak}
+              breakPreference={breakPreference}
+              dailyBriefingNote={dailyBriefingNote}
+              workStartHour={workStartHour}
+              workEndHour={workEndHour}
+              onToggle={(t) => void handleToggle(t)}
+              onEdit={handleEditOrAdd}
+              onFocusTask={(t) => onFocusTask?.(t)}
+            />
+          </div>
         ) : (
-          <>
+          <div key="view-list" className="animate-executive-view space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1">
                 {FILTER_TABS.map((tab) => {
@@ -269,10 +303,11 @@ export const TaskListCard = memo(function TaskListCard({
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                 <SortableContext items={filteredTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
                   <div className="divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-                    {filteredTasks.map((task) => (
+                    {filteredTasks.map((task, idx) => (
                       <SortableTaskRow
                         key={task.id}
                         task={task}
+                        staggerIndex={idx}
                         density={density}
                         todayDate={selectedDate}
                         isBusy={false}
@@ -289,7 +324,7 @@ export const TaskListCard = memo(function TaskListCard({
                 </SortableContext>
               </DndContext>
             )}
-          </>
+          </div>
         )}
       </BentoCard>
     </div>

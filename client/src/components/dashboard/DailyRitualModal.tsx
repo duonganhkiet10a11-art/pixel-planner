@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, MoonStar, Sparkles } from 'lucide-react';
 import type { EnergyPeak, Task } from '../../types/models';
 import { getDailyFocusMinutes } from '../../utils/calendarExport';
-import { addDaysToDate, getGoldenHourRange, parseMinutes } from '../../utils/timeScheduleUtils';
+import { addDaysToDate, getGoldenHourRange, isCrossMidnightShift, parseMinutes, toShiftRelativeMinutes } from '../../utils/timeScheduleUtils';
 import { BottomSheetModal, LuxuryButton } from '../ui';
 
 interface DailyRitualModalProps {
@@ -10,6 +10,8 @@ interface DailyRitualModalProps {
   today: string;
   tasks: Task[];
   energyPeak: EnergyPeak;
+  workStartHour?: string;
+  workEndHour?: string;
   onClose: () => void;
   onMovePendingToTomorrow: (tomorrowDate: string) => Promise<number>;
 }
@@ -19,20 +21,24 @@ export function DailyRitualModal({
   today,
   tasks,
   energyPeak,
+  workStartHour = '09:00',
+  workEndHour = '18:00',
   onClose,
   onMovePendingToTomorrow,
 }: DailyRitualModalProps) {
   const [moving, setMoving] = useState(false);
   const [movedCount, setMovedCount] = useState<number | null>(null);
 
+  const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
   const todayList = tasks.filter((t) => t.dueDate === today);
   const doneList = todayList.filter((t) => t.isCompleted);
   const pendingList = tasks.filter((t) => !t.isCompleted && t.dueDate <= today);
+  const completionPct = todayList.length > 0 ? Math.round((doneList.length / todayList.length) * 100) : 0;
 
   const focusMinutes = getDailyFocusMinutes(today);
-  const golden = getGoldenHourRange(energyPeak);
+  const golden = getGoldenHourRange(energyPeak, workStartHour, workEndHour);
   const timedDone = doneList.filter((t) => {
-    const m = parseMinutes(t.dueTime);
+    const m = toShiftRelativeMinutes(t.dueTime, workStartHour, workEndHour) ?? parseMinutes(t.dueTime);
     return m !== null && m >= golden.start && m <= golden.end;
   });
   const goldenMatchPct = doneList.length > 0
@@ -59,8 +65,8 @@ export function DailyRitualModal({
         setMovedCount(null);
         onClose();
       }}
-      title="Tổng kết ngày"
-      subtitle={`Nhịp hoàn tất ngày ${today}`}
+      title={crossMidnight ? 'Tổng kết cuối Ca Đêm' : 'Tổng kết ngày'}
+      subtitle={`Hoàn thành ${completionPct}% (${doneList.length}/${todayList.length} việc) · Ca ${workStartHour}–${workEndHour}`}
     >
       <div className="space-y-5">
         <div className="grid grid-cols-3 gap-2.5">
@@ -134,7 +140,7 @@ export function DailyRitualModal({
               onClick={() => void handleCarryOver()}
               rightIcon={<ArrowRight className="h-4 w-4" />}
             >
-              Dời {pendingList.length} việc chưa xong sang ngày mai
+              Dời {pendingList.length} việc dang dở sang đầu ca kế tiếp ({tomorrow})
             </LuxuryButton>
           </div>
         )}

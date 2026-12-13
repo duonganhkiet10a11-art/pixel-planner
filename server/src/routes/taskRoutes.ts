@@ -7,6 +7,7 @@ import {
   shiftReminderDate,
 } from '../lib/prisma';
 import { emitTasksSync, emitNewAiMessage } from '../lib/socket';
+import { resolveOwnerUid } from '../lib/requestAuth';
 import { requireAccessPin } from '../lib/security';
 import {
   createTaskSchema,
@@ -21,9 +22,10 @@ export const taskRouter = Router();
 // GET /api/tasks
 taskRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const { date, upToDate, month, category, priority, isCompleted } = req.query;
 
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { ownerUid };
     if (typeof date === 'string' && date) where.dueDate = date;
     else if (typeof upToDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(upToDate)) {
       where.dueDate = { lte: upToDate };
@@ -50,11 +52,13 @@ taskRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
 // GET /api/tasks/upcoming-important
 taskRouter.get(
   '/upcoming-important',
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const ownerUid = resolveOwnerUid(req);
       const today = getVietnamToday();
       const tasks = await prisma.task.findMany({
         where: {
+          ownerUid,
           isImportantDay: true,
           isCompleted: false,
           dueDate: { gte: today },
@@ -72,12 +76,13 @@ taskRouter.get(
 // POST /api/tasks
 taskRouter.post('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const parsed = createTaskSchema.parse(req.body);
 
     let orderIndex = parsed.orderIndex;
     if (orderIndex === undefined) {
       const aggregate = await prisma.task.aggregate({
-        where: { dueDate: parsed.dueDate },
+        where: { ownerUid, dueDate: parsed.dueDate },
         _max: { orderIndex: true },
       });
       orderIndex = (aggregate._max.orderIndex ?? -1) + 1;
@@ -92,6 +97,7 @@ taskRouter.post('/', async (req: Request, res: Response, next: NextFunction) => 
 
     const created = await prisma.task.create({
       data: {
+        ownerUid,
         title: parsed.title,
         description: parsed.description ?? null,
         category: parsed.category,
@@ -105,7 +111,7 @@ taskRouter.post('/', async (req: Request, res: Response, next: NextFunction) => 
       },
     });
 
-    emitTasksSync('created', created.id);
+    emitTasksSync('created', created.id, ownerUid);
     res.status(201).json(created);
   } catch (err) {
     next(err);
@@ -117,6 +123,7 @@ taskRouter.patch(
   '/reorder',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const ownerUid = resolveOwnerUid(req);
       const parsed = reorderTasksSchema.parse(req.body);
       const updates =
         'orderedIds' in parsed
@@ -125,14 +132,14 @@ taskRouter.patch(
 
       await prisma.$transaction(
         updates.map((item) =>
-          prisma.task.update({
-            where: { id: item.id },
+          prisma.task.updateMany({
+            where: { id: item.id, ownerUid },
             data: { orderIndex: item.orderIndex },
           })
         )
       );
 
-      emitTasksSync('reordered');
+      emitTasksSync('reordered', undefined, ownerUid);
       res.json({ updated: updates.length });
     } catch (err) {
       next(err);
@@ -143,10 +150,11 @@ taskRouter.patch(
 // PUT /api/tasks/:id
 taskRouter.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const id = String(req.params.id);
     const parsed = updateTaskSchema.parse(req.body);
 
-    const existing = await prisma.task.findUnique({ where: { id } });
+    const existing = await prisma.task.findFirst({ where: { id, ownerUid } });
     if (!existing) {
       res.status(404).json({ error: 'Task not found' });
       return;
@@ -171,7 +179,7 @@ taskRouter.put('/:id', async (req: Request, res: Response, next: NextFunction) =
       data,
     });
 
-    emitTasksSync('updated', updated.id);
+    emitTasksSync('updated', updated.id, ownerUid);
     res.json(updated);
   } catch (err) {
     next(err);
@@ -183,8 +191,9 @@ taskRouter.patch(
   '/:id/toggle',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const ownerUid = resolveOwnerUid(req);
       const id = String(req.params.id);
-      const existing = await prisma.task.findUnique({ where: { id } });
+      const existing = await prisma.task.findFirst({ where: { id, ownerUid } });
       if (!existing) {
         res.status(404).json({ error: 'Task not found' });
         return;
@@ -200,7 +209,7 @@ taskRouter.patch(
       });
 
       if (!nextCompleted) {
-        emitTasksSync('toggled', updatedTask.id);
+        emitTasksSync('toggled', updatedTask.id, ownerUid);
         res.json({
           task: updatedTask,
           nextRepeatedTask: null,
@@ -216,6 +225,7 @@ taskRouter.patch(
         if (nextDueDate) {
           const duplicate = await prisma.task.findFirst({
             where: {
+              ownerUid,
               title: existing.title,
               dueDate: nextDueDate,
               repeatType: existing.repeatType,
@@ -225,11 +235,12 @@ taskRouter.patch(
 
           if (!duplicate) {
             const agg = await prisma.task.aggregate({
-              where: { dueDate: nextDueDate },
+              where: { ownerUid, dueDate: nextDueDate },
               _max: { orderIndex: true },
             });
             nextRepeatedTask = await prisma.task.create({
               data: {
+                ownerUid,
                 title: existing.title,
                 description: existing.description,
                 category: existing.category,
@@ -250,15 +261,15 @@ taskRouter.patch(
       }
 
       const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
-      const remainingCount = await prisma.task.count({ where: { dueDate: existing.dueDate, isCompleted: false } });
+      const remainingCount = await prisma.task.count({ where: { ownerUid, dueDate: existing.dueDate, isCompleted: false } });
       const praiseText = await generateTaskPraise(updatedTask, remainingCount, setting.aiVibe, setting);
-      const activeSession = await ensureDefaultChatSession();
+      const activeSession = await ensureDefaultChatSession(undefined, ownerUid);
       const praiseMessage = await prisma.chatMessage.create({
         data: { sessionId: activeSession.id, role: 'assistant', content: praiseText, vibe: setting.aiVibe, triggerType: 'TASK_PRAISE' },
       });
 
-      emitTasksSync('toggled', updatedTask.id);
-      emitNewAiMessage(praiseMessage);
+      emitTasksSync('toggled', updatedTask.id, ownerUid);
+      emitNewAiMessage(praiseMessage, ownerUid);
       res.json({ task: updatedTask, nextRepeatedTask, praiseMessage, remainingCount });
     } catch (err) {
       next(err);
@@ -269,11 +280,12 @@ taskRouter.patch(
 // DELETE /api/tasks/:id
 taskRouter.delete('/:id', requireAccessPin, async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const id = String(req.params.id);
-    const existing = await prisma.task.findUnique({ where: { id } });
+    const existing = await prisma.task.findFirst({ where: { id, ownerUid } });
     if (!existing) { res.status(404).json({ error: 'Task not found' }); return; }
     await prisma.task.delete({ where: { id } });
-    emitTasksSync('deleted', id);
+    emitTasksSync('deleted', id, ownerUid);
     res.json({ deleted: true, id });
   } catch (err) {
     next(err);

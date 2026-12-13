@@ -111,12 +111,17 @@ export function AgentActionReceipt({
   receipt,
   disabled,
   onUndo,
+  onViewSchedule,
 }: {
   receipt: AgentReceipt | null;
   disabled: boolean;
   onUndo: () => void;
+  onViewSchedule?: () => void;
 }) {
   if (!receipt || receipt.executedActions.length === 0) return null;
+  const hasScheduleChange = receipt.executedActions.some(
+    (a) => a.affectedTaskIds.length > 0 || /create|update|schedule/i.test(a.tool)
+  );
   return (
     <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs shadow-2xs transition-all duration-300">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -136,18 +141,30 @@ export function AgentActionReceipt({
             </div>
           )}
         </div>
-        {receipt.undoAvailable && (
-          <button
-            type="button"
-            disabled={disabled}
-            data-attr="agent-undo-btn"
-            onClick={onUndo}
-            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-surface)]/85 disabled:opacity-45"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Hoàn tác</span>
-          </button>
-        )}
+        <div className="flex shrink-0 items-center gap-1">
+          {hasScheduleChange && onViewSchedule && (
+            <button
+              type="button"
+              data-attr="receipt-view-schedule"
+              onClick={onViewSchedule}
+              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--accent-border)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--accent-soft)]"
+            >
+              <span>Xem lịch trình &rarr;</span>
+            </button>
+          )}
+          {receipt.undoAvailable && (
+            <button
+              type="button"
+              disabled={disabled}
+              data-attr="agent-undo-btn"
+              onClick={onUndo}
+              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[var(--accent-primary)] transition-colors hover:bg-[var(--bg-surface)]/85 disabled:opacity-45"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Hoàn tác</span>
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

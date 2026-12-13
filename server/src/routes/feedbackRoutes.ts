@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { requireTurnstile } from '../lib/verifyTurnstile';
 
 export const feedbackRouter = Router();
 
@@ -22,7 +23,7 @@ feedbackRouter.get('/', async (_req: Request, res: Response, next: NextFunction)
 });
 
 // POST /api/feedback
-feedbackRouter.post('/', async (req: Request, res: Response, next: NextFunction) => {
+feedbackRouter.post('/', requireTurnstile, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = createFeedbackSchema.parse(req.body ?? {});
     const created = await prisma.feedbackReport.create({

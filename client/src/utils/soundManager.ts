@@ -33,6 +33,7 @@ class SoundManager {
 
   private bindUnlockListeners(): void {
     const unlock = () => {
+      if (!this.enabled) return;
       void this.unlockAudioContext();
       if (this.unlocked) {
         window.removeEventListener('pointerdown', unlock);

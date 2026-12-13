@@ -9,8 +9,9 @@ export function parseBlockedRanges(note?: string | null): {
     const rangeRe = /(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/gi;
     for (const m of note.matchAll(rangeRe)) {
       const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
-      const e = Number(m[3]) * 60 + Number(m[4] ?? 0);
-      if (e > s && s >= 0 && e <= 24 * 60) blocked.push([s, e]);
+      const rawE = Number(m[3]) * 60 + Number(m[4] ?? 0);
+      const e = rawE < s ? rawE + 1440 : rawE;
+      if (e > s && s >= 0 && e <= 48 * 60) blocked.push([s, e]);
     }
     const cutoffRe =
       /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|hạn chế)(?!\s*(?:[-–—~]|đến|tới))|(?:không|ngừng|hạn chế)[^.\n,;]{0,24}?(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?(?!\s*(?:[-–—~]|đến|tới))/i;
@@ -78,7 +79,8 @@ export function findFreeTimeSlot(
     const hitOccupied = occupied.some(([, e]) => e === jumpTo);
     pos = hitOccupied ? jumpTo + gap : jumpTo;
   }
-  return Math.min(23 * 60 + 45, pos);
+  const cap = endLimit !== undefined && endLimit > 1440 ? endLimit : 23 * 60 + 45;
+  return Math.min(cap, pos);
 }
 
 export function getEnergyPeakWindow(
@@ -109,7 +111,9 @@ export function inferTaskDuration(
   const text = `${title} ${description ?? ''}`;
   const rangeMatch = text.match(/(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:[-–—~]|đến|tới)\s*(\d{1,2})\s*[hg:]\s*(\d{2})?/i);
   if (rangeMatch) {
-    const dur = Number(rangeMatch[3]) * 60 + Number(rangeMatch[4] ?? 0) - (Number(rangeMatch[1]) * 60 + Number(rangeMatch[2] ?? 0));
+    const s = Number(rangeMatch[1]) * 60 + Number(rangeMatch[2] ?? 0);
+    const e = Number(rangeMatch[3]) * 60 + Number(rangeMatch[4] ?? 0);
+    const dur = e >= s ? e - s : 1440 - s + e;
     if (dur >= 15 && dur <= 360) return dur;
   }
   const minMatch = text.match(/\b(\d{2,3})\s*(?:phút|mins?|p)\b/i);

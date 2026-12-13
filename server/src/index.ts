@@ -11,7 +11,7 @@ import { toUserMessage, zodErrorToVietnamese } from './lib/zodVietnamese';
 import { initSocketServer } from './lib/socket';
 import { isAllowedOrigin } from './lib/security';
 import { createRateLimiter } from './lib/rateLimit';
-import { attachVerifiedAuth, guardSessionOwnership, rejectSpoofedUserId } from './lib/requestAuth';
+import { attachVerifiedAuth, enforceTenantAndSecurity, guardSessionOwnership, rejectSpoofedUserId } from './lib/requestAuth';
 import { initVapid } from './lib/vapid';
 import { startReminderCron } from './cron/reminderCron';
 import { startBackupCron } from './cron/backupCron';
@@ -26,6 +26,8 @@ import { fileParseRouter } from './routes/fileParseRoutes';
 import { localAiRouter } from './routes/localAiRoutes';
 import { feedbackRouter } from './routes/feedbackRoutes';
 import { accountSecurityRouter } from './routes/accountSecurityRoutes';
+import { authOtpRouter } from './routes/authOtpRoutes';
+import { adminBroadcastRouter } from './routes/adminBroadcastRoutes';
 import { prisma } from './lib/prisma';
 import { installOfflineEgressFirewall, setOfflineLockState } from './services/offlineEgressGuard';
 
@@ -42,6 +44,7 @@ startReminderCron();
 startBackupCron();
 
 const app = express();
+app.set('trust proxy', 1);
 const httpServer = http.createServer(app);
 initSocketServer(httpServer);
 
@@ -53,12 +56,13 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", 'https://apis.google.com', 'https://www.gstatic.com', 'https://challenges.cloudflare.com'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://lh3.googleusercontent.com'],
         mediaSrc: ["'self'", 'blob:'],
-        connectSrc: ["'self'", 'https:', 'wss:'],
+        connectSrc: ["'self'", 'https:', 'wss:', 'ws:'],
+        frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com', 'https://challenges.cloudflare.com'],
         frameAncestors: ["'none'"],
         objectSrc: ["'none'"],
       },
@@ -92,7 +96,7 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
   res.json({ status: 'ok', version: '1.0.2', timestamp: new Date() });
 });
 
-app.use('/api', apiLimiter, attachVerifiedAuth, rejectSpoofedUserId, guardSessionOwnership);
+app.use('/api', apiLimiter, attachVerifiedAuth, rejectSpoofedUserId, guardSessionOwnership, enforceTenantAndSecurity);
 
 app.use('/api/tasks', taskRouter);
 app.use('/api/ai', aiLimiter, aiRouter);
@@ -105,6 +109,8 @@ app.use('/api/chat', chatSessionRouter);
 app.use('/api/chat', uploadLimiter, fileParseRouter);
 app.use('/api/feedback', feedbackLimiter, feedbackRouter);
 app.use('/api/account', apiLimiter, accountSecurityRouter);
+app.use('/api/auth', authOtpRouter);
+app.use('/api/admin', apiLimiter, adminBroadcastRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   const candidates = [

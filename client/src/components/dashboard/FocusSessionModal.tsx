@@ -136,11 +136,11 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
       aria-modal="true"
       aria-labelledby="focus-session-title"
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-3 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-[190] flex items-end justify-center bg-black/60 p-3 backdrop-blur-md sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6"
+        className="luxury-glass max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl p-5 shadow-2xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -148,6 +148,9 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
               <Target className="h-4 w-4" />
             </span>
             <div>
+              <div className="font-mono-num text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--accent-primary)]">
+                DEEP WORK PROTOCOL
+              </div>
               <h3 id="focus-session-title" className="font-editorial text-xl font-semibold text-[var(--text-primary)]">
                 Deep Work Focus Session
               </h3>

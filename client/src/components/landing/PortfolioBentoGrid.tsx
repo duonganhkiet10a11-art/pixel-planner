@@ -57,19 +57,19 @@ export function PortfolioBentoGrid() {
   return (
     <section id="features" aria-label="Tính năng nổi bật của Pixel Planner" className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 sm:px-6">
       <div className="mx-auto max-w-2xl space-y-2 text-center">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6E655F]">PIXEL PLANNER</div>
-        <h2 className="font-editorial text-4xl font-semibold text-[#1F1B18] sm:text-5xl">Tính năng</h2>
-        <p className="text-sm text-[#6E655F] sm:text-base">Thông minh hơn. Tập trung hơn. Một ngày tốt đẹp hơn.</p>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6E655F]">PIXEL PLANNER · V1.0.2</div>
+        <h2 className="font-editorial text-4xl font-semibold text-[#1F1B18] sm:text-5xl">J.A.R.V.I.S. Co-Pilot</h2>
+        <p className="text-sm text-[#6E655F] sm:text-base">Hermès Workspace, Trục Ca Đêm qua 00:00, Live Voice HUD và Bảo mật 3 lớp.</p>
       </div>
 
       <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Card 1: AI Companion Studio */}
         <article className="editorial-card flex flex-col justify-between p-6">
           <div className="space-y-3">
-            <CardBadge icon={Sparkles} text="Đồng hành cùng bạn" />
-            <h3 className="font-editorial text-2xl font-semibold text-[#1F1B18]">AI Companion Studio</h3>
+            <CardBadge icon={Sparkles} text="J.A.R.V.I.S. Live HUD" />
+            <h3 className="font-editorial text-2xl font-semibold text-[#1F1B18]">AI Companion &amp; Voice HUD</h3>
             <p className="text-xs leading-relaxed text-[#6E655F]">
-              Trò chuyện, lên kế hoạch, suy nghĩ cùng các AI bạn tin tưởng — ngay trong Pixel Planner.
+              Trò chuyện rảnh tay với lõi HUD 3 vòng quỹ đạo, Barge-In tức thì và chuẩn hóa theo từng vai trò nghề nghiệp.
             </p>
             <div className="grid grid-cols-3 gap-2 pt-1">
               {PERSONAS.map((p) => (
@@ -117,9 +117,9 @@ export function PortfolioBentoGrid() {
         {/* Card 2: Smart Time-Blocking & Golden Peak */}
         <article className="editorial-card flex flex-col justify-between p-6">
           <div className="space-y-3">
-            <CardBadge icon={CalendarClock} text="Làm chủ thời gian" />
-            <h3 className="font-editorial text-2xl font-semibold text-[#1F1B18]">Smart Time-Blocking &amp; Golden Peak</h3>
-            <p className="text-xs leading-relaxed text-[#6E655F]">Lập kế hoạch thông minh, tận dụng khung giờ vàng để tạo ra hiệu suất vượt trội.</p>
+            <CardBadge icon={CalendarClock} text="Ca Ngày &amp; Ca Đêm" />
+            <h3 className="font-editorial text-2xl font-semibold text-[#1F1B18]">Cross-Midnight Timeline</h3>
+            <p className="text-xs leading-relaxed text-[#6E655F]">Lập lịch thông minh Ca Ngày (06:00–23:00) &amp; Ca Đêm (18:00–06:00) nối liền qua mốc 00:00 · Deep Work.</p>
             <div className="rounded-2xl border border-[#F0EAE2] bg-[#FAF8F5] p-3">
               <div className="mb-2 flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-[#1F1B18]">Lịch tuần thông minh</span>
@@ -202,9 +202,9 @@ export function PortfolioBentoGrid() {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <article className="editorial-card flex items-center justify-between gap-4 p-6">
           <div className="min-w-0 space-y-2">
-            <CardBadge icon={FileText} text="Hiểu mọi định dạng" />
-            <h3 className="font-editorial text-xl font-semibold text-[#1F1B18]">Multi-Modal File Parser</h3>
-            <p className="text-xs leading-relaxed text-[#6E655F]">Trích xuất, hiểu và tổ chức nội dung từ nhiều loại tệp, biến thông tin thành hành động.</p>
+            <CardBadge icon={FileText} text="Công cụ mở rộng" />
+            <h3 className="font-editorial text-xl font-semibold text-[#1F1B18]">Brain Dump · Disk &amp; Web Audit</h3>
+            <p className="text-xs leading-relaxed text-[#6E655F]">Tách ghi chú nhanh thành lịch, phân loại thư mục Dry-Run/Undo và quét SEO/Security Headers.</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <div className="flex h-16 w-12 flex-col items-center justify-center rounded-xl bg-[#4D7BE6] text-white shadow-sm">
@@ -220,9 +220,9 @@ export function PortfolioBentoGrid() {
 
         <article className="editorial-card flex flex-col justify-between gap-3 p-6">
           <div className="space-y-2">
-            <CardBadge icon={Lock} text="Xác thực an toàn" />
-            <h3 className="font-editorial text-xl font-semibold text-[#1F1B18]">2FA TOTP Security</h3>
-            <p className="text-xs leading-relaxed text-[#6E655F]">Bảo vệ tài khoản của bạn với xác thực hai lớp chuẩn TOTP.</p>
+            <CardBadge icon={Lock} text="Bảo mật 3 lớp" />
+            <h3 className="font-editorial text-xl font-semibold text-[#1F1B18]">MX + OTP 6 Số &amp; Turnstile</h3>
+            <p className="text-xs leading-relaxed text-[#6E655F]">Chặn email rác, xác thực 6 ô OTP Luxury, khiên Cloudflare Turnstile và 2FA TOTP.</p>
           </div>
           <div className="flex items-center justify-between gap-3 pt-1">
             <div className="font-mono-num rounded-2xl border border-[#E8E2D9] bg-[#FAF8F5] px-4 py-2 text-lg font-bold tracking-[0.16em] text-[#1F1B18]">

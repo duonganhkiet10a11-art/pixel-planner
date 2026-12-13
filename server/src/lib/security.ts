@@ -1,21 +1,34 @@
+import crypto from 'node:crypto';
 import { Request, Response, NextFunction } from 'express';
 
-const PRIVATE_IP_REGEX =
-  /^(127\.0\.0\.1|localhost|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})$/;
+const DEV_LOOPBACK_REGEX = /^(127\.0\.0\.1|localhost|\[::1\])$/;
+
+export function timingSafeStringEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a, 'utf8').digest();
+  const hashB = crypto.createHash('sha256').update(b, 'utf8').digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+export function isLocalhostOriginOrHost(host: string): boolean {
+  return DEV_LOOPBACK_REGEX.test(host.toLowerCase());
+}
 
 export function isAllowedOrigin(origin?: string): boolean {
   if (!origin) return true;
   try {
     const url = new URL(origin);
     const host = url.hostname.toLowerCase();
-    if (PRIVATE_IP_REGEX.test(host)) return true;
+    if (isLocalhostOriginOrHost(host)) return true;
     if (
       host === 'pixel-planner-153.web.app' ||
       host === 'pixel-planner-153.firebaseapp.com'
     ) {
       return true;
     }
-    if (host.endsWith('.ts.net') || host.endsWith('.onrender.com')) return true;
+    const clientOrigin = process.env.CLIENT_ORIGIN?.trim().toLowerCase();
+    if (clientOrigin && (origin.toLowerCase() === clientOrigin || host === clientOrigin)) {
+      return true;
+    }
     const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim().toLowerCase();
     if (renderHost && host === renderHost) return true;
     const extraOrigins = (process.env.CORS_ORIGINS || '')
@@ -31,6 +44,15 @@ export function isAllowedOrigin(origin?: string): boolean {
   }
 }
 
+export function hasValidAccessPin(req: Request): boolean {
+  const configuredPin = process.env.APP_ACCESS_PIN?.trim();
+  if (!configuredPin) return false;
+  const headerPin = req.headers['x-app-pin'];
+  const provided = Array.isArray(headerPin) ? headerPin[0] : headerPin;
+  if (typeof provided !== 'string' || !provided) return false;
+  return timingSafeStringEqual(provided, configuredPin);
+}
+
 export function requireAccessPin(
   req: Request,
   res: Response,
@@ -38,13 +60,17 @@ export function requireAccessPin(
 ): void {
   const configuredPin = process.env.APP_ACCESS_PIN?.trim();
   if (!configuredPin) {
-    next();
+    if (req.verifiedUid || req.hostname === 'localhost' || req.hostname === '127.0.0.1') {
+      next();
+      return;
+    }
+    res.status(401).json({
+      error: 'Unauthorized: authentication required on remote deployment',
+    });
     return;
   }
 
-  const headerPin = req.headers['x-app-pin'];
-  const provided = Array.isArray(headerPin) ? headerPin[0] : headerPin;
-  if (provided === configuredPin) {
+  if (req.verifiedUid || hasValidAccessPin(req)) {
     next();
     return;
   }

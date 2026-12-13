@@ -4,6 +4,8 @@ import { readApiError } from '../lib/apiErrors';
 import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
+import { runLocalFallbackAi } from '../utils/localFallbackAi';
+import { enqueueOfflineTaskOp, writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
 export type AgentStage = 0 | 1 | 2 | 3;
@@ -139,18 +141,98 @@ export function useAgentExecution({
           vibe: activeSettings.aiVibe, triggerType: 'CHAT', createdAt: new Date().toISOString(),
         }]);
       }
-      await runLockedAgent(async (requestId, signal) => {
-        const res = await apiFetch('/api/ai/chat/stream', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-          body: JSON.stringify({
-            message, requestId, sessionId: activeSessionId ?? undefined,
-            regenerate: opts?.regenerate, replaceMessageId: opts?.replaceMessageId, replaceFromMessageId: opts?.replaceFromMessageId,
-            attachmentContext, attachmentMeta, ...pickAiProfile(activeSettings),
-            ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
-          }),
+      const executeOfflineTurn = (reqId: string) => {
+        const fb = runLocalFallbackAi({ message, tasks: activeTasks, settings: activeSettings, attachment: freshAttachment });
+        if (fb.mutatedTasks?.length) {
+          for (const m of fb.mutatedTasks) {
+            if (m.type === 'clear_completed') {
+              setTasks((prev) => {
+                const next = prev.filter((t) => !t.isCompleted);
+                writeOfflineTasksCache(next);
+                return next;
+              });
+            } else if (m.type === 'complete' && m.query) {
+              const q = m.query.toLowerCase();
+              setTasks((prev) => {
+                const next = prev.map((t) => (t.title.toLowerCase().includes(q) ? { ...t, isCompleted: true } : t));
+                writeOfflineTasksCache(next);
+                return next;
+              });
+            } else if (m.type === 'delete' && m.query) {
+              const q = m.query.toLowerCase();
+              setTasks((prev) => {
+                const next = prev.filter((t) => !t.title.toLowerCase().includes(q));
+                writeOfflineTasksCache(next);
+                return next;
+              });
+            } else if (m.type === 'reschedule' && m.query && m.scheduledTime) {
+              const q = m.query.toLowerCase();
+              const nextTime = m.scheduledTime;
+              setTasks((prev) => {
+                const next = prev.map((t) =>
+                  t.title.toLowerCase().includes(q)
+                    ? { ...t, dueTime: nextTime, updatedAt: new Date().toISOString() }
+                    : t
+                );
+                writeOfflineTasksCache(next);
+                return next;
+              });
+            }
+          }
+        }
+        const assistantMsgId = `local-ai-${Date.now()}`;
+        const receiptJson = JSON.stringify({
+          id: reqId,
+          intent: fb.intent,
+          proposedTasks: fb.proposedTasks,
+          isApplied: false,
+          providerUsed: fb.providerUsed,
+          modelUsed: fb.modelUsed,
         });
+        setMessages?.((prev) => [
+          ...prev,
+          {
+            id: assistantMsgId,
+            sessionId: activeSessionId ?? null,
+            role: 'assistant',
+            content: fb.reply,
+            actionReceiptJson: receiptJson,
+            vibe: activeSettings.aiVibe,
+            triggerType: 'CHAT',
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        setPendingSchedule(fb.intent === 'schedule_action' && fb.proposedTasks.length > 0 ? { messageId: assistantMsgId, tasks: fb.proposedTasks } : null);
+        recordReceipt(reqId, [], [{ step: 1, phase: 'fallback', detail: '⚡ Chế độ AI Nội Bộ (100% Offline)' }], null, fb.providerUsed, fb.modelUsed);
+      };
+
+      await runLockedAgent(async (requestId, signal) => {
+        if ((typeof navigator !== 'undefined' && !navigator.onLine) || (activeSettings.localOnlyLock && activeSettings.aiProvider !== 'ollama')) {
+          executeOfflineTurn(requestId);
+          return;
+        }
+        let res: Response;
+        try {
+          res = await apiFetch('/api/ai/chat/stream', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+            body: JSON.stringify({
+              message, requestId, sessionId: activeSessionId ?? undefined,
+              regenerate: opts?.regenerate, replaceMessageId: opts?.replaceMessageId, replaceFromMessageId: opts?.replaceFromMessageId,
+              attachmentContext, attachmentMeta, ...pickAiProfile(activeSettings),
+              ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
+            }),
+          });
+        } catch (err) {
+          if ((err as Error).name === 'AbortError') throw err;
+          executeOfflineTurn(requestId);
+          return;
+        }
 
         if (!res.ok) {
+          if (res.status >= 500 || res.status === 404) {
+            executeOfflineTurn(requestId);
+            return;
+          }
           setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
           throw new Error(await readApiError(res, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
         }
@@ -255,27 +337,69 @@ export function useAgentExecution({
     [handleSendMessage]
   );
 
-  const markMessagePlanApplied = useCallback(async (messageId?: string) => {
+  const markMessagePlanApplied = useCallback(async (messageId?: string, skipApi = false) => {
     if (!messageId) return;
     setAppliedPlanIds((prev) => ({ ...prev, [messageId]: true }));
+    if (skipApi || messageId.startsWith('local-ai-') || Boolean(activeSettings.localOnlyLock)) return;
     await markPlanMessageApplied(messageId);
-  }, []);
+  }, [activeSettings.localOnlyLock]);
 
   const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[], messageId?: string) => {
     if (planTasks.length === 0) return;
+    const isStrictOffline =
+      (typeof navigator !== 'undefined' && !navigator.onLine) ||
+      Boolean(activeSettings.localOnlyLock) ||
+      Boolean(messageId?.startsWith('local-ai-'));
     await runLockedAgent(async (reqId, signal) => {
-      const data = await addPlanTasksViaApi(today, planTasks, signal);
+      const data = isStrictOffline ? null : await addPlanTasksViaApi(today, planTasks, signal).catch(() => null);
       setAgentStage(3);
       if (data) {
         if (data.tasks) setTasks((prev) => [...prev.filter((t) => t.dueDate !== today), ...data.tasks!]);
         recordReceipt(reqId, data.executedActions ?? [], data.agentTrace ?? [], data.undoSnapshotId);
-        await markMessagePlanApplied(messageId);
-        setPendingSchedule(null);
-        trackEvent(ANALYTICS_EVENTS.PLAN_TASKS_BATCH_ADDED, { count: planTasks.length });
+      } else {
+        const nowIso = new Date().toISOString();
+        const localCreated: Task[] = planTasks.map((pt, idx) => {
+          const tempId = `local-${Date.now()}-${idx}`;
+          const payload = {
+            title: pt.title,
+            description: pt.durationMinutes ? `[${pt.durationMinutes}p]` : null,
+            category: pt.category ?? ('WORK' as const),
+            priority: pt.priority ?? ('MEDIUM' as const),
+            dueDate: today,
+            dueTime: pt.scheduledTime ?? null,
+          };
+          if (!isStrictOffline) {
+            enqueueOfflineTaskOp({ type: 'create', tempId, payload });
+          }
+          return {
+            id: tempId,
+            ...payload,
+            reminderAt: null,
+            isNotified: false,
+            isCompleted: false,
+            completedAt: null,
+            isImportantDay: false,
+            repeatType: 'NONE',
+            orderIndex: activeTasks.length + idx,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+        });
+        setTasks((prev) => {
+          const next = [...prev, ...localCreated];
+          writeOfflineTasksCache(next);
+          return next;
+        });
+        recordReceipt(reqId, [{ tool: 'create_tasks', summary: `Đã thêm ${localCreated.length} việc cục bộ (Offline)`, affectedTaskIds: localCreated.map((t) => t.id) }], [], null, 'local-fallback');
       }
-      await syncNow();
+      await markMessagePlanApplied(messageId, isStrictOffline);
+      setPendingSchedule(null);
+      trackEvent(ANALYTICS_EVENTS.PLAN_TASKS_BATCH_ADDED, { count: planTasks.length });
+      if (!isStrictOffline) {
+        await syncNow().catch(() => {});
+      }
     });
-  }, [markMessagePlanApplied, recordReceipt, runLockedAgent, setTasks, syncNow, today]);
+  }, [activeSettings.localOnlyLock, activeTasks.length, markMessagePlanApplied, recordReceipt, runLockedAgent, setTasks, syncNow, today]);
 
   return {
     isAgentExecuting,

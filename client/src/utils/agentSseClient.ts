@@ -1,5 +1,6 @@
 import type { AgentTraceStep, ExecutedAction, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { apiFetch } from '../lib/api';
+import { getCompactStyleProfile } from './userStyleLearning';
 
 export function pickAiProfile(s: UserSetting) {
   return {
@@ -9,7 +10,7 @@ export function pickAiProfile(s: UserSetting) {
     dailyBriefingNote: s.dailyBriefingNote, aiProvider: s.aiProvider, localAiUrl: s.localAiUrl,
     localAiModel: s.localAiModel, fastLocalModel: s.fastLocalModel, deepLocalModel: s.deepLocalModel,
     localOnlyLock: Boolean(s.localOnlyLock), workStartHour: s.workStartHour, workEndHour: s.workEndHour,
-    dailyFocusGoal: s.dailyFocusGoal,
+    dailyFocusGoal: s.dailyFocusGoal, styleProfile: getCompactStyleProfile(s),
   };
 }
 
