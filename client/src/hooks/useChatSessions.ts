@@ -130,6 +130,7 @@ export function useChatSessions({
 
   const createSession = useCallback(
     async (userId?: string | null) => {
+      clearGuestChatSnapshot();
       const res = await apiFetch('/api/chat/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

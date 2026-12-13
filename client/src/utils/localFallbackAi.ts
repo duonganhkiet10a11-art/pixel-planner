@@ -20,7 +20,7 @@ export interface LocalFallbackResponse {
   modelUsed: 'local-fallback-engine-v2';
 }
 
-function detectClientRequestedShift(message: string): ClientShiftUpdate | undefined {
+export function detectClientRequestedShift(message: string): ClientShiftUpdate | undefined {
   const lower = message.trim().toLowerCase();
   const rangeMatch = message.match(/\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)?\s*(?:-|–|—|đến|tới|to|~)\s*([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)?\b/i);
   const hasShiftWord = /\b(?:ca\s*đêm|ca\s*ngày|night\s*shift|day\s*shift|ca\s+làm|giờ\s+làm|shift)\b|\/cadem|夜勤|日勤|シフト/i.test(lower);
@@ -49,7 +49,7 @@ function detectClientRequestedShift(message: string): ClientShiftUpdate | undefi
   return undefined;
 }
 
-function buildClientShiftPreset(shift: ClientShiftUpdate | undefined, language: 'vi' | 'en' | 'ja'): PlanTaskCandidate[] {
+export function buildClientShiftPreset(shift: ClientShiftUpdate | undefined, language: 'vi' | 'en' | 'ja'): PlanTaskCandidate[] {
   const isNight = shift?.shiftMode === 'NIGHT';
   if (isNight) {
     if (language === 'en') {

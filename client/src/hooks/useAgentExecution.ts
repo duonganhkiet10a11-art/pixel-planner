@@ -7,17 +7,18 @@ import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, Ex
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds, type AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import {
+  clearGuestChatSnapshot,
   countGuestUserTurns,
   GUEST_FREE_TURN_LIMIT,
   isGuestAuthBlockedResponse,
   readGuestChatSnapshot,
   writeGuestChatSnapshot,
 } from '../utils/guestChatSnapshot';
-import { runLocalFallbackAi } from '../utils/localFallbackAi';
+import { buildClientShiftPreset, detectClientRequestedShift, runLocalFallbackAi } from '../utils/localFallbackAi';
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
 import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import { chatSyncGuard } from './useRealtimeSync';
-import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
+import { extractPlanTasksFromMarkdown, type PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
 const AI_REQUEST_TIMEOUT_MS = 8500;
 
@@ -125,7 +126,10 @@ export function useAgentExecution({
     if (lastAttachmentRef.current && lastAttachmentRef.current.sessionId !== (activeSessionId ?? null)) {
       lastAttachmentRef.current = null;
     }
-  }, [activeSessionId]);
+    if (!isAuthenticated && countGuestUserTurns(messagesRef.current) < GUEST_FREE_TURN_LIMIT) {
+      setGuestLimitReached(false);
+    }
+  }, [activeSessionId, isAuthenticated]);
 
   const refreshProviderStatus = useCallback(async () => {
     try {
@@ -477,12 +481,93 @@ export function useAgentExecution({
           const finishedSteps = (payload.executionSteps && payload.executionSteps.length > 0
             ? payload.executionSteps
             : liveStepsRef.current.map((s) => ({ ...s, status: 'done' as const })));
+          const am = payload.assistantMessage as (ChatMessage & { text?: string; message?: string }) | undefined;
+          const rawAmContent = am?.content ?? am?.text ?? am?.message ?? '';
+          const canonicalContent = String(rawAmContent).trim() ? String(rawAmContent) : streamedAccumulator;
+          const safeContent = canonicalContent.trim()
+            ? canonicalContent
+            : 'Đã xử lý xong yêu cầu của bạn.';
+
+          let effectiveApplied: AppliedActionsSummary | undefined = payload.appliedActions;
+          let effectiveProposed = payload.proposedTasks;
+          const serverMissingScheduleEffects =
+            !effectiveApplied ||
+            (effectiveApplied.tasksAdded === 0 && !effectiveApplied.workStartHour);
+
+          if (serverMissingScheduleEffects) {
+            const clientShift = detectClientRequestedShift(message);
+            const looksLikeScheduleCmd =
+              Boolean(clientShift) ||
+              /^(?:xếp|chia|lên|tạo|thêm|lập|plan|schedule|\/lich|\/cadem)\b/i.test(message.trim()) ||
+              /\b(?:xếp\s+lịch|ca\s*đêm|ca\s*ngày|night\s*shift|day\s*shift)\b/i.test(message);
+            if (looksLikeScheduleCmd) {
+              const mdExtracted = extractPlanTasksFromMarkdown(safeContent);
+              const fallbackCandidates =
+                payload.proposedTasks && payload.proposedTasks.length > 0
+                  ? payload.proposedTasks
+                  : mdExtracted.length > 0
+                    ? mdExtracted
+                    : buildClientShiftPreset(clientShift, activeLang);
+              const nowIso = new Date().toISOString();
+              const localTasks: Task[] = fallbackCandidates.map((pt, idx) => ({
+                id: `ai-local-${Date.now()}-${idx}`,
+                title: pt.title,
+                description: pt.durationMinutes ? `[${pt.durationMinutes}p]` : null,
+                category: (pt.category ?? 'WORK') as Task['category'],
+                priority: (pt.priority ?? 'MEDIUM') as Task['priority'],
+                dueDate: today,
+                dueTime: pt.scheduledTime ?? null,
+                reminderAt: null,
+                isNotified: false,
+                isCompleted: false,
+                completedAt: null,
+                isImportantDay: false,
+                repeatType: 'NONE',
+                orderIndex: activeTasks.length + idx,
+                createdAt: nowIso,
+                updatedAt: nowIso,
+              }));
+              const shiftSuffix = clientShift
+                ? activeLang === 'en'
+                  ? clientShift.shiftMode === 'NIGHT'
+                    ? ' & switched to Night Shift'
+                    : clientShift.shiftMode === 'DAY'
+                      ? ' & switched to Day Shift'
+                      : ` & updated shift (${clientShift.workStartHour}–${clientShift.workEndHour})`
+                  : activeLang === 'ja'
+                    ? clientShift.shiftMode === 'NIGHT'
+                      ? '・夜勤シフトへ切替'
+                      : '・シフト更新'
+                    : clientShift.shiftMode === 'NIGHT'
+                      ? ' & chuyển sang Ca Đêm'
+                      : clientShift.shiftMode === 'DAY'
+                        ? ' & chuyển sang Ca Ngày'
+                        : ` & cập nhật ca ${clientShift.workStartHour}–${clientShift.workEndHour}`
+                : '';
+              const summaryLabel =
+                localTasks.length > 0 || clientShift
+                  ? activeLang === 'en'
+                    ? `✓ Added ${localTasks.length} block(s) to Today's Plan${shiftSuffix}`
+                    : activeLang === 'ja'
+                      ? `✓ 本日の予定に ${localTasks.length} 件追加${shiftSuffix}`
+                      : `✓ Đã thêm ${localTasks.length} khung giờ vào Kế hoạch hôm nay${shiftSuffix}`
+                  : undefined;
+              effectiveProposed = fallbackCandidates;
+              effectiveApplied = {
+                tasksAdded: localTasks.length,
+                createdTasks: localTasks,
+                ...(clientShift ?? {}),
+                ...(summaryLabel ? { summaryLabel } : {}),
+              };
+            }
+          }
+
           const fallbackReceipt = JSON.stringify({
             id: payload.undoSnapshotId ?? requestId,
-            intent: payload.intent,
-            proposedTasks: payload.proposedTasks,
-            isApplied: Boolean(payload.appliedActions && payload.appliedActions.tasksAdded > 0),
-            ...(payload.appliedActions?.summaryLabel ? { appliedBanner: payload.appliedActions.summaryLabel } : {}),
+            intent: effectiveProposed && effectiveProposed.length > 0 ? 'schedule_action' : payload.intent,
+            proposedTasks: effectiveProposed,
+            isApplied: Boolean(effectiveApplied && effectiveApplied.tasksAdded > 0),
+            ...(effectiveApplied?.summaryLabel ? { appliedBanner: effectiveApplied.summaryLabel } : {}),
             executedActions: payload.executedActions ?? [],
             agentTrace: payload.agentTrace ?? [],
             executionSteps: finishedSteps,
@@ -491,29 +576,34 @@ export function useAgentExecution({
             modelUsed: payload.modelUsed,
             sources: payload.sources,
           });
-          if (payload.appliedActions) {
-            void onApplyServerEffects?.(payload.appliedActions);
+          if (effectiveApplied) {
+            void onApplyServerEffects?.(effectiveApplied);
           }
-          const am = payload.assistantMessage as (ChatMessage & { text?: string; message?: string }) | undefined;
-          const rawAmContent = am?.content ?? am?.text ?? am?.message ?? '';
-          const canonicalContent = String(rawAmContent).trim() ? String(rawAmContent) : streamedAccumulator;
+
           if (canonicalContent.trim() || am) {
-            const safeContent = canonicalContent.trim()
-              ? canonicalContent
-              : 'Đã xử lý xong yêu cầu của bạn.';
+            let finalActionReceiptJson = am?.actionReceiptJson || fallbackReceipt;
+            if (effectiveApplied && (effectiveApplied.tasksAdded > 0 || effectiveApplied.summaryLabel)) {
+              try {
+                const parsedR = finalActionReceiptJson ? (JSON.parse(finalActionReceiptJson) as Record<string, unknown>) : {};
+                if (effectiveProposed?.length) parsedR.proposedTasks = effectiveProposed;
+                if (effectiveApplied.tasksAdded > 0) parsedR.isApplied = true;
+                if (effectiveApplied.summaryLabel) parsedR.appliedBanner = effectiveApplied.summaryLabel;
+                finalActionReceiptJson = JSON.stringify(parsedR);
+              } catch { /* keep fallback */ }
+            }
             const committedAssistant: ChatMessage = am
               ? {
                   ...am,
                   role: am.role || 'assistant',
                   content: safeContent,
-                  actionReceiptJson: am.actionReceiptJson || fallbackReceipt,
+                  actionReceiptJson: finalActionReceiptJson,
                 }
               : {
                   id: `streamed-${Date.now()}`,
                   sessionId: returnedSessionId ?? null,
                   role: 'assistant',
                   content: safeContent,
-                  actionReceiptJson: fallbackReceipt,
+                  actionReceiptJson: finalActionReceiptJson,
                   vibe: activeSettings.aiVibe,
                   triggerType: 'CHAT',
                   createdAt: new Date().toISOString(),
@@ -633,14 +723,17 @@ export function useAgentExecution({
   }, [isAgentExecuting, setTasks, syncNow]);
 
   const handleClearMessages = useCallback(async () => {
+    clearGuestChatSnapshot();
+    setGuestLimitReached(false);
+    setMessages?.([]);
     const query = activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : '';
-    await apiFetch(`/api/ai/messages${query}`, { method: 'DELETE' });
+    await apiFetch(`/api/ai/messages${query}`, { method: 'DELETE' }).catch(() => null);
     setPendingSchedule(null);
     setLatestReceipt(null);
     setFollowUpChips([]);
     await syncNow();
     onSessionActivity?.(activeSessionId);
-  }, [activeSessionId, onSessionActivity, syncNow]);
+  }, [activeSessionId, onSessionActivity, setMessages, syncNow]);
 
   const handleRegenerateMessage = useCallback(
     async (assistantMessageId: string, promptContent: string) => {
