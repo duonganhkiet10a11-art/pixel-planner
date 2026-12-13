@@ -66,7 +66,7 @@ export function Dashboard() {
   const { user, isAuthInitializing } = useAuth();
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
   const [desktopView, setDesktopView] = useState<DesktopWorkspaceView>('ai');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [toolModalTab, setToolModalTab] = useState<DesktopToolModalTab>(null);
   const [scheduleViewMode, setScheduleViewMode] = useState<ScheduleViewMode>('timeline');
@@ -257,7 +257,6 @@ export function Dashboard() {
   };
 
   const pendingCount = activeTasks.filter((t) => !t.isCompleted).length;
-  const completedCount = activeTasks.filter((t) => t.isCompleted).length;
   const userDisplayName = activeSettings.displayName?.trim() || user?.displayName?.trim() || user?.email?.split('@')[0] || 'Bạn';
   const accountTierLabel = Boolean(activeSettings.localOnlyLock) ? 'Local Mode' : user ? 'Executive Pro' : 'Local Mode';
   const isNightShift = isCrossMidnightShift(activeSettings.workStartHour, activeSettings.workEndHour);
@@ -335,28 +334,39 @@ export function Dashboard() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <DesktopNavRail
           activeView={desktopView}
+          activeTool={toolModalTab}
           sidebarOpen={sidebarOpen}
-          onSelectView={handleDesktopRailView}
-          onToggleSidebar={() => setSidebarOpen((v) => !v)}
-          onOpenTool={setToolModalTab}
+          onSelectView={(view) => {
+            if (view !== 'ai') setSidebarOpen(false);
+            handleDesktopRailView(view);
+          }}
+          onToggleSidebar={() => {
+            if (desktopView !== 'ai' || toolModalTab !== null) {
+              setToolModalTab(null);
+              handleDesktopRailView('ai');
+              setSidebarOpen(true);
+            } else {
+              setSidebarOpen((v) => !v);
+            }
+          }}
+          onOpenTool={(tool) => {
+            setSidebarOpen(false);
+            setToolModalTab(tool);
+          }}
         />
 
         <DesktopSessionSidebar
-          open={sidebarOpen}
+          open={sidebarOpen && desktopView === 'ai' && !toolModalTab}
           sessions={chatSessions.sessions}
           activeSessionId={activeSessionId}
-          pendingCount={pendingCount}
-          completedCount={completedCount}
           disabled={isAgentExecuting}
           userDisplayName={userDisplayName}
           userPhotoUrl={user?.photoURL ?? null}
           accountTierLabel={accountTierLabel}
-          onCollapse={() => setSidebarOpen(false)}
           onCreateSession={async () => { setActiveTab('today'); setMobileDockTab('ai'); setDesktopView('ai'); await chatSessions.createSession(user?.uid ?? null); }}
           onSelectSession={async (id) => { setActiveTab('today'); setMobileDockTab('ai'); setDesktopView('ai'); await chatSessions.selectSession(id); }}
           onRenameSession={chatSessions.renameSession}
           onDeleteSession={chatSessions.deleteSession}
-          onOpenCalendar={() => handleDesktopRailView('calendar')}
           onToggleSettingsPopover={() => setSettingsPopoverOpen((v) => !v)}
         />
 

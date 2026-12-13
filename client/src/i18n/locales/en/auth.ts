@@ -14,6 +14,7 @@ export const enAuth: TranslationSchema['auth'] = {
   passwordPlaceholder: 'Password (min 6 characters)',
   showPassword: 'Show password',
   hidePassword: 'Hide password',
+  rememberMe: 'Remember me',
   loginSubmit: 'Sign in to Workspace',
   registerSubmit: 'Sign up & Send OTP',
   forgotSubmit: 'Send Password Reset OTP',

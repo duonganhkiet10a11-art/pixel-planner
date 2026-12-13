@@ -12,6 +12,7 @@ export const viAuth = {
   passwordPlaceholder: 'Mật khẩu (tối thiểu 6 ký tự)',
   showPassword: 'Hiện mật khẩu',
   hidePassword: 'Ẩn mật khẩu',
+  rememberMe: 'Ghi nhớ đăng nhập',
   loginSubmit: 'Đăng nhập vào Workspace',
   registerSubmit: 'Đăng ký & Nhận mã OTP',
   forgotSubmit: 'Gửi mã OTP khôi phục mật khẩu',

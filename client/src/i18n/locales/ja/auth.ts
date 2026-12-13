@@ -14,6 +14,7 @@ export const jaAuth: TranslationSchema['auth'] = {
   passwordPlaceholder: 'パスワード（6文字以上）',
   showPassword: 'パスワードを表示',
   hidePassword: 'パスワードを隠す',
+  rememberMe: 'ログイン状態を保持する',
   loginSubmit: 'ワークスペースにログイン',
   registerSubmit: '登録してOTPを受け取る',
   forgotSubmit: 'パスワード再設定OTPを送信',

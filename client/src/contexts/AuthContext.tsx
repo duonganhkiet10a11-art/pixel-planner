@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -33,8 +34,8 @@ interface AuthContextValue {
   isConfigured: boolean;
   twoFactorPending: boolean;
   verifyLoginTwoFactor: (code: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
-  signInWithEmail: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: (rememberMe?: boolean) => Promise<void>;
+  signInWithEmail: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   signUpWithEmail: (
     fullName: string,
     email: string,
@@ -73,7 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const safetyTimer = window.setTimeout(() => {
       if (!settled) setIsAuthInitializing(false);
     }, 4000);
-    void setPersistence(auth, browserLocalPersistence).catch(() => {});
+    let shouldPersist = true;
+    try { shouldPersist = window.localStorage.getItem('pp_remember_me_v1') !== '0'; } catch { /* default true */ }
+    void setPersistence(auth, shouldPersist ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
     const unsubscribe = onAuthStateChanged(
       auth,
       (nextUser) => {
@@ -119,12 +122,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return auth;
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (rememberMe = true) => {
     const instance = requireAuth();
     if (!googleProvider) {
       throw new Error('GoogleAuthProvider chưa sẵn sàng.');
     }
-    await setPersistence(instance, browserLocalPersistence);
+    await setPersistence(instance, rememberMe ? browserLocalPersistence : browserSessionPersistence);
     const cred = await signInWithPopup(instance, googleProvider);
     // Google OAuth is intrinsically verified — bypass Email OTP 100%
     if (cred.user?.providerData?.some((p) => p.providerId === 'google.com')) {
@@ -133,9 +136,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [requireAuth]);
 
   const signInWithEmail = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string, rememberMe = true) => {
       const instance = requireAuth();
-      await setPersistence(instance, browserLocalPersistence);
+      await setPersistence(instance, rememberMe ? browserLocalPersistence : browserSessionPersistence);
       await signInWithEmailAndPassword(instance, email.trim(), password);
     },
     [requireAuth]

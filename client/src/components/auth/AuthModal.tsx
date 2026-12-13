@@ -38,13 +38,24 @@ function GoogleMark() {
   );
 }
 
+const REMEMBER_ME_KEY = 'pp_remember_me_v1';
+const REMEMBERED_EMAIL_KEY = 'pp_remembered_email_v1';
+
 export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) {
   const { t, lang } = useTranslation();
   const { isConfigured, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } =
     useAuth();
   const [tab, setTab] = useState<AuthTab>('login');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [rememberMe, setRememberMe] = useState<boolean>(() => {
+    try { return window.localStorage.getItem(REMEMBER_ME_KEY) !== '0'; } catch { return true; }
+  });
+  const [email, setEmail] = useState<string>(() => {
+    try {
+      if (window.localStorage.getItem(REMEMBER_ME_KEY) === '0') return '';
+      return window.localStorage.getItem(REMEMBERED_EMAIL_KEY) || '';
+    } catch { return ''; }
+  });
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,12 +68,36 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return undefined;
+    try {
+      const keep = window.localStorage.getItem(REMEMBER_ME_KEY) !== '0';
+      setRememberMe(keep);
+      if (keep) {
+        const savedEmail = window.localStorage.getItem(REMEMBERED_EMAIL_KEY);
+        if (savedEmail && !email) setEmail(savedEmail);
+      }
+    } catch { /* ignore storage access */ }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const handleToggleRemember = (checked: boolean) => {
+    setRememberMe(checked);
+    try {
+      window.localStorage.setItem(REMEMBER_ME_KEY, checked ? '1' : '0');
+      if (!checked) window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+    } catch { /* ignore */ }
+  };
+
+  const persistLoginEmailPreference = (value: string) => {
+    try {
+      window.localStorage.setItem(REMEMBER_ME_KEY, rememberMe ? '1' : '0');
+      if (rememberMe && value.trim()) window.localStorage.setItem(REMEMBERED_EMAIL_KEY, value.trim());
+      else window.localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+    } catch { /* ignore */ }
+  };
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -81,7 +116,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
     setErrorMsg(null);
     setInfoMsg(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(rememberMe);
       onClose();
     } catch (err) {
       setErrorMsg(mapFirebaseAuthError(err));
@@ -124,7 +159,8 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           setTurnstileReset((v) => v + 1);
           throw new Error(await readApiError(preRes, preData.error));
         }
-        await signInWithEmail(email, password);
+        await signInWithEmail(email, password, rememberMe);
+        persistLoginEmailPreference(email);
         onClose();
       } else if (tab === 'register') {
         const regRes = await apiFetch('/api/auth/register', {
@@ -437,6 +473,21 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                       </button>
                     </div>
                   </div>
+                )}
+
+                {tab === 'login' && (
+                  <label className="flex cursor-pointer items-center justify-between gap-2 px-1 py-0.5 select-none">
+                    <span className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => handleToggleRemember(e.target.checked)}
+                        data-attr="auth-remember-me"
+                        className="h-4 w-4 cursor-pointer rounded border-[var(--border-strong)] accent-[#D96B38]"
+                      />
+                      <span>{t.auth.rememberMe}</span>
+                    </span>
+                  </label>
                 )}
 
                 <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} />
