@@ -31,7 +31,7 @@ export function DesktopStatusBar({
     <>
       <footer
         data-testid="desktop-status-bar"
-        className="hidden h-7 shrink-0 items-center justify-between border-t border-[#E6DFD5] bg-[#FAF8F5] px-4 text-[11px] text-[var(--text-muted)] transition-colors duration-300 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#141210] lg:flex"
+        className="hidden h-7 shrink-0 items-center justify-between border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-[11px] text-[var(--text-muted)] transition-colors duration-300 lg:flex"
       >
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
@@ -62,7 +62,7 @@ export function DesktopStatusBar({
             type="button"
             onClick={onToggleThemeMode}
             data-attr="statusbar-theme-toggle"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#E6DFD5] bg-[#F3EFEA] px-2.5 py-0.5 text-[10px] font-semibold text-[#1C1917] transition-all duration-150 hover:border-[#D96B38] [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916] [[data-theme='OBSIDIAN_DARK']_&]:text-[#F5F5F4] active:scale-[0.985]"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text-primary)] transition-all duration-150 hover:border-[#D96B38] active:scale-[0.985]"
           >
             {isDark ? <Moon className="h-3 w-3 text-[#D96B38]" /> : <Sun className="h-3 w-3 text-[#D96B38]" />}
             <span>{isDark ? t.common.themes.dark : t.common.themes.light}</span>

@@ -62,10 +62,10 @@ export function DesktopSessionSidebar({
     <aside
       aria-label={sCopy.ariaLabel}
       data-testid="desktop-session-sidebar"
-      className="hidden w-[236px] shrink-0 flex-col border-r border-[#E6DFD5] bg-[#FAF8F5] transition-colors duration-200 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#141210] lg:flex"
+      className="hidden w-[236px] shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-canvas)] transition-colors duration-200 lg:flex"
     >
       {/* Compact Header (single toggle remains on DesktopNavRail) */}
-      <div className="flex items-center justify-between border-b border-[#E6DFD5] px-3 py-2.5 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823]">
+      <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2.5">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
           {sCopy.sessionsTitle}
         </span>
@@ -84,7 +84,7 @@ export function DesktopSessionSidebar({
             <MessageSquarePlus className="h-3.5 w-3.5" />
             <span>{sCopy.newSession}</span>
           </span>
-          <kbd className="font-mono-num rounded-md bg-black/8 px-1.5 py-0.5 text-[10px] [[data-theme='OBSIDIAN_DARK']_&]:bg-white/10">Ctrl+N</kbd>
+          <kbd className="font-mono-num rounded-md bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px]">Ctrl+N</kbd>
         </button>
 
         <div className="relative">
@@ -94,7 +94,7 @@ export function DesktopSessionSidebar({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={sCopy.searchPlaceholder}
-            className="min-h-[32px] w-full rounded-xl border border-[#E6DFD5] bg-[#F3EFEA] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#D96B38] focus:outline-none [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+            className="min-h-[32px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#D96B38] focus:outline-none"
           />
         </div>
       </div>
@@ -115,7 +115,7 @@ export function DesktopSessionSidebar({
                 className={`group flex items-center gap-1 rounded-xl px-2 py-1.5 transition-colors ${
                   active
                     ? 'border border-[#D96B38]/30 bg-[#D96B38]/12 text-[#D96B38]'
-                    : 'border border-transparent hover:bg-[#F3EFEA] [[data-theme="OBSIDIAN_DARK"]_&]:hover:bg-[#1D1916]'
+                    : 'border border-transparent hover:bg-[var(--bg-surface)]'
                 }`}
               >
                 {isEditing ? (
@@ -182,10 +182,10 @@ export function DesktopSessionSidebar({
       </div>
 
       {/* Slim Compact Bottom Profile Bar */}
-      <div className="border-t border-[#E6DFD5] p-2 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823]">
+      <div className="border-t border-[var(--border-hairline)] p-2">
         <div
           data-attr="sidebar-profile-card"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DFD5] bg-[#F3EFEA] px-2 py-1.5 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5"
         >
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D96B38] text-[11px] font-bold text-white">
@@ -207,7 +207,7 @@ export function DesktopSessionSidebar({
             onClick={onToggleSettingsPopover}
             aria-label={sCopy.settingsAria}
             title={sCopy.settingsAria}
-            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[#FAF8F5] hover:text-[#D96B38] [[data-theme='OBSIDIAN_DARK']_&]:hover:bg-[#141210]"
+            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[#D96B38]"
           >
             <Settings className="h-3.5 w-3.5" strokeWidth={1.8} />
           </button>

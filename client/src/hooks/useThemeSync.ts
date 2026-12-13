@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import {
@@ -28,8 +28,10 @@ export function useThemeSync(serverTheme?: PastelTheme) {
     applyThemeToDocument(initial, false);
     return initial;
   });
+  const lastLocalSwitchAtRef = useRef(0);
 
   useEffect(() => {
+    if (Date.now() - lastLocalSwitchAtRef.current < 2500) return;
     if (serverTheme && serverTheme in PASTEL_THEMES) {
       setActiveTheme(serverTheme);
       applyThemeToDocument(serverTheme, false);
@@ -41,6 +43,7 @@ export function useThemeSync(serverTheme?: PastelTheme) {
     const onThemeEvent = (e: Event) => {
       const next = (e as CustomEvent<{ theme?: PastelTheme }>).detail?.theme;
       if (next && next in PASTEL_THEMES) {
+        lastLocalSwitchAtRef.current = Date.now();
         setActiveTheme(next);
         applyThemeToDocument(next, false);
         void syncNativeStatusBar(next);
@@ -49,6 +52,7 @@ export function useThemeSync(serverTheme?: PastelTheme) {
     const onStorage = (e: StorageEvent) => {
       if (e.key === THEME_STORAGE_KEY && e.newValue && e.newValue in PASTEL_THEMES) {
         const next = e.newValue as PastelTheme;
+        lastLocalSwitchAtRef.current = Date.now();
         setActiveTheme(next);
         applyThemeToDocument(next, false);
         void syncNativeStatusBar(next);

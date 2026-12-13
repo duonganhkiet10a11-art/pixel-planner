@@ -48,7 +48,7 @@ export function SlashCommandMenu({
       role="listbox"
       aria-label={sCopy.header}
       data-testid="slash-command-menu"
-      className="animate-popover-origin absolute bottom-full left-0 right-0 z-40 mb-2 overflow-hidden rounded-2xl border border-[#E6DFD5] bg-[#FAF8F5] p-1.5 shadow-[0_18px_40px_-14px_rgba(28,25,23,0.22)] [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+      className="animate-popover-origin absolute bottom-full left-0 right-0 z-40 mb-2 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[0_18px_40px_-14px_rgba(28,25,23,0.22)]"
     >
       <div className="flex items-center justify-between px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--text-muted)]">
         <span>{sCopy.header}</span>
@@ -73,7 +73,7 @@ export function SlashCommandMenu({
               className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
                 active
                   ? 'bg-[#D96B38] text-white'
-                  : 'text-[var(--text-primary)] hover:bg-[#F3EFEA] [[data-theme="OBSIDIAN_DARK"]_&]:hover:bg-[#141210]'
+                  : 'text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
               }`}
             >
               <span

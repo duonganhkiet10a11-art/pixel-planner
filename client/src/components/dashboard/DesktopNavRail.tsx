@@ -83,7 +83,7 @@ export function DesktopNavRail({
     <aside
       aria-label="Workspace navigation"
       data-testid="desktop-nav-rail"
-      className="hidden w-[56px] shrink-0 flex-col items-center border-r border-[#E6DFD5] bg-[#FAF8F5] py-3 transition-colors duration-300 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#141210] lg:flex"
+      className="hidden w-[56px] shrink-0 flex-col items-center border-r border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-3 transition-colors duration-300 lg:flex"
     >
       <div className="flex w-full flex-col items-center gap-2 px-1">
         <button
@@ -105,13 +105,13 @@ export function DesktopNavRail({
           className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-all duration-150 active:scale-[0.985] ${
             isSessionsActive
               ? 'border-[#D96B38]/40 bg-[#D96B38]/12 text-[#D96B38]'
-              : 'border-transparent text-[var(--text-muted)] hover:bg-[#F3EFEA] hover:text-[var(--text-primary)] [[data-theme="OBSIDIAN_DARK"]_&]:hover:bg-[#1D1916]'
+              : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
           }`}
         >
           <PanelLeft className="h-4 w-4" strokeWidth={1.8} />
         </button>
 
-        <div className="my-0.5 h-px w-7 bg-[#E6DFD5] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#2E2823]" />
+        <div className="my-0.5 h-px w-7 bg-[var(--border-hairline)]" />
 
         {navItems.map(({ id, label, shortLabel, Icon, active, onClick, attr }) => (
           <button
@@ -124,14 +124,14 @@ export function DesktopNavRail({
             className={`group relative flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-0.5 py-2 text-center transition-all duration-150 active:scale-[0.985] ${
               active
                 ? 'border-[#D96B38]/35 bg-[#D96B38]/12 text-[#D96B38]'
-                : 'border-transparent text-[var(--text-muted)] hover:bg-[#F3EFEA] hover:text-[var(--text-primary)] [[data-theme="OBSIDIAN_DARK"]_&]:hover:bg-[#1D1916]'
+                : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={active ? 2 : 1.7} />
             <span className="max-w-full truncate text-[9px] font-semibold leading-tight">
               {shortLabel}
             </span>
-            <span className="pointer-events-none invisible absolute left-full z-40 ml-2 whitespace-nowrap rounded-lg border border-[#E6DFD5] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-medium text-[#1C1917] opacity-0 shadow-lg transition-opacity duration-150 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916] [[data-theme='OBSIDIAN_DARK']_&]:text-[#F5F5F4] group-hover:visible group-hover:opacity-100">
+            <span className="pointer-events-none invisible absolute left-full z-40 ml-2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100">
               {label}
             </span>
           </button>

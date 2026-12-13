@@ -29,7 +29,6 @@ export function ChatInputForm({
   onNewSession,
   onTypingChange,
   onSubmitText,
-  onRunSlashAction,
   autoFocusSignal = 0,
 }: {
   companionName: string;
@@ -48,7 +47,6 @@ export function ChatInputForm({
   onNewSession?: () => void;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
-  onRunSlashAction?: (cmd: SlashCommandDef) => void;
   autoFocusSignal?: number;
 }) {
   const { lang } = useTranslation();
@@ -136,28 +134,21 @@ export function ChatInputForm({
   const applySlashCommand = (cmd: SlashCommandDef) => {
     setSlashDismissed(true);
     setSlashIndex(0);
-    if (cmd.actionType === 'tool_focus' || cmd.actionType === 'tool_disk') {
-      setDraft('');
-      setTypingState(false);
-      onRunSlashAction?.(cmd);
-      return;
-    }
-    if (cmd.actionType === 'prefill' || cmd.actionType === 'tool_audit') {
-      setDraft(cmd.payload);
-      window.requestAnimationFrame(() => {
-        resizeTextarea();
-        const el = textareaRef.current;
-        if (el) {
-          el.focus();
-          el.setSelectionRange(cmd.payload.length, cmd.payload.length);
-        }
-      });
-      return;
-    }
-    setDraft('');
-    setTypingState(false);
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
-    void onSubmitText(cmd.payload);
+    // Always insert the editable template into textarea and let user refine & press Enter manually
+    setDraft(cmd.payload);
+    setTypingState(true);
+    window.requestAnimationFrame(() => {
+      resizeTextarea();
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const phMatch = cmd.payload.match(/<[^>]+>/);
+      if (phMatch && typeof phMatch.index === 'number') {
+        el.setSelectionRange(phMatch.index, phMatch.index + phMatch[0].length);
+      } else {
+        el.setSelectionRange(cmd.payload.length, cmd.payload.length);
+      }
+    });
   };
 
   useEffect(() => {
@@ -170,7 +161,9 @@ export function ChatInputForm({
   const canSubmit = !disabled && !submitting && !isParsingFile && hasContent;
 
   const submitNow = async () => {
-    const trimmed = draft.trim();
+    const trimmed = draft.trim().replace(/(?:https?:\/\/){2,}/gi, (m) =>
+      m.toLowerCase().startsWith('http://') ? 'http://' : 'https://'
+    );
     if (!canSubmit) return;
     const textToSend = trimmed || `Phân tích tài liệu "${pendingAttachment?.fileName ?? 'đính kèm'}" và trích xuất đầu việc quan trọng.`;
     setDraft('');
@@ -250,7 +243,7 @@ export function ChatInputForm({
       } ${
         disabled
           ? 'border-[#D96B38]/40 bg-[var(--surface-elevated)]/85'
-          : 'border-[#E6DFD5] [[data-theme="OBSIDIAN_DARK"]_&]:border-[#2E2823] focus-within:border-[#D96B38] focus-within:shadow-[0_0_0_3px_rgba(217,107,56,0.16)]'
+          : 'border-[var(--border-hairline)] focus-within:border-[#D96B38] focus-within:shadow-[0_0_0_3px_rgba(217,107,56,0.16)]'
       }`}
     >
       {matchingSlash.length > 0 && (

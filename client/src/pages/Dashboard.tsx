@@ -13,7 +13,7 @@ import { useThemeSync } from '../hooks/useThemeSync';
 import { useWorkReminderNudge } from '../hooks/useWorkReminderNudge';
 import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useTranslation } from '../i18n/I18nContext';
-import { getStudioExtensionCopy, type SlashCommandDef } from '../i18n/studioExtensionCopy';
+import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
 import type { AgentReceipt, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
@@ -57,7 +57,7 @@ const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 export function Dashboard() {
   const { lang, t } = useTranslation();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
-  const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setMessages, syncNow, highlightTasks } =
+  const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setSettings, setMessages, syncNow, highlightTasks } =
     useRealtimeSync({ activeSessionId });
   const receiptRestoreRef = useRef<(r: AgentReceipt | null) => void>(() => {});
   const chatSessions = useChatSessions({
@@ -152,7 +152,7 @@ export function Dashboard() {
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
-    cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, setMessages, syncNow, highlightTasks,
+    cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, setSettings, setMessages, syncNow, highlightTasks,
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
     onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
     onSessionActivity: (sid) => { if (sid && sid !== activeSessionId) setActiveSessionId(sid); void chatSessions.refreshSessions(false); },
@@ -261,12 +261,6 @@ export function Dashboard() {
   const userDisplayName = activeSettings.displayName?.trim() || user?.displayName?.trim() || user?.email?.split('@')[0] || 'Bạn';
   const accountTierLabel = Boolean(activeSettings.localOnlyLock) ? 'Local Mode' : user ? 'Executive Pro' : 'Local Mode';
   const roleBadgeLabel = activeSettings.customRoleTitle?.trim() || getStudioExtensionCopy(lang).persona.roles[activeSettings.profession];
-
-  const handleRunSlashAction = (cmd: SlashCommandDef) => {
-    if (cmd.actionType === 'tool_focus') startDeepWork();
-    else if (cmd.actionType === 'tool_disk') setToolModalTab('disk');
-    else if (cmd.actionType === 'tool_audit') setToolModalTab('audit');
-  };
   const isNightShift = isCrossMidnightShift(activeSettings.workStartHour, activeSettings.workEndHour);
   const showDesktopChat = activeTab === 'today' && desktopView === 'ai';
   const showDesktopTasks = activeTab === 'today' && desktopView === 'today';
@@ -429,7 +423,6 @@ export function Dashboard() {
                       if (cardId === 'disk') setToolModalTab('disk');
                       else if (cardId === 'audit') setToolModalTab('audit');
                     }}
-                    onRunSlashAction={handleRunSlashAction}
                     isAgentExecuting={isAgentExecuting} localFallbackMode={localFallbackMode} onToggleLocalMode={setLocalFallbackMode} agentStage={agentStage} liveSteps={liveSteps} thinkingStartedAt={thinkingStartedAt}
                     latestReceipt={latestReceipt} appliedPlanIds={appliedPlanIds}
                     onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}

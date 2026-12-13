@@ -46,7 +46,7 @@ export function AuthHeaderControl({
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={displayName}
             title={personaSubtitle ? `${displayName} · ${personaSubtitle}` : displayName}
-            className="inline-flex h-8 max-w-[260px] cursor-pointer items-center gap-2 rounded-full border border-[#E6DFD5] bg-[#FAF8F5] pl-1 pr-2.5 text-xs shadow-2xs transition-colors hover:border-[#D96B38] [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+            className="inline-flex h-8 max-w-[260px] cursor-pointer items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-1 pr-2.5 text-xs text-[var(--text-primary)] shadow-2xs transition-colors hover:border-[#D96B38]"
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D96B38] text-[11px] font-bold text-white">
               {user.photoURL ? (
@@ -74,8 +74,8 @@ export function AuthHeaderControl({
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-10 z-50 w-56 rounded-2xl border border-[#E6DFD5] bg-[#FAF8F5] p-2 text-xs shadow-xl [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]">
-                <div className="border-b border-[#E6DFD5] px-2.5 py-2 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823]">
+              <div className="absolute right-0 top-10 z-50 w-56 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 text-xs text-[var(--text-primary)] shadow-xl">
+                <div className="border-b border-[var(--border-hairline)] px-2.5 py-2">
                   <div className="truncate font-semibold text-[var(--text-primary)]">{displayName}</div>
                   {personaSubtitle && <div className="truncate text-[10px] font-semibold text-[#D96B38]">{personaSubtitle}</div>}
                   {user.email && <div className="truncate text-[11px] text-[var(--text-muted)]">{user.email}</div>}
@@ -143,7 +143,7 @@ export function AuthHeaderControl({
           title={personaSubtitle ? `${guestName} · ${personaSubtitle}` : loginLabel}
           data-attr="header-login-btn"
           data-testid="header-user-persona-badge"
-          className="inline-flex h-8 max-w-[260px] cursor-pointer items-center gap-2 rounded-full border border-[#E6DFD5] bg-[#FAF8F5] pl-1 pr-2.5 text-xs shadow-2xs transition-colors hover:border-[#D96B38] [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+          className="inline-flex h-8 max-w-[260px] cursor-pointer items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-1 pr-2.5 text-xs text-[var(--text-primary)] shadow-2xs transition-colors hover:border-[#D96B38]"
         >
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#D96B38] text-[11px] font-bold text-white">
             {guestInitial}

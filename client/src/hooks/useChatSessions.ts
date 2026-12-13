@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import type { AgentReceipt, ChatMessage, ChatSession } from '../types/models';
+import { chatSyncGuard, mergeChatMessagesSafely } from './useRealtimeSync';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'pp_active_session_v3_2';
 
@@ -87,11 +88,11 @@ export function useChatSessions({
         const resolvedId = exists ? stored : data.activeSessionId;
         if (resolvedId) {
           persistActiveId(resolvedId);
-          if (loadMessagesForResolved) {
+          if (loadMessagesForResolved && !chatSyncGuard.isLocked()) {
             const detailRes = await apiFetch(`/api/chat/sessions/${encodeURIComponent(resolvedId)}`);
-            if (detailRes.ok) {
+            if (detailRes.ok && !chatSyncGuard.isLocked()) {
               const detail = (await detailRes.json()) as { messages: ChatMessage[] };
-              setMessages(detail.messages);
+              setMessages((prev) => mergeChatMessagesSafely(prev, detail.messages, resolvedId));
               restoreRef.current(extractReceiptFromMessages(detail.messages));
             }
           }

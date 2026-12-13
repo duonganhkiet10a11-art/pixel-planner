@@ -8,6 +8,7 @@ import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { runLocalFallbackAi } from '../utils/localFallbackAi';
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
 import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
+import { chatSyncGuard } from './useRealtimeSync';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
 const AI_REQUEST_TIMEOUT_MS = 8500;
@@ -93,6 +94,7 @@ export function useAgentExecution({
     abortCtrlRef.current = ctrl;
     requestIdRef.current = reqId;
     setIsAgentExecuting(true);
+    chatSyncGuard.beginStream();
     setAgentStage(1);
     setThinkingStartedAt(Date.now());
     setLiveSteps([{ key: 'intent_analysis', status: 'running' }]);
@@ -102,6 +104,7 @@ export function useAgentExecution({
     } catch (err) {
       if ((err as Error).name !== 'AbortError') throw err;
     } finally {
+      chatSyncGuard.endStream(3000);
       abortCtrlRef.current = null;
       requestIdRef.current = null;
       setAgentStage(0);
@@ -334,6 +337,7 @@ export function useAgentExecution({
           throw new Error(await readApiError(res, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
         }
         let returnedSessionId = activeSessionId;
+        let streamedAccumulator = '';
         if (res.ok && res.body) {
           await consumeAgentSseStream(res, {
             onStage: (stage) => setAgentStage(stage),
@@ -346,9 +350,58 @@ export function useAgentExecution({
                 return next;
               });
             },
-            onDelta: (delta) => setStreamingText((prev) => prev + delta),
+            onDelta: (delta) => {
+              streamedAccumulator += delta;
+              setStreamingText((prev) => prev + delta);
+            },
             onDone: (payload) => {
               returnedSessionId = payload.sessionId ?? activeSessionId;
+              chatSyncGuard.endStream(3000);
+              const fallbackReceipt = JSON.stringify({
+                id: payload.undoSnapshotId ?? requestId,
+                intent: payload.intent,
+                proposedTasks: payload.proposedTasks,
+                isApplied: false,
+                executedActions: payload.executedActions ?? [],
+                agentTrace: payload.agentTrace ?? [],
+                executionSteps: payload.executionSteps ?? [],
+                undoAvailable: Boolean(payload.undoSnapshotId),
+                providerUsed: payload.providerUsed,
+                modelUsed: payload.modelUsed,
+                sources: payload.sources,
+              });
+              const canonicalContent =
+                payload.assistantMessage?.content?.trim()
+                  ? payload.assistantMessage.content
+                  : streamedAccumulator;
+              if (canonicalContent) {
+                const committedAssistant: ChatMessage = payload.assistantMessage
+                  ? {
+                      ...payload.assistantMessage,
+                      content: canonicalContent,
+                      actionReceiptJson: payload.assistantMessage.actionReceiptJson || fallbackReceipt,
+                    }
+                  : {
+                      id: `streamed-${Date.now()}`,
+                      sessionId: returnedSessionId ?? null,
+                      role: 'assistant',
+                      content: canonicalContent,
+                      actionReceiptJson: fallbackReceipt,
+                      vibe: activeSettings.aiVibe,
+                      triggerType: 'CHAT',
+                      createdAt: new Date().toISOString(),
+                    };
+                setMessages?.((prev) => {
+                  let updated = prev;
+                  if (payload.userMessage) {
+                    updated = prev.map((m) => (m.id === optimisticId ? payload.userMessage! : m));
+                  }
+                  if (updated.some((m) => m.id === committedAssistant.id)) {
+                    return updated.map((m) => (m.id === committedAssistant.id ? committedAssistant : m));
+                  }
+                  return [...updated, committedAssistant];
+                });
+              }
               if (payload.followUpChips) setFollowUpChips(payload.followUpChips);
               setPendingSchedule(payload.intent === 'schedule_action' && payload.proposedTasks?.length ? { tasks: payload.proposedTasks } : null);
               recordReceipt(requestId, payload.executedActions, payload.agentTrace, payload.undoSnapshotId, payload.providerUsed, payload.modelUsed, payload.sources);
@@ -356,8 +409,8 @@ export function useAgentExecution({
           });
         }
         setAgentStage(3);
-        await syncNow();
         onSessionActivity?.(returnedSessionId);
+        await syncNow();
       });
     },
     [activeSessionId, activeSettings, activeTasks, localFallbackMode, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]

@@ -5,7 +5,7 @@ import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
-import { getStudioExtensionCopy, type SlashCommandDef } from '../i18n/studioExtensionCopy';
+import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import type {
   AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, Profession,
 } from '../types/models';
@@ -30,7 +30,6 @@ interface CompanionChatCardProps {
   hideDesktopHistory?: boolean;
   onOpenLiveVoice?: () => void;
   onTriggerStudioCard?: (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => void;
-  onRunSlashAction?: (cmd: SlashCommandDef) => void;
   onChangeProvider: (provider: AIProvider) => Promise<void>; onSelectCompanion?: (name: string) => void;
   onOpenStudio: () => void; onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
@@ -53,7 +52,7 @@ export function CompanionChatCard({
   localFallbackMode = false, onToggleLocalMode,
   latestReceipt, appliedPlanIds = {},
   hideDesktopHistory = false,
-  onOpenLiveVoice, onTriggerStudioCard, onRunSlashAction,
+  onOpenLiveVoice, onTriggerStudioCard,
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
   onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks, onViewSchedule,
@@ -154,7 +153,6 @@ export function CompanionChatCard({
     onNewSession: () => void onCreateSession(),
     onTypingChange: setIsChatTyping,
     onSubmitText: sendText,
-    onRunSlashAction,
   };
 
   const handleStudioCardClick = (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => {
@@ -227,7 +225,7 @@ export function CompanionChatCard({
                     data-attr={`companion-switch-${name.toLowerCase()}`}
                     onClick={() => onSelectCompanion(name)}
                     className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                      active ? 'bg-[#D96B38] text-white shadow-xs' : 'border border-[#E6DFD5] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#D96B38] [[data-theme="OBSIDIAN_DARK"]_&]:border-[#2E2823]'
+                      active ? 'bg-[#D96B38] text-white shadow-xs' : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#D96B38]'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
@@ -245,7 +243,7 @@ export function CompanionChatCard({
                   className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors ${
                     localFallbackMode
                       ? 'bg-[#D96B38] text-white shadow-xs'
-                      : 'border border-[#E6DFD5] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D96B38] hover:text-[#D96B38] [[data-theme="OBSIDIAN_DARK"]_&]:border-[#2E2823]'
+                      : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D96B38] hover:text-[#D96B38]'
                   }`}
                 >
                   <span>{offCopy.localModeChip}</span>
@@ -314,7 +312,7 @@ export function CompanionChatCard({
                         type="button"
                         disabled={isAgentExecuting}
                         onClick={() => void sendText(chip)}
-                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[#E6DFD5] bg-[var(--bg-canvas)]/90 px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D96B38] hover:bg-[#D96B38]/[0.06] active:scale-[0.985] disabled:opacity-45 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823]"
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D96B38] hover:bg-[#D96B38]/[0.06] active:scale-[0.985] disabled:opacity-45"
                       >
                         <ChipIcon className="h-3.5 w-3.5 shrink-0 text-[#D96B38]" strokeWidth={1.75} />
                         <span>{chip}</span>

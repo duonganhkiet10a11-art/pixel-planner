@@ -31,6 +31,7 @@ interface WorkspaceActionsParams {
   today: string;
   isConnected: boolean;
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  setSettings?: React.Dispatch<React.SetStateAction<UserSetting | null>>;
   setMessages?: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   syncNow: () => Promise<void>;
   highlightTasks: (ids: string[]) => void;
@@ -47,6 +48,7 @@ export function useWorkspaceActions({
   today,
   isConnected,
   setTasks,
+  setSettings,
   setMessages,
   syncNow,
   highlightTasks,
@@ -81,17 +83,22 @@ export function useWorkspaceActions({
 
   const handleUpdateSettings = useCallback(async (patch: Partial<UserSetting>) => {
     if (patch.theme) applyThemeToDocument(patch.theme);
+    setSettings?.((prev) => (prev ? { ...prev, ...patch } : prev));
     const localLockNext = patch.localOnlyLock ?? activeSettings.localOnlyLock;
-    await apiFetch('/api/settings', {
+    const res = await apiFetch('/api/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
-    });
+    }).catch(() => null);
+    if (res?.ok) {
+      const saved = (await res.json().catch(() => null)) as UserSetting | null;
+      if (saved) setSettings?.(saved);
+    }
     if (cloud.cloudEnabled && !localLockNext) {
       await cloud.updateCloudSettings(patch);
     }
     if (!isConnected || patch.localOnlyLock !== undefined) await syncNow();
-  }, [activeSettings.localOnlyLock, cloud, isConnected, syncNow]);
+  }, [activeSettings.localOnlyLock, cloud, isConnected, setSettings, syncNow]);
 
   const handleCreateTask = useCallback(async (payload: CreateCloudTaskInput) => {
     recordUserStyleSignal(payload.category, false, activeSettings);

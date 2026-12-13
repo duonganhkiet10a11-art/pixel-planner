@@ -15,16 +15,42 @@ export interface WebSourceDoc extends WebSourceMeta {
 }
 
 const MAX_URLS_PER_TURN = 3;
-const MAX_MARKDOWN_CHARS = 2600;
+const MAX_MARKDOWN_CHARS = 3200;
 const MAX_HTML_BYTES = 1_200_000;
+const CHROME_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+export function normalizePublicUrl(raw: string): string {
+  let clean = raw.trim().replace(/^[<("']+|[>,.;:!?"')\]`]+$/g, '');
+  clean = clean.replace(/^(?:https?:\/\/)+/i, (m) =>
+    m.toLowerCase().startsWith('http://') ? 'http://' : 'https://'
+  );
+  if (clean && !/^https?:\/\//i.test(clean) && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#]|$)/i.test(clean)) {
+    clean = `https://${clean}`;
+  }
+  return clean;
+}
 
 export function extractHttpUrls(text: string): string[] {
-  const matches = text.match(/https?:\/\/[^\s<>"'`)\]]+/gi) ?? [];
+  const collapsed = text.replace(/(?:https?:\/\/){2,}/gi, (m) =>
+    m.toLowerCase().startsWith('http://') ? 'http://' : 'https://'
+  );
+  const fullMatches = collapsed.match(/https?:\/\/[^\s<>"'`)\]]+/gi) ?? [];
+  const bareMatches = collapsed.match(/(?:^|[\s:(])([a-z0-9][a-z0-9-]{0,62}(?:\.[a-z0-9-]{1,63})+\.[a-z]{2,}(?:\/[^\s<>"'`)\]]*)?)/gi) ?? [];
   const unique: string[] = [];
-  for (const raw of matches) {
-    const clean = raw.replace(/[.,;:!?]+$/, '');
+  for (const raw of fullMatches) {
+    const clean = normalizePublicUrl(raw);
     if (clean && !unique.includes(clean)) unique.push(clean);
     if (unique.length >= MAX_URLS_PER_TURN) break;
+  }
+  if (unique.length < MAX_URLS_PER_TURN) {
+    for (const rawBare of bareMatches) {
+      const stripped = rawBare.replace(/^[\s:(]+/, '');
+      if (stripped.includes('@')) continue;
+      const clean = normalizePublicUrl(stripped);
+      if (clean && !unique.includes(clean)) unique.push(clean);
+      if (unique.length >= MAX_URLS_PER_TURN) break;
+    }
   }
   return unique;
 }
@@ -160,17 +186,26 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&#39;/gi, "'");
 }
 
+function extractMetaContent(html: string, attrName: string, attrValue: string): string {
+  const re1 = new RegExp(`<meta[^>]+${attrName}=["']${attrValue}["'][^>]+content=["']([^"']*)["']`, 'i');
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+${attrName}=["']${attrValue}["']`, 'i');
+  return decodeHtmlEntities((html.match(re1)?.[1] ?? html.match(re2)?.[1] ?? '').trim());
+}
+
 function htmlToCleanMarkdown(html: string): { title: string; markdown: string } {
-  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = decodeHtmlEntities((titleMatch?.[1] ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+  const rawTitleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const metaDesc = extractMetaContent(html, 'name', 'description');
+  const ogTitle = extractMetaContent(html, 'property', 'og:title');
+  const ogDesc = extractMetaContent(html, 'property', 'og:description');
+  const title = decodeHtmlEntities((rawTitleMatch?.[1] ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()) || ogTitle;
 
   let body = html
-    .replace(/<(script|style|noscript|svg|iframe|nav|footer|aside)[^>]*>[\s\S]*?<\/\1>/gi, '\n')
+    .replace(/<(script|style|svg|iframe)[^>]*>[\s\S]*?<\/\1>/gi, '\n')
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, '\n# $1\n')
     .replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, '\n## $1\n')
     .replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, '\n### $1\n')
     .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '\n- $1')
-    .replace(/<(?:p|div|section|article|tr|br)[^>]*>/gi, '\n')
+    .replace(/<(?:p|div|section|article|tr|br|noscript)[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ');
 
   body = decodeHtmlEntities(body)
@@ -179,7 +214,14 @@ function htmlToCleanMarkdown(html: string): { title: string; markdown: string } 
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
-  return { title, markdown: body.slice(0, MAX_MARKDOWN_CHARS) };
+  const metaLines: string[] = [];
+  if (title) metaLines.push(`# ${title}`);
+  if (ogTitle && ogTitle !== title) metaLines.push(`OG Title: ${ogTitle}`);
+  if (metaDesc) metaLines.push(`Description: ${metaDesc}`);
+  if (ogDesc && ogDesc !== metaDesc) metaLines.push(`OG Description: ${ogDesc}`);
+
+  const combined = [...metaLines, body].filter(Boolean).join('\n\n');
+  return { title, markdown: combined.slice(0, MAX_MARKDOWN_CHARS) };
 }
 
 async function fetchViaFirecrawl(url: string, apiKey: string, signal?: AbortSignal): Promise<WebSourceDoc | null> {
@@ -207,20 +249,20 @@ async function fetchViaFirecrawl(url: string, apiKey: string, signal?: AbortSign
 }
 
 async function fetchWithSafeRedirects(startUrl: string, signal?: AbortSignal): Promise<Response> {
-  let currentUrl = startUrl;
-  const maxRedirects = 3;
+  let currentUrl = normalizePublicUrl(startUrl);
+  const maxRedirects = 5;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const check = await isSafePublicUrl(currentUrl);
     if (!check.ok) {
       throw new Error(check.reason);
     }
-    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(8_500)]) : AbortSignal.timeout(8_500);
+    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000);
     const res = await fetch(check.url.toString(), {
       signal: reqSignal,
       redirect: 'manual',
       headers: {
-        'User-Agent': 'PixelPlanner-Research/1.0 (+https://pixelplanner.app)',
-        Accept: 'text/html,text/plain,application/xhtml+xml',
+        'User-Agent': CHROME_USER_AGENT,
+        Accept: 'text/html,text/plain,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
       },
     });
     if (res.status >= 300 && res.status < 400) {

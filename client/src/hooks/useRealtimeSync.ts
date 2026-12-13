@@ -36,6 +36,7 @@ export interface RealtimeSyncState {
   messages: ChatMessage[];
   highlightedTaskIds: string[];
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>;
+  setSettings: React.Dispatch<React.SetStateAction<UserSetting | null>>;
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   syncNow: () => Promise<void>;
   highlightTasks: (ids: string[]) => void;
@@ -43,6 +44,47 @@ export interface RealtimeSyncState {
 
 const STALE_SLEEP_MS = 10_000;
 const TASK_FETCH_DEBOUNCE_MS = 150;
+
+export const chatSyncGuard = {
+  streaming: false,
+  lockUntil: 0,
+  beginStream() {
+    this.streaming = true;
+    this.lockUntil = Date.now() + 30_000;
+  },
+  endStream(cooldownMs = 3000) {
+    this.streaming = false;
+    this.lockUntil = Date.now() + cooldownMs;
+  },
+  isLocked() {
+    return this.streaming || Date.now() < this.lockUntil;
+  },
+};
+
+export function mergeChatMessagesSafely(prev: ChatMessage[], serverMsgs: ChatMessage[], activeSid: string | null | undefined): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const s of serverMsgs) {
+    byId.set(s.id, s);
+  }
+  const merged = [...serverMsgs];
+  const recentCutoff = Date.now() - 30_000;
+  for (const m of prev) {
+    if (byId.has(m.id)) continue;
+    const belongsHere = !activeSid || !m.sessionId || m.sessionId === activeSid;
+    if (!belongsHere) continue;
+    const isLocalOrFresh =
+      m.id.startsWith('local-ai-') ||
+      m.id.startsWith('optimistic-') ||
+      m.id.startsWith('streamed-') ||
+      new Date(m.createdAt).getTime() >= recentCutoff;
+    const dupContent = serverMsgs.some((s) => s.role === m.role && s.content.trim() === m.content.trim());
+    if (isLocalOrFresh && !dupContent) {
+      merged.push(m);
+    }
+  }
+  merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  return merged;
+}
 
 export function useRealtimeSync(
   options: UseRealtimeSyncOptions = {}
@@ -128,17 +170,9 @@ export function useRealtimeSync(
         if (importantRes.ok)
           setImportantTasks((await importantRes.json()) as Task[]);
         if (settingsRes.ok) setSettings((await settingsRes.json()) as UserSetting);
-        if (messagesRes.ok) {
+        if (messagesRes.ok && !chatSyncGuard.isLocked()) {
           const serverMsgs = (await messagesRes.json()) as ChatMessage[];
-          setMessages((prev) => {
-            const localKept = prev.filter(
-              (m) =>
-                (m.id.startsWith('local-ai-') || m.id.startsWith('optimistic-')) &&
-                (!sid || !m.sessionId || m.sessionId === sid) &&
-                !serverMsgs.some((s) => s.role === m.role && s.content === m.content)
-            );
-            return localKept.length > 0 ? [...serverMsgs, ...localKept] : serverMsgs;
-          });
+          setMessages((prev) => mergeChatMessagesSafely(prev, serverMsgs, sid));
         }
       }
 
@@ -291,6 +325,7 @@ export function useRealtimeSync(
     messages,
     highlightedTaskIds,
     setTasks,
+    setSettings,
     setMessages,
     syncNow,
     highlightTasks,

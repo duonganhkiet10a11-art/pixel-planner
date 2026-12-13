@@ -1,4 +1,4 @@
-import type { AgentTraceStep, ExecutedAction, ExecutionStepItem, Task, UserSetting, WebSourceMeta } from '../types/models';
+import type { AgentTraceStep, ChatMessage, ExecutedAction, ExecutionStepItem, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { apiFetch } from '../lib/api';
 import { getCompactStyleProfile } from './userStyleLearning';
 
@@ -55,6 +55,8 @@ export function readStoredAppliedPlanIds(): Record<string, boolean> {
 
 export interface AgentSseResult {
   sessionId?: string;
+  userMessage?: ChatMessage;
+  assistantMessage?: ChatMessage;
   followUpChips?: string[];
   intent?: 'general_chat' | 'schedule_action';
   proposedTasks?: import('../types/models').ProposedPlanTask[];
@@ -108,6 +110,8 @@ export async function consumeAgentSseStream(
         } else if (eventName === 'done') {
           handlers.onDone({
             sessionId: payload.sessionId as string | undefined,
+            userMessage: payload.userMessage as ChatMessage | undefined,
+            assistantMessage: payload.assistantMessage as ChatMessage | undefined,
             followUpChips: Array.isArray(payload.followUpChips)
               ? payload.followUpChips.map(String).slice(0, 2)
               : undefined,

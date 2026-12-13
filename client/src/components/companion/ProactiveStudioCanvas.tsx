@@ -65,7 +65,7 @@ export function ProactiveStudioCanvas({
               disabled={disabled}
               data-attr={`studio-action-${card.id}`}
               onClick={() => onTriggerCard(card.id, card.id === 'schedule' ? schedulePrompt : undefined)}
-              className="group flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border border-[#E6DFD5] bg-[#FAF8F5] p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#D96B38] hover:shadow-[0_10px_24px_-12px_rgba(217,107,56,0.28)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+              className="group flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#D96B38] hover:shadow-[0_10px_24px_-12px_rgba(217,107,56,0.28)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">

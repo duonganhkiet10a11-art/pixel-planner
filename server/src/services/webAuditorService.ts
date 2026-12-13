@@ -1,4 +1,7 @@
-import { isSafePublicUrl, readResponseTextBounded } from './webContextService';
+import { isSafePublicUrl, normalizePublicUrl, readResponseTextBounded } from './webContextService';
+
+const CHROME_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 export interface WebAuditReport {
   url: string;
@@ -51,7 +54,7 @@ async function probeHeadSafe(targetUrl: string, signal?: AbortSignal): Promise<n
 }
 
 export async function auditPublicUrl(rawUrl: string, signal?: AbortSignal): Promise<WebAuditReport> {
-  let currentUrl = rawUrl.trim();
+  let currentUrl = normalizePublicUrl(rawUrl);
   const initialCheck = await isSafePublicUrl(currentUrl);
   if (!initialCheck.ok) {
     throw new Error(`SSRF_BLOCKED: ${initialCheck.reason}`);
@@ -59,14 +62,17 @@ export async function auditPublicUrl(rawUrl: string, signal?: AbortSignal): Prom
 
   const t0 = Date.now();
   let res: Response | null = null;
-  for (let hop = 0; hop <= 3; hop += 1) {
+  for (let hop = 0; hop <= 5; hop += 1) {
     const check = await isSafePublicUrl(currentUrl);
     if (!check.ok) throw new Error(`SSRF_BLOCKED: ${check.reason}`);
-    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(8500)]) : AbortSignal.timeout(8500);
+    const reqSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(12_000)]) : AbortSignal.timeout(12_000);
     const attempt = await fetch(check.url.toString(), {
       redirect: 'manual',
       signal: reqSignal,
-      headers: { 'User-Agent': 'PixelPlanner-WebAuditor/1.0', Accept: 'text/html,application/xhtml+xml,*/*' },
+      headers: {
+        'User-Agent': CHROME_USER_AGENT,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
     });
     if (attempt.status >= 300 && attempt.status < 400 && attempt.headers.get('location')) {
       currentUrl = new URL(attempt.headers.get('location')!, check.url).toString();

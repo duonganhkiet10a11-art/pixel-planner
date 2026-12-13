@@ -57,7 +57,7 @@ export function AiThinkingTimeline(props: AiThinkingTimelineProps) {
     return (
       <div
         data-testid="live-ai-thinking-card"
-        className="w-full max-w-[94%] rounded-2xl border border-[#D96B38]/35 bg-[#FAF8F5] px-3.5 py-2.5 shadow-2xs [[data-theme='OBSIDIAN_DARK']_&]:border-[#D96B38]/40 [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+        className="w-full max-w-[94%] rounded-2xl border border-[#D96B38]/35 bg-[var(--bg-surface)] px-3.5 py-2.5 shadow-2xs"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -125,7 +125,7 @@ export function AiThinkingTimeline(props: AiThinkingTimelineProps) {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
         data-attr="toggle-thinking-accordion"
-        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#E6DFD5] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-semibold text-[#D96B38] transition-colors hover:border-[#D96B38]/50 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]"
+        className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[#D96B38] transition-colors hover:border-[#D96B38]/50"
       >
         <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.8} />
         <span>{fmtCopy(tCopy.collapsedTitle, { secs: secsLabel })}</span>
@@ -135,7 +135,7 @@ export function AiThinkingTimeline(props: AiThinkingTimelineProps) {
       </button>
 
       {expanded && (
-        <ul className="mt-1.5 space-y-1 rounded-xl border border-[#E6DFD5] bg-[#FAF8F5] px-3 py-2 text-[11px] [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823] [[data-theme='OBSIDIAN_DARK']_&]:bg-[#1D1916]">
+        <ul className="mt-1.5 space-y-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-[11px]">
           {props.steps.map((step, idx) => (
             <li key={`${step.key}-${idx}`} className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-1.5 text-[var(--text-secondary)]">

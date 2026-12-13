@@ -41,6 +41,17 @@ interface WebAuditReport {
   developerFixes: string[];
 }
 
+function normalizeAuditUrlClient(raw: string): string {
+  let clean = raw.trim().replace(/^[<("']+|[>,.;:!?"')\]`]+$/g, '');
+  clean = clean.replace(/^(?:https?:\/\/)+/i, (m) =>
+    m.toLowerCase().startsWith('http://') ? 'http://' : 'https://'
+  );
+  if (clean && !/^https?:\/\//i.test(clean) && /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#]|$)/i.test(clean)) {
+    clean = `https://${clean}`;
+  }
+  return clean;
+}
+
 function validatePublicAuditUrlClient(raw: string): string | null {
   const errs = getActiveTranslations().common.errors;
   let parsed: URL;
@@ -90,8 +101,9 @@ export function WebAuditorPanel({
 
   const handleRunAudit = async (e: FormEvent) => {
     e.preventDefault();
-    const clean = url.trim();
+    const clean = normalizeAuditUrlClient(url);
     if (!clean || busy) return;
+    setUrl(clean);
     const preflightError = validatePublicAuditUrlClient(clean);
     if (preflightError) {
       setError(preflightError);
@@ -139,7 +151,8 @@ export function WebAuditorPanel({
         </p>
         <div className="flex gap-2">
           <input
-            type="url"
+            type="text"
+            inputMode="url"
             required
             value={url}
             onChange={(e) => setUrl(e.target.value)}
