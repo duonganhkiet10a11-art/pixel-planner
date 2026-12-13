@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CalendarPlus, Check, ExternalLink, FileText, Globe } from 'lucide-react';
-import type { TaskCategory, TaskPriority, WebSourceMeta } from '../../types/models';
+import type { ExecutionStepItem, TaskCategory, TaskPriority, WebSourceMeta } from '../../types/models';
 import { LuxuryButton } from '../ui';
 
 export interface PlanTaskCandidate {
@@ -17,6 +17,7 @@ export interface MessageReceiptMeta {
   sources: WebSourceMeta[];
   intent?: 'general_chat' | 'schedule_action';
   proposedTasks?: PlanTaskCandidate[];
+  executionSteps?: ExecutionStepItem[];
   isApplied: boolean;
   providerUsed?: string;
 }
@@ -28,6 +29,7 @@ export function parseMessageReceiptMeta(raw?: string | null): MessageReceiptMeta
       sources?: WebSourceMeta[];
       intent?: 'general_chat' | 'schedule_action';
       proposedTasks?: PlanTaskCandidate[];
+      executionSteps?: ExecutionStepItem[];
       isApplied?: boolean;
       providerUsed?: string;
     };
@@ -35,6 +37,7 @@ export function parseMessageReceiptMeta(raw?: string | null): MessageReceiptMeta
       sources: Array.isArray(parsed.sources) ? parsed.sources : [],
       intent: parsed.intent === 'general_chat' || parsed.intent === 'schedule_action' ? parsed.intent : undefined,
       proposedTasks: Array.isArray(parsed.proposedTasks) ? parsed.proposedTasks : undefined,
+      executionSteps: Array.isArray(parsed.executionSteps) ? parsed.executionSteps : undefined,
       isApplied: Boolean(parsed.isApplied),
       providerUsed: typeof parsed.providerUsed === 'string' ? parsed.providerUsed : undefined,
     };
@@ -158,7 +161,7 @@ export function ResearchSourceBar({
           </div>
           <ul className="space-y-1.5 text-xs">
             {(expanded ? planTasks : planTasks.slice(0, 4)).map((pt, idx) => {
-              const dotColors = ['bg-[var(--accent-primary)]', 'bg-[var(--accent-secondary)]', 'bg-[#3B82F6]', 'bg-[#8B5CF6]'];
+              const dotColors = ['bg-[var(--accent-primary)]', 'bg-[var(--accent-secondary)]', 'bg-[#F59E0B]', 'bg-[#D96B38]'];
               return (
                 <li
                   key={`${pt.title}-${idx}`}

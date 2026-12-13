@@ -25,7 +25,7 @@ export interface CalendarViewProps {
 
 const CATEGORY_DOT_COLORS: Record<Task['category'], string> = {
   WORK: '#60A5FA',
-  STUDY: '#A78BFA',
+  STUDY: '#D96B38',
   HEALTH: '#34D399',
   PERSONAL: '#FB7185',
 };

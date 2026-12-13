@@ -34,6 +34,20 @@ import { UNTRUSTED_DATA_SYSTEM_RULE, wrapUntrustedDocument } from './promptDefen
 import { buildWebSourcesSystemSection, extractHttpUrls, fetchWebSources, isRestrictedLocalAiTarget, isTrustedFreeLlmEndpoint, type WebSourceDoc, type WebSourceMeta } from './webContextService';
 import { auditPublicUrl } from './webAuditorService';
 
+export type ExecutionStepKey =
+  | 'intent_analysis'
+  | 'schedule_context'
+  | 'web_fetch'
+  | 'memory_lookup'
+  | 'synthesizing';
+
+export interface ExecutionStepEvent {
+  key: ExecutionStepKey;
+  status: 'running' | 'done';
+  durationMs?: number;
+  detail?: string;
+}
+
 export interface AgentRunOptions {
   userMessage: string;
   todayTasks: Task[];
@@ -54,6 +68,7 @@ export interface AgentRunOptions {
   signal?: AbortSignal;
   onDelta?: (chunk: string) => void;
   onStage?: (stage: 1 | 2 | 3, label: string) => void;
+  onStep?: (step: ExecutionStepEvent) => void;
 }
 
 export interface AgentRunResult {
@@ -62,6 +77,7 @@ export interface AgentRunResult {
   proposedTasks: ProposedTaskItem[];
   executedActions: ExecutedAction[];
   agentTrace: AgentTraceStep[];
+  executionSteps: ExecutionStepEvent[];
   undoSnapshotId: string | null;
   providerUsed: string;
   modelUsed: string;
@@ -240,13 +256,25 @@ async function runOpenAICompatLoop(
 export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult> {
   const ctx: AgentExecutionContext = { today: getTodayDate(), ownerUid: opts.ownerUid || 'local-guest', userMessage: opts.userMessage, profile: opts.profile, snapshotId: null, executedActions: [] };
   const trace: AgentTraceStep[] = [];
+  const executionSteps: ExecutionStepEvent[] = [];
+  const pushDoneStep = (key: ExecutionStepKey, startedAt: number, detail?: string) => {
+    const step: ExecutionStepEvent = { key, status: 'done', durationMs: Math.max(12, Date.now() - startedAt), detail };
+    executionSteps.push(step);
+    opts.onStep?.(step);
+  };
+
+  const tIntent = Date.now();
+  opts.onStep?.({ key: 'intent_analysis', status: 'running' });
   const hasAttachment = Boolean(opts.attachmentContext?.trim());
   const { intent, subType } = classifyChatIntent(opts.userMessage, hasAttachment);
+  pushDoneStep('intent_analysis', tIntent, intent === 'schedule_action' ? subType : 'chat');
 
   const urls = extractHttpUrls(opts.userMessage);
   let webSources: WebSourceDoc[] = [];
   if (urls.length > 0 && !opts.localOnlyLock) {
+    const tWeb = Date.now();
     opts.onStage?.(1, `Đang đọc ${urls.length} link web...`);
+    opts.onStep?.({ key: 'web_fetch', status: 'running', detail: urls[0] });
     webSources = await fetchWebSources(urls, opts.signal);
     if (/\b(audit|seo|bảo\s+mật|security|mobile|cors|header)\b/i.test(opts.userMessage)) {
       const audit = await auditPublicUrl(urls[0], opts.signal).catch(() => null);
@@ -254,8 +282,20 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         webSources[0].markdown += `\n\n[WEB AUDIT 4 NHÓM]\n- HTTP ${audit.status} (${audit.latencyMs}ms)\n- SEO: title=${Boolean(audit.seoAndLinks.title)}, desc=${Boolean(audit.seoAndLinks.description)}, imgMissingAlt=${audit.seoAndLinks.imagesMissingAlt}, brokenLinks=${audit.seoAndLinks.brokenLinksSampled.length}\n- Network/CORS: cors=${audit.apiAndNetwork.corsHeader ?? 'none'}, mixedContent=${audit.apiAndNetwork.mixedContentCount}\n- Security: CSP=${audit.securityHeaders.csp}, HSTS=${audit.securityHeaders.hsts}, XFO=${audit.securityHeaders.xFrameOptions}\n- Mobile: viewport=${audit.mobileExperience.hasViewport}, deviceWidth=${audit.mobileExperience.hasDeviceWidth}\n- Gợi ý Dev: ${audit.developerFixes.join(' | ')}`;
       }
     }
+    pushDoneStep('web_fetch', tWeb, urls[0].replace(/^https?:\/\//, '').slice(0, 32));
   }
+
+  if (intent === 'schedule_action' || opts.todayTasks.length > 0) {
+    const tSched = Date.now();
+    const shiftWindow = `${opts.profile.workStartHour ?? '09:00'}–${opts.profile.workEndHour ?? '18:00'}`;
+    opts.onStep?.({ key: 'schedule_context', status: 'running', detail: shiftWindow });
+    pushDoneStep('schedule_context', tSched, `${shiftWindow} · ${opts.todayTasks.length} tasks`);
+  }
+
+  const tMem = Date.now();
+  opts.onStep?.({ key: 'memory_lookup', status: 'running' });
   const ragRes = await searchLocalRag(opts.userMessage, 4).catch(() => ({ hits: [], sourceMetas: [], contextSection: '' }));
+  pushDoneStep('memory_lookup', tMem, ragRes.hits.length > 0 ? `${ragRes.hits.length} RAG hits` : `${opts.recentMessages.length} msgs`);
   const combinedMetas: WebSourceMeta[] = [...webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet })), ...ragRes.sourceMetas];
   const sourceMetas = combinedMetas.length > 0 ? combinedMetas : undefined;
   const hasRichContext = hasAttachment || webSources.length > 0 || ragRes.hits.length > 0;
@@ -284,6 +324,8 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
     Boolean(opts.voiceMode)
   );
   const attachmentInfo = hasRichContext ? { fileName: opts.attachmentName, context: opts.attachmentContext, webSources } : undefined;
+  const tSynth = Date.now();
+  opts.onStep?.({ key: 'synthesizing', status: 'running' });
 
   for (const attempt of chain) {
     throwIfAborted(opts.signal);
@@ -294,6 +336,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         ? await runGeminiLoop(systemPrompt, opts.userMessage, opts.recentMessages, ctx, trace, sanitizeAssistantReply, opts.signal, opts.onDelta, opts.onStage, intent, subType)
         : await runOpenAICompatLoop(attempt, systemPrompt, opts, ctx, trace, intent, subType);
       if (attempt.provider === 'freellmapi') freellmCooldownUntil = 0;
+      pushDoneStep('synthesizing', tSynth, out.modelUsed);
 
       return {
         reply: out.reply,
@@ -301,6 +344,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         proposedTasks: intent === 'general_chat' ? [] : out.proposedTasks,
         executedActions: ctx.executedActions,
         agentTrace: trace,
+        executionSteps,
         undoSnapshotId: ctx.snapshotId,
         providerUsed: attempt.provider,
         modelUsed: out.modelUsed,
@@ -317,12 +361,14 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   throwIfAborted(opts.signal);
   const fb = await runOfflineAgentFallback(opts.userMessage, intent, ctx, trace, attachmentInfo);
   opts.onDelta?.(fb.reply);
+  pushDoneStep('synthesizing', tSynth, 'offline-fallback');
   return {
     reply: fb.reply,
     intent,
     proposedTasks: intent === 'general_chat' ? [] : fb.proposedTasks,
     executedActions: ctx.executedActions,
     agentTrace: trace,
+    executionSteps,
     undoSnapshotId: ctx.snapshotId,
     providerUsed: 'offline',
     modelUsed: 'connectivity-notice',

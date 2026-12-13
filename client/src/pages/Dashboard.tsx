@@ -13,6 +13,7 @@ import { useThemeSync } from '../hooks/useThemeSync';
 import { useWorkReminderNudge } from '../hooks/useWorkReminderNudge';
 import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useTranslation } from '../i18n/I18nContext';
+import { getStudioExtensionCopy, type SlashCommandDef } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
 import type { AgentReceipt, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
@@ -54,7 +55,7 @@ const BrainDumpModal = lazy(() => import('../components/dashboard/BrainDumpModal
 const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Dashboard() {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setMessages, syncNow, highlightTasks } =
     useRealtimeSync({ activeSessionId });
@@ -146,7 +147,7 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    isAgentExecuting, agentStage, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
+    isAgentExecuting, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
@@ -259,6 +260,13 @@ export function Dashboard() {
   const pendingCount = activeTasks.filter((t) => !t.isCompleted).length;
   const userDisplayName = activeSettings.displayName?.trim() || user?.displayName?.trim() || user?.email?.split('@')[0] || 'Bạn';
   const accountTierLabel = Boolean(activeSettings.localOnlyLock) ? 'Local Mode' : user ? 'Executive Pro' : 'Local Mode';
+  const roleBadgeLabel = activeSettings.customRoleTitle?.trim() || getStudioExtensionCopy(lang).persona.roles[activeSettings.profession];
+
+  const handleRunSlashAction = (cmd: SlashCommandDef) => {
+    if (cmd.actionType === 'tool_focus') startDeepWork();
+    else if (cmd.actionType === 'tool_disk') setToolModalTab('disk');
+    else if (cmd.actionType === 'tool_audit') setToolModalTab('audit');
+  };
   const isNightShift = isCrossMidnightShift(activeSettings.workStartHour, activeSettings.workEndHour);
   const showDesktopChat = activeTab === 'today' && desktopView === 'ai';
   const showDesktopTasks = activeTab === 'today' && desktopView === 'today';
@@ -378,6 +386,8 @@ export function Dashboard() {
             onReconnectNow={reconnectNow}
             hasPendingUpdate={Boolean(pendingUpdate)}
             onApplyUpdate={applyUpdateNow}
+            professionLabel={roleBadgeLabel}
+            userDisplayName={userDisplayName}
             workStartHour={activeSettings.workStartHour}
             workEndHour={activeSettings.workEndHour}
             localOnlyLock={Boolean(activeSettings.localOnlyLock)}
@@ -406,13 +416,22 @@ export function Dashboard() {
                   <CompanionChatCard
                     vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
                     companionPersona={activeSettings.companionPersona} userAddressing={activeSettings.userAddressing}
+                    userDisplayName={userDisplayName}
+                    workStartHour={activeSettings.workStartHour}
+                    workEndHour={activeSettings.workEndHour}
                     profession={activeSettings.profession} customRoleTitle={activeSettings.customRoleTitle}
                     aiProvider={activeSettings.aiProvider} providerStatus={providerStatus}
                     expandSignal={expandChatSignal} messages={messages} streamingText={streamingText} followUpChips={followUpChips}
                     sessions={chatSessions.sessions} activeSessionId={activeSessionId}
                     celebrateTrigger={celebrateTrigger} externalTyping={false} hideDesktopHistory
                     onOpenLiveVoice={() => { unlockSpeechAndAudio(); setLiveVoiceOpen(true); }}
-                    isAgentExecuting={isAgentExecuting} agentStage={agentStage} latestReceipt={latestReceipt} appliedPlanIds={appliedPlanIds}
+                    onTriggerStudioCard={(cardId) => {
+                      if (cardId === 'disk') setToolModalTab('disk');
+                      else if (cardId === 'audit') setToolModalTab('audit');
+                    }}
+                    onRunSlashAction={handleRunSlashAction}
+                    isAgentExecuting={isAgentExecuting} agentStage={agentStage} liveSteps={liveSteps} thinkingStartedAt={thinkingStartedAt}
+                    latestReceipt={latestReceipt} appliedPlanIds={appliedPlanIds}
                     onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
                     onSelectCompanion={(companionName) => void handleUpdateSettings({ companionName })}
                     onOpenStudio={() => setOnboardingOpen(true)}

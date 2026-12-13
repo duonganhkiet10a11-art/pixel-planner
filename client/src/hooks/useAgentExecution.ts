@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getActiveLanguage } from '../i18n/I18nContext';
 import { apiFetch } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
-import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
+import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { runLocalFallbackAi } from '../utils/localFallbackAi';
@@ -41,6 +41,8 @@ export function useAgentExecution({
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const [agentStage, setAgentStage] = useState<AgentStage>(0);
+  const [liveSteps, setLiveSteps] = useState<ExecutionStepItem[]>([]);
+  const [thinkingStartedAt, setThinkingStartedAt] = useState<number | null>(null);
   const [streamingText, setStreamingText] = useState('');
   const [followUpChips, setFollowUpChips] = useState<string[]>([]);
   const [latestReceipt, setLatestReceipt] = useState<AgentReceipt | null>(null);
@@ -82,6 +84,8 @@ export function useAgentExecution({
     requestIdRef.current = reqId;
     setIsAgentExecuting(true);
     setAgentStage(1);
+    setThinkingStartedAt(Date.now());
+    setLiveSteps([{ key: 'intent_analysis', status: 'running' }]);
     setStreamingText('');
     try {
       await fn(reqId, ctrl.signal);
@@ -91,6 +95,8 @@ export function useAgentExecution({
       abortCtrlRef.current = null;
       requestIdRef.current = null;
       setAgentStage(0);
+      setLiveSteps([]);
+      setThinkingStartedAt(null);
       setStreamingText('');
       setIsAgentExecuting(false);
     }
@@ -183,11 +189,17 @@ export function useAgentExecution({
           }
         }
         const assistantMsgId = `local-ai-${Date.now()}`;
+        const localExecutionSteps: ExecutionStepItem[] = [
+          { key: 'intent_analysis', status: 'done', durationMs: 42 },
+          { key: 'schedule_context', status: 'done', durationMs: 68, detail: `${activeSettings.workStartHour}–${activeSettings.workEndHour}` },
+          { key: 'synthesizing', status: 'done', durationMs: 110, detail: 'local-fallback' },
+        ];
         const receiptJson = JSON.stringify({
           id: reqId,
           intent: fb.intent,
           proposedTasks: fb.proposedTasks,
           isApplied: false,
+          executionSteps: localExecutionSteps,
           providerUsed: fb.providerUsed,
           modelUsed: fb.modelUsed,
         });
@@ -223,6 +235,7 @@ export function useAgentExecution({
               attachmentContext, attachmentMeta, ...pickAiProfile(activeSettings),
               language: activeLang,
               voiceMode: Boolean(opts?.voiceMode),
+              streamSteps: true,
               ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
             }),
           });
@@ -244,6 +257,15 @@ export function useAgentExecution({
         if (res.ok && res.body) {
           await consumeAgentSseStream(res, {
             onStage: (stage) => setAgentStage(stage),
+            onStep: (incoming) => {
+              setLiveSteps((prev) => {
+                const idx = prev.findIndex((s) => s.key === incoming.key);
+                if (idx === -1) return [...prev, incoming];
+                const next = [...prev];
+                next[idx] = { ...next[idx], ...incoming };
+                return next;
+              });
+            },
             onDelta: (delta) => setStreamingText((prev) => prev + delta),
             onDone: (payload) => {
               returnedSessionId = payload.sessionId ?? activeSessionId;
@@ -288,6 +310,8 @@ export function useAgentExecution({
     abortCtrlRef.current = null;
     requestIdRef.current = null;
     setAgentStage(0);
+    setLiveSteps([]);
+    setThinkingStartedAt(null);
     setStreamingText('');
     setIsAgentExecuting(false);
     if (reqId) {
@@ -408,6 +432,8 @@ export function useAgentExecution({
   return {
     isAgentExecuting,
     agentStage,
+    liveSteps,
+    thinkingStartedAt,
     streamingText,
     followUpChips,
     latestReceipt,

@@ -5,25 +5,31 @@ import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
+import type { SlashCommandDef } from '../i18n/studioExtensionCopy';
 import type {
-  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ParsedAttachment, Profession,
+  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, Profession,
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
 import { AgentActionReceipt } from './companion/AgentConsoleBar';
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
+import { ProactiveStudioCanvas } from './companion/ProactiveStudioCanvas';
 import type { PlanTaskCandidate } from './companion/ResearchSourceCard';
 
 interface CompanionChatCardProps {
   vibe?: AIVibe; companionName: string; companionPersona?: string; userAddressing?: string;
+  userDisplayName?: string; workStartHour?: string; workEndHour?: string;
   profession?: Profession; customRoleTitle?: string | null; aiProvider: AIProvider; providerStatus: AiProviderStatusMap;
   expandSignal?: number; messages: ChatMessage[]; streamingText?: string; followUpChips?: string[];
   sessions: ChatSession[]; activeSessionId: string | null; celebrateTrigger: number; externalTyping?: boolean;
-  isAgentExecuting: boolean; agentStage: AgentStage; latestReceipt: AgentReceipt | null;
+  isAgentExecuting: boolean; agentStage: AgentStage; liveSteps?: ExecutionStepItem[]; thinkingStartedAt?: number | null;
+  latestReceipt: AgentReceipt | null;
   appliedPlanIds?: Record<string, boolean>;
   hideDesktopHistory?: boolean;
   onOpenLiveVoice?: () => void;
+  onTriggerStudioCard?: (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => void;
+  onRunSlashAction?: (cmd: SlashCommandDef) => void;
   onChangeProvider: (provider: AIProvider) => Promise<void>; onSelectCompanion?: (name: string) => void;
   onOpenStudio: () => void; onSendMessage: (content: string, attachment?: ParsedAttachment | null) => Promise<void>;
   onRegenerateMessage: (assistantMessageId: string, promptContent: string) => Promise<void>;
@@ -39,11 +45,13 @@ const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Spa
 const CHIP_ICONS = [CalendarPlus, Zap, Compass, Sparkles] as const;
 
 export function CompanionChatCard({
-  companionName, profession, customRoleTitle, aiProvider, providerStatus, messages,
+  companionName, userDisplayName = 'Bạn', workStartHour = '09:00', workEndHour = '18:00',
+  profession, customRoleTitle, aiProvider, providerStatus, messages,
   streamingText = '', followUpChips = [], sessions, activeSessionId, celebrateTrigger,
-  externalTyping = false, isAgentExecuting, latestReceipt, appliedPlanIds = {},
+  externalTyping = false, isAgentExecuting, liveSteps = [], thinkingStartedAt = null,
+  latestReceipt, appliedPlanIds = {},
   hideDesktopHistory = false,
-  onOpenLiveVoice,
+  onOpenLiveVoice, onTriggerStudioCard, onRunSlashAction,
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
   onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks, onViewSchedule,
@@ -60,7 +68,7 @@ export function CompanionChatCard({
   const professionMeta = getProfessionOption(profession, customRoleTitle, lang);
   const displayName = companionName.trim() || 'An';
   const hasUserStarted = messages.some((m) => m.role === 'user');
-  const isEmptyStage = messages.length === 0 && !streamingText;
+  const isEmptyStage = messages.length === 0 && !streamingText && !isAgentExecuting;
   const showChips = !hasUserStarted || showChipsOverride;
   const { speakingId, speak } = useLocalVoice();
 
@@ -143,6 +151,15 @@ export function CompanionChatCard({
     onNewSession: () => void onCreateSession(),
     onTypingChange: setIsChatTyping,
     onSubmitText: sendText,
+    onRunSlashAction,
+  };
+
+  const handleStudioCardClick = (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => {
+    if (cardId === 'schedule' && autoPrompt) {
+      void sendText(autoPrompt);
+      return;
+    }
+    onTriggerStudioCard?.(cardId, autoPrompt);
   };
 
   return (
@@ -207,7 +224,7 @@ export function CompanionChatCard({
                     data-attr={`companion-switch-${name.toLowerCase()}`}
                     onClick={() => onSelectCompanion(name)}
                     className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                      active ? 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs' : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-border)]'
+                      active ? 'bg-[#D96B38] text-white shadow-xs' : 'border border-[#E6DFD5] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#D96B38] [[data-theme="OBSIDIAN_DARK"]_&]:border-[#2E2823]'
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
@@ -255,19 +272,15 @@ export function CompanionChatCard({
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {isEmptyStage ? (
             <>
-              {/* Desktop Centered Floating Pill Stage */}
-              <div className="relative hidden min-h-0 flex-1 flex-col items-center justify-center gap-6 px-4 lg:flex bg-[radial-gradient(circle_at_50%_42%,rgba(217,119,6,0.085),transparent_62%)]">
-                <div className="space-y-2 text-center">
-                  <span className="animate-ambient-pulse mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-primary)] ring-1 ring-amber-500/25 shadow-[0_0_32px_-8px_rgba(217,119,6,0.35)]">
-                    <Sparkles className="h-5 w-5" strokeWidth={1.7} />
-                  </span>
-                  <h3 className="font-editorial text-2xl font-semibold text-[var(--text-primary)]">
-                    {fmtCopy(cCopy.readyDesktop, { name: displayName })}
-                  </h3>
-                  <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
-                    {professionMeta.greeting}
-                  </p>
-                </div>
+              {/* Desktop Proactive Studio Stage */}
+              <div className="relative hidden min-h-0 flex-1 flex-col items-center justify-center gap-5 px-4 lg:flex bg-[radial-gradient(circle_at_50%_40%,rgba(217,107,56,0.09),transparent_64%)]">
+                <ProactiveStudioCanvas
+                  userDisplayName={userDisplayName}
+                  workStartHour={workStartHour}
+                  workEndHour={workEndHour}
+                  disabled={isAgentExecuting}
+                  onTriggerCard={handleStudioCardClick}
+                />
 
                 <div className="w-full max-w-2xl">
                   <ChatInputForm {...composerProps} variant="centered-pill" />
@@ -282,9 +295,9 @@ export function CompanionChatCard({
                         type="button"
                         disabled={isAgentExecuting}
                         onClick={() => void sendText(chip)}
-                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-amber-500/40 hover:bg-amber-500/[0.06] active:scale-[0.985] disabled:opacity-45"
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[#E6DFD5] bg-[var(--bg-canvas)]/90 px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D96B38] hover:bg-[#D96B38]/[0.06] active:scale-[0.985] disabled:opacity-45 [[data-theme='OBSIDIAN_DARK']_&]:border-[#2E2823]"
                       >
-                        <ChipIcon className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)] opacity-85" strokeWidth={1.75} />
+                        <ChipIcon className="h-3.5 w-3.5 shrink-0 text-[#D96B38]" strokeWidth={1.75} />
                         <span>{chip}</span>
                       </button>
                     );
@@ -301,6 +314,13 @@ export function CompanionChatCard({
                   companionName={displayName}
                   greeting={professionMeta.greeting}
                   disabled={isAgentExecuting}
+                  liveSteps={liveSteps}
+                  thinkingStartedAt={thinkingStartedAt}
+                  onAbort={() => void onAbortAgent()}
+                  userDisplayName={userDisplayName}
+                  workStartHour={workStartHour}
+                  workEndHour={workEndHour}
+                  onTriggerStudioCard={handleStudioCardClick}
                   appliedPlanIds={appliedPlanIds}
                   receiptKey={latestReceipt?.id ?? ''}
                   onRegenerate={handleRegenerate}
@@ -320,6 +340,13 @@ export function CompanionChatCard({
               companionName={displayName}
               greeting={professionMeta.greeting}
               disabled={isAgentExecuting}
+              liveSteps={liveSteps}
+              thinkingStartedAt={thinkingStartedAt}
+              onAbort={() => void onAbortAgent()}
+              userDisplayName={userDisplayName}
+              workStartHour={workStartHour}
+              workEndHour={workEndHour}
+              onTriggerStudioCard={handleStudioCardClick}
               appliedPlanIds={appliedPlanIds}
               receiptKey={latestReceipt?.id ?? ''}
               onRegenerate={handleRegenerate}
@@ -354,7 +381,7 @@ export function CompanionChatCard({
                 <button
                   type="button"
                   onClick={() => setShowChipsOverride(true)}
-                  className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
+                  className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B38] hover:underline"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>{cCopy.chipsAria}</span>

@@ -34,8 +34,8 @@ const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string; label
     label: 'Dự án',
   },
   STUDY: {
-    card: 'border-violet-300/60 bg-violet-500/10',
-    badge: 'bg-[var(--bg-surface)]/90 text-violet-700',
+    card: 'border-[#D96B38]/35 bg-[#D96B38]/10',
+    badge: 'bg-[var(--bg-surface)]/90 text-[#D96B38]',
     label: 'Học tập',
   },
   HEALTH: {

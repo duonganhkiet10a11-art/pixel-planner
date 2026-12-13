@@ -50,6 +50,10 @@ export function DesktopStatusBar({
           </span>
           <span aria-hidden="true">·</span>
           <span className="font-mono-num">v{__APP_VERSION__}</span>
+          <span aria-hidden="true" className="hidden 2xl:inline">·</span>
+          <span data-testid="workspace-author-signature" className="hidden font-semibold text-[#D96B38] 2xl:inline">
+            Crafted by Anh Kiệt · Pixel Planner Studio
+          </span>
         </div>
 
         <div className="flex items-center gap-3">

@@ -218,6 +218,20 @@ export interface AuthSessionItem {
   createdAt: string;
 }
 
+export type ExecutionStepKey =
+  | 'intent_analysis'
+  | 'schedule_context'
+  | 'web_fetch'
+  | 'memory_lookup'
+  | 'synthesizing';
+
+export interface ExecutionStepItem {
+  key: ExecutionStepKey;
+  status: 'running' | 'done';
+  durationMs?: number;
+  detail?: string;
+}
+
 export interface AccountSecurityStatus {
   accountKey: string;
   twoFactorEnabled: boolean;

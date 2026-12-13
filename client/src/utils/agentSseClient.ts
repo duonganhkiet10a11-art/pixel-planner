@@ -1,4 +1,4 @@
-import type { AgentTraceStep, ExecutedAction, Task, UserSetting, WebSourceMeta } from '../types/models';
+import type { AgentTraceStep, ExecutedAction, ExecutionStepItem, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { apiFetch } from '../lib/api';
 import { getCompactStyleProfile } from './userStyleLearning';
 
@@ -60,6 +60,7 @@ export interface AgentSseResult {
   proposedTasks?: import('../types/models').ProposedPlanTask[];
   executedActions: ExecutedAction[];
   agentTrace: AgentTraceStep[];
+  executionSteps?: ExecutionStepItem[];
   undoSnapshotId?: string | null;
   providerUsed?: string;
   modelUsed?: string;
@@ -71,6 +72,7 @@ export async function consumeAgentSseStream(
   res: Response,
   handlers: {
     onStage: (stage: 1 | 2 | 3) => void;
+    onStep?: (step: ExecutionStepItem) => void;
     onDelta: (chunk: string) => void;
     onDone: (result: AgentSseResult) => void;
   }
@@ -99,6 +101,8 @@ export async function consumeAgentSseStream(
         const payload = JSON.parse(trimmed.slice(5).trim()) as Record<string, unknown>;
         if (eventName === 'status' && typeof payload.stage === 'number') {
           handlers.onStage(payload.stage as 1 | 2 | 3);
+        } else if (eventName === 'step' && typeof payload.key === 'string') {
+          handlers.onStep?.(payload as unknown as ExecutionStepItem);
         } else if (eventName === 'delta' && typeof payload.delta === 'string') {
           handlers.onDelta(payload.delta);
         } else if (eventName === 'done') {
@@ -111,6 +115,9 @@ export async function consumeAgentSseStream(
             proposedTasks: Array.isArray(payload.proposedTasks) ? (payload.proposedTasks as AgentSseResult['proposedTasks']) : undefined,
             executedActions: (payload.executedActions as ExecutedAction[]) ?? [],
             agentTrace: (payload.agentTrace as AgentTraceStep[]) ?? [],
+            executionSteps: Array.isArray(payload.executionSteps)
+              ? (payload.executionSteps as ExecutionStepItem[])
+              : undefined,
             undoSnapshotId: payload.undoSnapshotId as string | null | undefined,
             providerUsed: payload.providerUsed as string | undefined,
             modelUsed: payload.modelUsed as string | undefined,

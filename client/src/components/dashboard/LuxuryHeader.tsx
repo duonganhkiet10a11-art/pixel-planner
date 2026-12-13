@@ -1,6 +1,7 @@
 import { MoonStar, RefreshCw } from 'lucide-react';
 import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
 import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
 import { isCrossMidnightShift } from '../../utils/timeScheduleUtils';
 import { BrandLogo } from '../common/BrandLogo';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
@@ -23,6 +24,7 @@ interface LuxuryHeaderProps {
   onlineCount?: number;
   syncStatus?: 'synced' | 'syncing' | 'queued';
   professionLabel?: string;
+  userDisplayName?: string;
   workStartHour?: string;
   workEndHour?: string;
   localOnlyLock?: boolean;
@@ -37,11 +39,16 @@ export function LuxuryHeader({
   onReconnectNow,
   hasPendingUpdate = false,
   onApplyUpdate,
+  professionLabel,
+  userDisplayName,
   workStartHour = '09:00',
   workEndHour = '18:00',
   onOpenDailyRitual,
 }: LuxuryHeaderProps) {
-  const { t, fmt } = useTranslation();
+  const { lang, t, fmt } = useTranslation();
+  const pCopy = getStudioExtensionCopy(lang).persona;
+  const shiftLabel = isCrossMidnightShift(workStartHour, workEndHour) ? pCopy.nightShift : pCopy.dayShift;
+  const personaSubtitle = professionLabel ? `${professionLabel} / ${shiftLabel}` : shiftLabel;
   const isDesktopApp =
     typeof window !== 'undefined' &&
     Boolean((window as unknown as { pixelDesktop?: { isDesktop?: boolean } }).pixelDesktop?.isDesktop);
@@ -144,7 +151,7 @@ export function LuxuryHeader({
             </button>
           )}
 
-          <AuthHeaderControl compact />
+          <AuthHeaderControl compact personaName={userDisplayName} personaSubtitle={personaSubtitle} />
         </div>
       </div>
     </header>

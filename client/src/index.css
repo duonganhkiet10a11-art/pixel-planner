@@ -29,17 +29,17 @@ select {
   --surface-glass: rgba(255, 255, 255, 0.90);
   --surface-glass-strong: rgba(255, 255, 255, 0.96);
   --surface-elevated: #ffffff;
-  --surface-subtle: #f5eae2;
+  --surface-subtle: #f3efea;
   --border-hairline: rgba(28, 25, 23, 0.08);
   --border-strong: #d9cfc2;
-  --text-primary: #1f1b18;
-  --text-secondary: #5c544e;
+  --text-primary: #1c1917;
+  --text-secondary: #575049;
   --text-muted: #6e655f;
-  --accent-primary: #d96b43;
-  --accent-hover: #c55b34;
+  --accent-primary: #d96b38;
+  --accent-hover: #c25928;
   --accent-secondary: #f2ae92;
-  --accent-soft: rgba(217, 107, 67, 0.12);
-  --accent-border: rgba(217, 107, 67, 0.30);
+  --accent-soft: rgba(217, 107, 56, 0.12);
+  --accent-border: rgba(217, 107, 56, 0.32);
   --accent-contrast: #ffffff;
   --danger-fg: #be2d45;
   --danger-bg: rgba(190, 45, 69, 0.09);
@@ -145,24 +145,24 @@ select {
 }
 
 [data-theme="PASTEL_LAVENDER"] {
-  --bg-canvas: #f6f4fc;
+  --bg-canvas: #faf8f5;
   --bg-surface: #ffffff;
-  --bg-mesh-1: rgba(215, 202, 249, 0.46);
-  --bg-mesh-2: rgba(235, 214, 245, 0.48);
-  --surface-glass: rgba(252, 250, 255, 0.88);
-  --surface-glass-strong: rgba(252, 250, 255, 0.96);
+  --bg-mesh-1: rgba(247, 206, 182, 0.24);
+  --bg-mesh-2: rgba(242, 224, 204, 0.30);
+  --surface-glass: rgba(255, 255, 255, 0.90);
+  --surface-glass-strong: rgba(255, 255, 255, 0.96);
   --surface-elevated: #ffffff;
-  --surface-subtle: #ece8f7;
-  --border-hairline: #dfd8f2;
-  --border-strong: #c4b8e6;
-  --text-primary: #1e192d;
-  --text-secondary: #4a4362;
-  --text-muted: #665d80;
-  --accent-primary: #664db8;
-  --accent-hover: #523b9d;
-  --accent-secondary: #b6a6eb;
-  --accent-soft: rgba(102, 77, 184, 0.12);
-  --accent-border: rgba(102, 77, 184, 0.30);
+  --surface-subtle: #f3efea;
+  --border-hairline: #e6dfd5;
+  --border-strong: #d9cfc2;
+  --text-primary: #1c1917;
+  --text-secondary: #575049;
+  --text-muted: #6e655f;
+  --accent-primary: #d96b38;
+  --accent-hover: #c25928;
+  --accent-secondary: #f2ae92;
+  --accent-soft: rgba(217, 107, 56, 0.12);
+  --accent-border: rgba(217, 107, 56, 0.32);
   --accent-contrast: #ffffff;
   --shadow-btn-primary:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.28),

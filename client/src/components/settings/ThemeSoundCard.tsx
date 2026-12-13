@@ -19,7 +19,7 @@ const PANTONE_SWATCHES: Record<
   PASTEL_MATCHA: { code: '02 · BOTANICAL', name: 'Matcha', note: 'Sage Oat' },
   PASTEL_SAKURA: { code: '03 · SILK', name: 'Hoa Anh Đào', note: 'Rose Quartz' },
   PASTEL_SKY: { code: '04 · GLACIER', name: 'Xanh Trời', note: 'Mist Mint' },
-  PASTEL_LAVENDER: { code: '05 · IRIS', name: 'Oải Hương', note: 'Soft Violet' },
+  PASTEL_LAVENDER: { code: '05 · SANDSTONE', name: 'Đá Cát', note: 'Warm Amber' },
   OBSIDIAN_DARK: { code: '06 · OBSIDIAN', name: 'Obsidian', note: 'Night Ember' },
 };
 

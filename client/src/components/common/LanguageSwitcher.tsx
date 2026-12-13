@@ -27,8 +27,8 @@ export function LanguageSwitcher({
     : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)]';
 
   const activeCls = lightSurface
-    ? 'bg-[#D96B43] text-white shadow-2xs'
-    : 'bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-2xs';
+    ? 'bg-[#D96B38] text-white shadow-2xs'
+    : 'bg-[#D96B38] text-white shadow-2xs';
 
   const idleCls = lightSurface
     ? 'text-[#6E655F] hover:text-[#1F1B18]'

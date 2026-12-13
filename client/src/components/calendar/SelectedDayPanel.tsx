@@ -17,7 +17,7 @@ interface SelectedDayPanelProps {
 
 const CATEGORY_META: Record<Task['category'], { label: string; dot: string }> = {
   WORK: { label: 'Công việc', dot: 'bg-sky-400' },
-  STUDY: { label: 'Học tập', dot: 'bg-violet-400' },
+  STUDY: { label: 'Học tập', dot: 'bg-[#D96B38]' },
   HEALTH: { label: 'Sức khỏe', dot: 'bg-emerald-400' },
   PERSONAL: { label: 'Cá nhân', dot: 'bg-rose-400' },
 };

@@ -4,7 +4,7 @@ import { canAccessChatSession, resolveOwnerUid } from '../lib/requestAuth';
 import { emitNewAiMessage, emitAiMessagesCleared, emitTasksMutated } from '../lib/socket';
 import { abortRequestSchema, addPlanTasksSchema, autoScheduleSchema, chatRequestSchema, type AiProvider } from '../schemas/apiSchemas';
 import { executeAgentTool, getTodayDate, restoreLatestSnapshot, runTimeBlockSchedule, type AgentExecutionContext, type AgentTraceStep } from '../services/agentTools';
-import { runAiAgent } from '../services/aiAgentEngine';
+import { runAiAgent, type ExecutionStepEvent } from '../services/aiAgentEngine';
 import { ensureDefaultChatSession, autoTitleSessionFromMessage, buildMergedProfile, mapTasksSnapshot, serializeActionReceipt } from '../services/chatSessionService';
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
 import { auditPublicUrl } from '../services/webAuditorService';
@@ -55,7 +55,11 @@ async function executeChatTurn(
   rawBody: unknown,
   controller: AbortController,
   ownerUid: string,
-  hooks?: { onDelta?: (chunk: string) => void; onStage?: (stage: 1 | 2 | 3, label: string) => void }
+  hooks?: {
+    onDelta?: (chunk: string) => void;
+    onStage?: (stage: 1 | 2 | 3, label: string) => void;
+    onStep?: (step: ExecutionStepEvent) => void;
+  }
 ) {
   const parsed = chatRequestSchema.parse(rawBody);
   const content = (parsed.message ?? parsed.content)?.trim()
@@ -119,6 +123,7 @@ async function executeChatTurn(
     signal: controller.signal,
     onDelta: hooks?.onDelta,
     onStage: hooks?.onStage,
+    onStep: hooks?.onStep,
   });
 
   hooks?.onStage?.(3, 'Đang đồng bộ dữ liệu...');
@@ -129,6 +134,7 @@ async function executeChatTurn(
     isApplied: false,
     executedActions: agentResult.executedActions,
     agentTrace: agentResult.agentTrace,
+    executionSteps: agentResult.executionSteps,
     undoAvailable: Boolean(agentResult.undoSnapshotId),
     providerUsed: agentResult.providerUsed,
     modelUsed: agentResult.modelUsed,
@@ -164,6 +170,7 @@ async function executeChatTurn(
       proposedTasks: agentResult.proposedTasks,
       executedActions: agentResult.executedActions,
       agentTrace: agentResult.agentTrace,
+      executionSteps: agentResult.executionSteps,
       undoSnapshotId: agentResult.undoSnapshotId,
       providerUsed: agentResult.providerUsed,
       modelUsed: agentResult.modelUsed,
@@ -190,8 +197,10 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
 
   try {
     const ownerUid = resolveOwnerUid(req);
+    const streamSteps = req.body?.streamSteps !== false;
     const result = await executeChatTurn(req.body, controller, ownerUid, {
       onStage: (stage, label) => sendEvent('status', { stage, label }),
+      onStep: (step) => { if (streamSteps) sendEvent('step', step); },
       onDelta: (delta) => sendEvent('delta', { delta }),
     });
     sendEvent('done', result.payload);

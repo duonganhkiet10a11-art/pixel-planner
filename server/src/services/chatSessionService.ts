@@ -59,13 +59,15 @@ export function serializeActionReceipt(params: {
   isApplied?: boolean;
   executedActions: unknown[];
   agentTrace: unknown[];
+  executionSteps?: unknown[];
   undoAvailable: boolean;
   providerUsed: string;
   modelUsed: string;
   sources?: unknown[];
 }): string | null {
   const hasPlans = Array.isArray(params.proposedTasks) && params.proposedTasks.length > 0;
-  if (!params.executedActions.length && !params.sources?.length && !hasPlans && !params.intent) return null;
+  const hasSteps = Array.isArray(params.executionSteps) && params.executionSteps.length > 0;
+  if (!params.executedActions.length && !params.sources?.length && !hasPlans && !hasSteps && !params.intent) return null;
   return JSON.stringify({
     ...params,
     proposedTasks: params.intent === 'general_chat' ? [] : params.proposedTasks ?? [],

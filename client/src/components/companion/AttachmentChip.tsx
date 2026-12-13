@@ -84,7 +84,7 @@ export function AttachmentChip({
     variant === 'bubble'
       ? 'border-[var(--accent-contrast)]/25 bg-[var(--accent-contrast)]/12 text-[var(--accent-contrast)]'
       : isImage
-        ? 'border-violet-500/25 bg-violet-500/[0.08] text-violet-900 dark:text-violet-200'
+        ? 'border-[#D96B38]/30 bg-[#D96B38]/[0.08] text-[#9A3412] dark:text-[#FDBA74]'
         : isWord
           ? 'border-sky-500/25 bg-sky-500/[0.08] text-sky-900 dark:text-sky-200'
           : 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-900 dark:text-emerald-200';
@@ -93,7 +93,7 @@ export function AttachmentChip({
     variant === 'bubble'
       ? 'bg-[var(--accent-contrast)]/15 text-[var(--accent-contrast)]'
       : isImage
-        ? 'bg-violet-500/15 text-violet-600'
+        ? 'bg-[#D96B38]/15 text-[#D96B38]'
         : isWord
           ? 'bg-sky-500/15 text-sky-600'
           : 'bg-emerald-500/15 text-emerald-600';

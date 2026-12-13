@@ -2,9 +2,11 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
-import type { ChatMessage } from '../../types/models';
+import type { ChatMessage, ExecutionStepItem } from '../../types/models';
+import { AiThinkingTimeline } from './AiThinkingTimeline';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
+import { ProactiveStudioCanvas } from './ProactiveStudioCanvas';
 import {
   extractPlanTasksFromMarkdown,
   parseMessageReceiptMeta,
@@ -20,6 +22,13 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   companionName = 'Claude',
   greeting,
   disabled = false,
+  liveSteps = [],
+  thinkingStartedAt = null,
+  onAbort,
+  userDisplayName = 'Bạn',
+  workStartHour = '09:00',
+  workEndHour = '18:00',
+  onTriggerStudioCard,
   appliedPlanIds = {},
   onRegenerate,
   onEditResend,
@@ -35,6 +44,13 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   companionName?: string;
   greeting?: string;
   disabled?: boolean;
+  liveSteps?: ExecutionStepItem[];
+  thinkingStartedAt?: number | null;
+  onAbort?: () => void;
+  userDisplayName?: string;
+  workStartHour?: string;
+  workEndHour?: string;
+  onTriggerStudioCard?: (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => void;
   appliedPlanIds?: Record<string, boolean>;
   onRegenerate?: (assistantMessageId: string) => void;
   onEditResend?: (userMessageId: string, nextContent: string) => void;
@@ -92,18 +108,30 @@ export const ChatMessageStream = memo(function ChatMessageStream({
         data-lenis-prevent
         className="custom-scrollbar mobile-scroll-touch min-h-0 flex-1 space-y-3.5 overflow-y-auto pb-3 pr-1"
       >
-      {messages.length === 0 && !streamingText && (
-        <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-4 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-primary)]">
-            <Sparkles className="h-4 w-4" strokeWidth={1.6} />
-          </span>
-          <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            {fmtCopy(cCopy.readyMobile, { name: companionName })}
+      {messages.length === 0 && !streamingText && !disabled && (
+        onTriggerStudioCard ? (
+          <div className="flex min-h-[260px] flex-1 flex-col items-center justify-center px-2 py-4">
+            <ProactiveStudioCanvas
+              userDisplayName={userDisplayName}
+              workStartHour={workStartHour}
+              workEndHour={workEndHour}
+              disabled={disabled}
+              onTriggerCard={onTriggerStudioCard}
+            />
           </div>
-          <p className="max-w-sm text-xs leading-[1.6] text-[var(--text-muted)]">
-            {greeting || cCopy.emptyGreeting}
-          </p>
-        </div>
+        ) : (
+          <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2 px-4 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D96B38]/12 text-[#D96B38]">
+              <Sparkles className="h-4 w-4" strokeWidth={1.6} />
+            </span>
+            <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
+              {fmtCopy(cCopy.readyMobile, { name: companionName })}
+            </div>
+            <p className="max-w-sm text-xs leading-[1.6] text-[var(--text-muted)]">
+              {greeting || cCopy.emptyGreeting}
+            </p>
+          </div>
+        )
       )}
 
       {messages.map((msg) => {
@@ -159,7 +187,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                 </div>
               ) : (
                 <>
-                  <div className="max-w-[88%] break-words whitespace-pre-line rounded-2xl rounded-br-md bg-[var(--accent-primary)] px-4 py-2.5 text-sm leading-[1.6] text-[var(--accent-contrast)] shadow-2xs">
+                  <div className="max-w-[88%] break-words whitespace-pre-line rounded-2xl rounded-br-md bg-[#D96B38] px-4 py-2.5 text-sm leading-[1.6] text-white shadow-2xs">
                     {attachmentMeta && (
                       <div className="mb-1">
                         <AttachmentChip attachment={attachmentMeta} variant="bubble" />
@@ -195,6 +223,9 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
+            {receiptMeta.executionSteps && receiptMeta.executionSteps.length > 0 && (
+              <AiThinkingTimeline variant="summary" steps={receiptMeta.executionSteps} />
+            )}
             {(receiptMeta.providerUsed === 'local-fallback' || receiptMeta.providerUsed === 'offline') && (
               <span
                 data-testid="local-fallback-badge"
@@ -264,6 +295,12 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           </div>
         );
       })}
+
+      {disabled && !streamingText && (
+        <div className="flex flex-col items-start gap-1 pt-1">
+          <AiThinkingTimeline variant="live" steps={liveSteps} startedAt={thinkingStartedAt} onAbort={onAbort} />
+        </div>
+      )}
 
       {streamingText && (
         <div className="flex flex-col items-start gap-1">

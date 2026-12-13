@@ -24,7 +24,7 @@ interface SortableTaskRowProps {
 
 const CATEGORY_BADGES: Record<Task['category'], string> = {
   WORK: 'bg-sky-500/8 text-sky-700 border-sky-500/20',
-  STUDY: 'bg-violet-500/8 text-violet-700 border-violet-500/20',
+  STUDY: 'bg-[#D96B38]/10 text-[#C25928] border-[#D96B38]/25',
   HEALTH: 'bg-emerald-500/8 text-emerald-700 border-emerald-500/20',
   PERSONAL: 'bg-rose-500/8 text-rose-700 border-rose-500/20',
 };

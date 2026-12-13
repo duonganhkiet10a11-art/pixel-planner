@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, typ
 import { AudioLines, ChevronDown, Plus, Send, Square, Zap } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
+import { getStudioExtensionCopy, type SlashCommandDef } from '../../i18n/studioExtensionCopy';
 import { useLocalVoice } from '../../hooks/useLocalVoice';
 import type { AIProvider, ParsedAttachment } from '../../types/models';
 import { AI_PROVIDER_OPTIONS } from '../../utils/taskSelectOptions';
 import { AttachmentChip } from './AttachmentChip';
+import { filterSlashCommands, SlashCommandMenu } from './SlashCommandMenu';
 import { VoiceMicButton } from './VoiceControlBar';
 
 const MAX_VISIBLE_LINES = 4;
@@ -27,6 +29,7 @@ export function ChatInputForm({
   onNewSession,
   onTypingChange,
   onSubmitText,
+  onRunSlashAction,
   autoFocusSignal = 0,
 }: {
   companionName: string;
@@ -45,11 +48,15 @@ export function ChatInputForm({
   onNewSession?: () => void;
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
+  onRunSlashAction?: (cmd: SlashCommandDef) => void;
   autoFocusSignal?: number;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
+  const slashDefs = getStudioExtensionCopy(lang).slashMenu.commands;
   const [draft, setDraft] = useState('');
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashDismissed, setSlashDismissed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [liveVoiceHint, setLiveVoiceHint] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
@@ -109,11 +116,48 @@ export function ChatInputForm({
 
   const handleDraftChange = (val: string) => {
     setDraft(val);
+    setSlashDismissed(false);
+    setSlashIndex(0);
     resizeTextarea();
     const hasText = val.trim().length > 0;
     setTypingState(hasText);
     if (typingTimeoutRef.current) window.clearTimeout(typingTimeoutRef.current);
     if (hasText) typingTimeoutRef.current = window.setTimeout(() => setTypingState(false), 900);
+  };
+
+  const showSlashMenu =
+    !disabled &&
+    !slashDismissed &&
+    draft.startsWith('/') &&
+    !draft.includes('\n') &&
+    !draft.slice(1).includes(' ');
+  const matchingSlash = showSlashMenu ? filterSlashCommands(draft, slashDefs) : [];
+
+  const applySlashCommand = (cmd: SlashCommandDef) => {
+    setSlashDismissed(true);
+    setSlashIndex(0);
+    if (cmd.actionType === 'tool_focus' || cmd.actionType === 'tool_disk') {
+      setDraft('');
+      setTypingState(false);
+      onRunSlashAction?.(cmd);
+      return;
+    }
+    if (cmd.actionType === 'prefill' || cmd.actionType === 'tool_audit') {
+      setDraft(cmd.payload);
+      window.requestAnimationFrame(() => {
+        resizeTextarea();
+        const el = textareaRef.current;
+        if (el) {
+          el.focus();
+          el.setSelectionRange(cmd.payload.length, cmd.payload.length);
+        }
+      });
+      return;
+    }
+    setDraft('');
+    setTypingState(false);
+    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    void onSubmitText(cmd.payload);
   };
 
   useEffect(() => {
@@ -151,6 +195,28 @@ export function ChatInputForm({
 
   const handleSubmit = async (e: FormEvent) => { e.preventDefault(); await submitNow(); };
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (matchingSlash.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSlashIndex((idx) => (idx + 1) % matchingSlash.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSlashIndex((idx) => (idx - 1 + matchingSlash.length) % matchingSlash.length);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSlashDismissed(true);
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+        e.preventDefault();
+        applySlashCommand(matchingSlash[Math.max(0, Math.min(slashIndex, matchingSlash.length - 1))]);
+        return;
+      }
+    }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submitNow(); }
   };
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -177,16 +243,24 @@ export function ChatInputForm({
       <form
       onSubmit={(e) => void handleSubmit(e)}
       data-testid={isCentered ? 'centered-pill-composer' : 'pinned-pill-composer'}
-      className={`border bg-[var(--surface-elevated)] transition-[border-color,box-shadow,background-color] duration-200 ${
+      className={`relative border bg-[var(--surface-elevated)] transition-[border-color,box-shadow,background-color] duration-200 ${
         isCentered
           ? 'rounded-[28px] p-2 shadow-[0_18px_42px_-16px_rgba(31,27,24,0.16)]'
           : 'rounded-[28px] p-1.5 shadow-[0_8px_24px_-10px_rgba(31,27,24,0.12)] sm:rounded-3xl sm:p-2'
       } ${
         disabled
-          ? 'border-[var(--accent-primary)]/40 bg-[var(--surface-elevated)]/85'
-          : 'border-[var(--border-hairline)] focus-within:border-amber-500/45 focus-within:shadow-[0_0_0_3px_rgba(217,119,6,0.10)]'
+          ? 'border-[#D96B38]/40 bg-[var(--surface-elevated)]/85'
+          : 'border-[#E6DFD5] [[data-theme="OBSIDIAN_DARK"]_&]:border-[#2E2823] focus-within:border-[#D96B38] focus-within:shadow-[0_0_0_3px_rgba(217,107,56,0.16)]'
       }`}
     >
+      {matchingSlash.length > 0 && (
+        <SlashCommandMenu
+          query={draft}
+          selectedIndex={slashIndex}
+          onHoverIndex={setSlashIndex}
+          onSelect={applySlashCommand}
+        />
+      )}
       <input
         ref={fileInputRef}
         type="file"
@@ -316,7 +390,7 @@ export function ChatInputForm({
             type="submit"
             disabled={!canSubmit}
             aria-label={cCopy.sendAgent}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B38] text-white shadow-xs transition-colors hover:bg-[#C25928] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Send className="h-4 w-4" />
           </button>

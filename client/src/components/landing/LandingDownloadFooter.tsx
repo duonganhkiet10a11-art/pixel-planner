@@ -238,7 +238,13 @@ export function LandingDownloadFooter({
               {t.landing.footer.contact}
             </button>
           </nav>
-          <p className="text-xs text-[#6E655F]">{t.landing.footer.copyright}</p>
+          <p className="flex flex-wrap items-center gap-2 text-xs text-[#6E655F]">
+            <span>{t.landing.footer.copyright}</span>
+            <span aria-hidden="true" className="text-[#D9CFC2]">·</span>
+            <span data-testid="author-signature" className="font-semibold text-[#D96B38]">
+              Crafted by Anh Kiệt · Pixel Planner Studio
+            </span>
+          </p>
         </div>
       </footer>
 
