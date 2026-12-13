@@ -162,7 +162,12 @@ async function loadBundledFallback(
 async function createMainWindow() {
   electron.Menu.setApplicationMenu(null);
   await electron.session.defaultSession.clearCache().catch(() => {});
-  const winIcon = resolveResourcePath('client/public/icons/icon.ico');
+  await electron.session.defaultSession
+    .clearStorageData?.({ storages: ['serviceworkers', 'cachestorage', 'shadercache'] })
+    .catch(() => {});
+  const publicIcon = resolveResourcePath('client/public/icons/icon.ico');
+  const distIcon = resolveResourcePath('client/dist/icons/icon.ico');
+  const winIcon = fs.existsSync(publicIcon) ? publicIcon : distIcon;
   const win = new electron.BrowserWindow({
     width: 1400,
     height: 900,
@@ -225,7 +230,7 @@ async function createMainWindow() {
   if (!electron.app.isPackaged && process.env.NODE_ENV === 'development') {
     await win.loadURL(devUrl.includes('?') ? devUrl : `${devUrl}?view=workspace&electron=1`);
   } else if (!offlineLockActive && (await isProductionWebReachable())) {
-    await win.loadURL(PRODUCTION_OTA_URL);
+    await win.loadURL(`${PRODUCTION_OTA_URL}&v=${Date.now()}`);
   } else {
     fellBackToLocal = true;
     await loadBundledFallback(win, localFallbackUrl);

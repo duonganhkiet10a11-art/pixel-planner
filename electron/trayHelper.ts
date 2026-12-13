@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 export interface ElectronWindowBasic {
@@ -35,7 +36,9 @@ export function createAppTray(
   getWin: () => ElectronWindowBasic | null,
   onQuitRequest: () => void
 ): TrayLike {
-  const trayIconPath = resolveResourcePath('client/public/icons/tray-icon.png');
+  const publicTrayIcon = resolveResourcePath('client/public/icons/tray-icon.png');
+  const distTrayIcon = resolveResourcePath('client/dist/icons/tray-icon.png');
+  const trayIconPath = fs.existsSync(publicTrayIcon) ? publicTrayIcon : distTrayIcon;
   const tray = new electron.Tray(electron.nativeImage.createFromPath(trayIconPath));
   tray.setToolTip('Pixel Planner — Luxury Time Studio');
 

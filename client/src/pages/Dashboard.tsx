@@ -56,15 +56,18 @@ const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
 
 export function Dashboard() {
   const { lang, t } = useTranslation();
+  const { user, isAuthInitializing } = useAuth();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setSettings, setMessages, syncNow, highlightTasks } =
     useRealtimeSync({ activeSessionId });
   const receiptRestoreRef = useRef<(r: AgentReceipt | null) => void>(() => {});
   const chatSessions = useChatSessions({
-    activeSessionId, setActiveSessionId, setMessages, onRestoreReceipt: (r) => receiptRestoreRef.current(r),
+    activeSessionId,
+    scopeKey: user?.uid ?? (isAuthInitializing ? 'init' : 'guest'),
+    setActiveSessionId,
+    setMessages,
+    onRestoreReceipt: (r) => receiptRestoreRef.current(r),
   });
-
-  const { user, isAuthInitializing } = useAuth();
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
   const [desktopView, setDesktopView] = useState<DesktopWorkspaceView>('ai');
   const [sidebarOpen, setSidebarOpen] = useState(false);

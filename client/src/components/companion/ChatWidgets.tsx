@@ -112,7 +112,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   };
 
   const lastMsg = messages[messages.length - 1];
-  const showFollowUps = !disabled && !streamingText && lastMsg?.role === 'assistant' && followUpChips.length > 0;
+  const lastRole = String(lastMsg?.role || '').toLowerCase();
+  const showFollowUps = !disabled && !streamingText && Boolean(lastMsg) && lastRole !== 'user' && followUpChips.length > 0;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -149,7 +150,13 @@ export const ChatMessageStream = memo(function ChatMessageStream({
       )}
 
       {messages.map((msg) => {
-        const isUser = msg.role === 'user';
+        const roleLower = String(msg.role || 'assistant').toLowerCase();
+        const isUser = roleLower === 'user';
+        const rawText =
+          (msg as unknown as { content?: unknown; text?: unknown; message?: unknown }).content ??
+          (msg as unknown as { text?: unknown }).text ??
+          (msg as unknown as { message?: unknown }).message;
+        const msgContent = typeof rawText === 'string' ? rawText : rawText != null ? String(rawText) : '';
         const isPraise = msg.triggerType === 'TASK_PRAISE';
 
         if (!isUser && isPraise) {
@@ -157,7 +164,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             <div key={msg.id} className="flex justify-start">
               <div className="inline-flex max-w-[94%] items-start gap-2 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-xs leading-[1.6] text-[var(--text-primary)]">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" strokeWidth={1.8} />
-                <span className="min-w-0 break-words whitespace-pre-line">{msg.content}</span>
+                <span className="min-w-0 break-words whitespace-pre-line">{msgContent}</span>
               </div>
             </div>
           );
@@ -207,13 +214,13 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                         <AttachmentChip attachment={attachmentMeta} variant="bubble" />
                       </div>
                     )}
-                    <span>{msg.content}</span>
+                    <span>{msgContent}</span>
                   </div>
                   {onEditResend && (
                     <button
                       type="button"
                       disabled={disabled}
-                      onClick={() => { setEditingId(msg.id); setEditDraft(msg.content); }}
+                      onClick={() => { setEditingId(msg.id); setEditDraft(msgContent); }}
                       aria-label="Sửa và gửi lại"
                       className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium opacity-80 disabled:opacity-40 sm:min-h-[32px] sm:px-2 sm:opacity-0 sm:group-hover:opacity-100"
                     >
@@ -233,7 +240,12 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             ? []
             : receiptMeta.proposedTasks !== undefined
               ? receiptMeta.proposedTasks
-              : extractPlanTasksFromMarkdown(msg.content);
+              : extractPlanTasksFromMarkdown(msgContent);
+        const displayAssistantText = msgContent.trim()
+          ? msgContent
+          : receiptMeta.sources.length > 0 || planTasks.length > 0
+            ? 'Đã hoàn tất phân tích & đính kèm kết quả bên dưới.'
+            : 'Đã ghi nhận phản hồi của trợ lý.';
 
         const outboxState = getOutboxSyncState(msg.id);
         return (
@@ -264,7 +276,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               </div>
             )}
             <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
-              <MarkdownMessage content={msg.content} />
+              <MarkdownMessage content={displayAssistantText} />
             </div>
 
             <ResearchSourceBar
@@ -280,7 +292,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             <div className="flex flex-wrap items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-75 sm:group-hover:opacity-100">
               <button
                 type="button"
-                onClick={() => handleCopy(msg.id, msg.content)}
+                onClick={() => handleCopy(msg.id, displayAssistantText)}
                 aria-label="Sao chép câu trả lời"
                 className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium sm:min-h-[32px] sm:px-2"
               >
@@ -303,7 +315,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               {onToggleSpeak && (
                 <button
                   type="button"
-                  onClick={() => onToggleSpeak(msg.id, msg.content)}
+                  onClick={() => onToggleSpeak(msg.id, displayAssistantText)}
                   aria-label={speakingId === msg.id ? 'Dừng đọc phản hồi' : 'Nghe đọc phản hồi'}
                   className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium hover:text-[var(--accent-primary)] sm:min-h-[32px] sm:px-2"
                 >

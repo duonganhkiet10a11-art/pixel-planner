@@ -30,6 +30,7 @@ function extractReceiptFromMessages(messages: ChatMessage[]): AgentReceipt | nul
 
 interface UseChatSessionsParams {
   activeSessionId: string | null;
+  scopeKey?: string;
   setActiveSessionId: (id: string | null) => void;
   setMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>;
   onRestoreReceipt: (receipt: AgentReceipt | null) => void;
@@ -37,6 +38,7 @@ interface UseChatSessionsParams {
 
 export function useChatSessions({
   activeSessionId,
+  scopeKey = 'default',
   setActiveSessionId,
   setMessages,
   onRestoreReceipt,
@@ -106,7 +108,7 @@ export function useChatSessions({
 
   useEffect(() => {
     void refreshSessions(true);
-  }, [refreshSessions]);
+  }, [refreshSessions, scopeKey]);
 
   const createSession = useCallback(
     async (userId?: string | null) => {

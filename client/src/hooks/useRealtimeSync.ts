@@ -230,9 +230,20 @@ export function useRealtimeSync(
       if (currentSid && message.sessionId && message.sessionId !== currentSid) {
         return;
       }
-      setMessages((prev) =>
-        prev.some((m) => m.id === message.id) ? prev : [...prev, message]
-      );
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === message.id)) {
+          return prev.map((m) => (m.id === message.id ? message : m));
+        }
+        if (message.role === 'user') {
+          const optIdx = prev.findIndex(
+            (m) => m.id.startsWith('optimistic-') && m.role === 'user' && m.content.trim() === message.content.trim()
+          );
+          if (optIdx !== -1) {
+            return prev.map((m, idx) => (idx === optIdx ? message : m));
+          }
+        }
+        return [...prev, message];
+      });
       optionsRef.current.onNewAiMessage?.(message);
       setLastSyncedAt(new Date().toISOString());
     };

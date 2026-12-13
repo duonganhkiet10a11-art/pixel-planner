@@ -60,6 +60,7 @@ export function useAgentExecution({
   });
   const abortCtrlRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef<string | null>(null);
+  const liveStepsRef = useRef<ExecutionStepItem[]>([]);
   const lastAttachmentRef = useRef<{ sessionId: string | null; extractedContext: string; fileName: string } | null>(null);
 
   useEffect(() => {
@@ -97,7 +98,9 @@ export function useAgentExecution({
     chatSyncGuard.beginStream();
     setAgentStage(1);
     setThinkingStartedAt(Date.now());
-    setLiveSteps([{ key: 'intent_analysis', status: 'running' }]);
+    const initSteps: ExecutionStepItem[] = [{ key: 'intent_analysis', status: 'running' }];
+    liveStepsRef.current = initSteps;
+    setLiveSteps(initSteps);
     setStreamingText('');
     try {
       await fn(reqId, ctrl.signal);
@@ -107,6 +110,7 @@ export function useAgentExecution({
       chatSyncGuard.endStream(3000);
       abortCtrlRef.current = null;
       requestIdRef.current = null;
+      liveStepsRef.current = [];
       setAgentStage(0);
       setLiveSteps([]);
       setThinkingStartedAt(null);
@@ -338,15 +342,81 @@ export function useAgentExecution({
         }
         let returnedSessionId = activeSessionId;
         let streamedAccumulator = '';
-        if (res.ok && res.body) {
+        let receivedDone = false;
+        const commitDonePayload = (payload: Parameters<Parameters<typeof consumeAgentSseStream>[1]['onDone']>[0]) => {
+          receivedDone = true;
+          returnedSessionId = payload.sessionId ?? activeSessionId;
+          chatSyncGuard.endStream(3000);
+          const finishedSteps = (payload.executionSteps && payload.executionSteps.length > 0
+            ? payload.executionSteps
+            : liveStepsRef.current.map((s) => ({ ...s, status: 'done' as const })));
+          const fallbackReceipt = JSON.stringify({
+            id: payload.undoSnapshotId ?? requestId,
+            intent: payload.intent,
+            proposedTasks: payload.proposedTasks,
+            isApplied: false,
+            executedActions: payload.executedActions ?? [],
+            agentTrace: payload.agentTrace ?? [],
+            executionSteps: finishedSteps,
+            undoAvailable: Boolean(payload.undoSnapshotId),
+            providerUsed: payload.providerUsed,
+            modelUsed: payload.modelUsed,
+            sources: payload.sources,
+          });
+          const am = payload.assistantMessage as (ChatMessage & { text?: string; message?: string }) | undefined;
+          const rawAmContent = am?.content ?? am?.text ?? am?.message ?? '';
+          const canonicalContent = String(rawAmContent).trim() ? String(rawAmContent) : streamedAccumulator;
+          if (canonicalContent.trim() || am) {
+            const safeContent = canonicalContent.trim()
+              ? canonicalContent
+              : 'Đã xử lý xong yêu cầu của bạn.';
+            const committedAssistant: ChatMessage = am
+              ? {
+                  ...am,
+                  role: am.role || 'assistant',
+                  content: safeContent,
+                  actionReceiptJson: am.actionReceiptJson || fallbackReceipt,
+                }
+              : {
+                  id: `streamed-${Date.now()}`,
+                  sessionId: returnedSessionId ?? null,
+                  role: 'assistant',
+                  content: safeContent,
+                  actionReceiptJson: fallbackReceipt,
+                  vibe: activeSettings.aiVibe,
+                  triggerType: 'CHAT',
+                  createdAt: new Date().toISOString(),
+                };
+            setMessages?.((prev) => {
+              let updated = prev;
+              if (payload.userMessage) {
+                updated = prev
+                  .filter((m) => m.id !== payload.userMessage!.id)
+                  .map((m) => (m.id === optimisticId ? payload.userMessage! : m));
+              }
+              if (updated.some((m) => m.id === committedAssistant.id)) {
+                return updated.map((m) => (m.id === committedAssistant.id ? committedAssistant : m));
+              }
+              return [...updated, committedAssistant];
+            });
+          }
+          if (payload.followUpChips) setFollowUpChips(payload.followUpChips);
+          setPendingSchedule(payload.intent === 'schedule_action' && payload.proposedTasks?.length ? { tasks: payload.proposedTasks } : null);
+          recordReceipt(requestId, payload.executedActions, payload.agentTrace, payload.undoSnapshotId, payload.providerUsed, payload.modelUsed, payload.sources);
+        };
+
+        const ctype = res.headers.get('content-type') || '';
+        if (res.ok && ctype.includes('application/json')) {
+          const jsonPayload = (await res.json().catch(() => null)) as Parameters<typeof commitDonePayload>[0] | null;
+          if (jsonPayload) commitDonePayload(jsonPayload);
+        } else if (res.ok && res.body) {
           await consumeAgentSseStream(res, {
             onStage: (stage) => setAgentStage(stage),
             onStep: (incoming) => {
               setLiveSteps((prev) => {
                 const idx = prev.findIndex((s) => s.key === incoming.key);
-                if (idx === -1) return [...prev, incoming];
-                const next = [...prev];
-                next[idx] = { ...next[idx], ...incoming };
+                const next = idx === -1 ? [...prev, incoming] : prev.map((s, i) => (i === idx ? { ...s, ...incoming } : s));
+                liveStepsRef.current = next;
                 return next;
               });
             },
@@ -354,59 +424,16 @@ export function useAgentExecution({
               streamedAccumulator += delta;
               setStreamingText((prev) => prev + delta);
             },
-            onDone: (payload) => {
-              returnedSessionId = payload.sessionId ?? activeSessionId;
-              chatSyncGuard.endStream(3000);
-              const fallbackReceipt = JSON.stringify({
-                id: payload.undoSnapshotId ?? requestId,
-                intent: payload.intent,
-                proposedTasks: payload.proposedTasks,
-                isApplied: false,
-                executedActions: payload.executedActions ?? [],
-                agentTrace: payload.agentTrace ?? [],
-                executionSteps: payload.executionSteps ?? [],
-                undoAvailable: Boolean(payload.undoSnapshotId),
-                providerUsed: payload.providerUsed,
-                modelUsed: payload.modelUsed,
-                sources: payload.sources,
-              });
-              const canonicalContent =
-                payload.assistantMessage?.content?.trim()
-                  ? payload.assistantMessage.content
-                  : streamedAccumulator;
-              if (canonicalContent) {
-                const committedAssistant: ChatMessage = payload.assistantMessage
-                  ? {
-                      ...payload.assistantMessage,
-                      content: canonicalContent,
-                      actionReceiptJson: payload.assistantMessage.actionReceiptJson || fallbackReceipt,
-                    }
-                  : {
-                      id: `streamed-${Date.now()}`,
-                      sessionId: returnedSessionId ?? null,
-                      role: 'assistant',
-                      content: canonicalContent,
-                      actionReceiptJson: fallbackReceipt,
-                      vibe: activeSettings.aiVibe,
-                      triggerType: 'CHAT',
-                      createdAt: new Date().toISOString(),
-                    };
-                setMessages?.((prev) => {
-                  let updated = prev;
-                  if (payload.userMessage) {
-                    updated = prev.map((m) => (m.id === optimisticId ? payload.userMessage! : m));
-                  }
-                  if (updated.some((m) => m.id === committedAssistant.id)) {
-                    return updated.map((m) => (m.id === committedAssistant.id ? committedAssistant : m));
-                  }
-                  return [...updated, committedAssistant];
-                });
-              }
-              if (payload.followUpChips) setFollowUpChips(payload.followUpChips);
-              setPendingSchedule(payload.intent === 'schedule_action' && payload.proposedTasks?.length ? { tasks: payload.proposedTasks } : null);
-              recordReceipt(requestId, payload.executedActions, payload.agentTrace, payload.undoSnapshotId, payload.providerUsed, payload.modelUsed, payload.sources);
-            },
+            onDone: commitDonePayload,
           });
+          if (!receivedDone && streamedAccumulator.trim()) {
+            commitDonePayload({
+              sessionId: returnedSessionId ?? undefined,
+              executedActions: [],
+              agentTrace: [],
+              executionSteps: liveStepsRef.current.map((s) => ({ ...s, status: 'done' as const })),
+            });
+          }
         }
         setAgentStage(3);
         onSessionActivity?.(returnedSessionId);

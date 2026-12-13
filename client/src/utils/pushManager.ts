@@ -1,4 +1,5 @@
 import { apiFetch } from '../lib/api';
+import { detectElectronEnv } from '../hooks/useAppVersionCheck';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -32,6 +33,18 @@ function detectDeviceType(): string {
 
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
+  if (detectElectronEnv()) {
+    // Never pin or run Service Workers inside Electron (.exe); purge any stale SW/CacheStorage in %APPDATA%.
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k).catch(() => false)));
+      }
+    } catch { /* ignore cleanup failure */ }
+    return null;
+  }
   try {
     const swUrl = import.meta.env.DEV ? '/dev-sw.js?dev-sw' : '/sw.js';
     const reg = await navigator.serviceWorker.register(swUrl, {

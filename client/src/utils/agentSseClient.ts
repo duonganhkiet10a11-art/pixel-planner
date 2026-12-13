@@ -85,54 +85,62 @@ export async function consumeAgentSseStream(
   let buf = '';
   let eventName = 'message';
 
+  const processLine = (rawLine: string) => {
+    const trimmed = rawLine.trim();
+    if (trimmed.startsWith('event:')) {
+      eventName = trimmed.slice(6).trim();
+      return;
+    }
+    if (!trimmed.startsWith('data:')) return;
+    try {
+      const payload = JSON.parse(trimmed.slice(5).trim()) as Record<string, unknown>;
+      if (eventName === 'status' && typeof payload.stage === 'number') {
+        handlers.onStage(payload.stage as 1 | 2 | 3);
+      } else if (eventName === 'step' && typeof payload.key === 'string') {
+        handlers.onStep?.(payload as unknown as ExecutionStepItem);
+      } else if (eventName === 'delta' && typeof payload.delta === 'string') {
+        handlers.onDelta(payload.delta);
+      } else if (eventName === 'done') {
+        handlers.onDone({
+          sessionId: payload.sessionId as string | undefined,
+          userMessage: payload.userMessage as ChatMessage | undefined,
+          assistantMessage: payload.assistantMessage as ChatMessage | undefined,
+          followUpChips: Array.isArray(payload.followUpChips)
+            ? payload.followUpChips.map(String).slice(0, 2)
+            : undefined,
+          intent: payload.intent === 'schedule_action' || payload.intent === 'general_chat' ? payload.intent : undefined,
+          proposedTasks: Array.isArray(payload.proposedTasks) ? (payload.proposedTasks as AgentSseResult['proposedTasks']) : undefined,
+          executedActions: (payload.executedActions as ExecutedAction[]) ?? [],
+          agentTrace: (payload.agentTrace as AgentTraceStep[]) ?? [],
+          executionSteps: Array.isArray(payload.executionSteps)
+            ? (payload.executionSteps as ExecutionStepItem[])
+            : undefined,
+          undoSnapshotId: payload.undoSnapshotId as string | null | undefined,
+          providerUsed: payload.providerUsed as string | undefined,
+          modelUsed: payload.modelUsed as string | undefined,
+          sources: Array.isArray(payload.sources) ? (payload.sources as WebSourceMeta[]) : undefined,
+        });
+      } else if (eventName === 'error' && typeof payload.error === 'string') {
+        throw new Error(payload.error);
+      }
+    } catch (err) {
+      if (eventName === 'error') throw err;
+    }
+  };
+
   while (true) {
     const { value, done } = await reader.read();
-    if (done) break;
+    if (done) {
+      const tail = decoder.decode();
+      if (tail) buf += tail;
+      break;
+    }
     buf += decoder.decode(value, { stream: true });
     const lines = buf.split('\n');
     buf = lines.pop() ?? '';
-
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('event:')) {
-        eventName = trimmed.slice(6).trim();
-        continue;
-      }
-      if (!trimmed.startsWith('data:')) continue;
-      try {
-        const payload = JSON.parse(trimmed.slice(5).trim()) as Record<string, unknown>;
-        if (eventName === 'status' && typeof payload.stage === 'number') {
-          handlers.onStage(payload.stage as 1 | 2 | 3);
-        } else if (eventName === 'step' && typeof payload.key === 'string') {
-          handlers.onStep?.(payload as unknown as ExecutionStepItem);
-        } else if (eventName === 'delta' && typeof payload.delta === 'string') {
-          handlers.onDelta(payload.delta);
-        } else if (eventName === 'done') {
-          handlers.onDone({
-            sessionId: payload.sessionId as string | undefined,
-            userMessage: payload.userMessage as ChatMessage | undefined,
-            assistantMessage: payload.assistantMessage as ChatMessage | undefined,
-            followUpChips: Array.isArray(payload.followUpChips)
-              ? payload.followUpChips.map(String).slice(0, 2)
-              : undefined,
-            intent: payload.intent === 'schedule_action' || payload.intent === 'general_chat' ? payload.intent : undefined,
-            proposedTasks: Array.isArray(payload.proposedTasks) ? (payload.proposedTasks as AgentSseResult['proposedTasks']) : undefined,
-            executedActions: (payload.executedActions as ExecutedAction[]) ?? [],
-            agentTrace: (payload.agentTrace as AgentTraceStep[]) ?? [],
-            executionSteps: Array.isArray(payload.executionSteps)
-              ? (payload.executionSteps as ExecutionStepItem[])
-              : undefined,
-            undoSnapshotId: payload.undoSnapshotId as string | null | undefined,
-            providerUsed: payload.providerUsed as string | undefined,
-            modelUsed: payload.modelUsed as string | undefined,
-            sources: Array.isArray(payload.sources) ? (payload.sources as WebSourceMeta[]) : undefined,
-          });
-        } else if (eventName === 'error' && typeof payload.error === 'string') {
-          throw new Error(payload.error);
-        }
-      } catch (err) {
-        if (eventName === 'error') throw err;
-      }
-    }
+    for (const line of lines) processLine(line);
+  }
+  if (buf.trim()) {
+    for (const line of buf.split('\n')) processLine(line);
   }
 }
