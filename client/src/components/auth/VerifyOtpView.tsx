@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock, MailCheck, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import { ShimmerButton } from '../ui';
 
 interface VerifyOtpViewProps {
@@ -34,6 +35,7 @@ export function VerifyOtpView({
   onVerify,
   onResend,
 }: VerifyOtpViewProps) {
+  const { t, fmt } = useTranslation();
   const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(''));
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -139,10 +141,10 @@ export function VerifyOtpView({
         </span>
         <div className="space-y-1">
           <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-            {purpose === 'reset' ? 'Đặt lại mật khẩu thành công' : 'Xác thực Email hoàn tất'}
+            {purpose === 'reset' ? t.auth.otp.successReset : t.auth.otp.successRegister}
           </h3>
           <p className="text-xs text-[var(--text-muted)]">
-            Đang mở không gian làm việc an toàn của bạn...
+            {t.auth.otp.successRedirect}
           </p>
         </div>
       </div>
@@ -162,11 +164,11 @@ export function VerifyOtpView({
           className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Quay lại</span>
+          <span>{t.auth.otp.backBtn}</span>
         </button>
 
         <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-          <span>Hết hạn: {formatMmSs(expiresInSec)}</span>
+          <span>{expiresInSec === 0 ? t.auth.otp.expired : `${t.auth.otp.expiresIn}: ${formatMmSs(expiresInSec)}`}</span>
         </span>
       </div>
 
@@ -175,10 +177,10 @@ export function VerifyOtpView({
           <MailCheck className="h-5 w-5" strokeWidth={1.75} />
         </div>
         <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
-          {purpose === 'reset' ? 'Nhập mã OTP đặt lại mật khẩu' : 'Nhập mã OTP kích hoạt 6 số'}
+          {purpose === 'reset' ? t.auth.otp.titleReset : t.auth.otp.titleRegister}
         </h3>
         <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-          Đã gửi mã bảo mật đến <strong className="text-[var(--text-primary)]">{email}</strong>
+          {t.auth.otp.subtitleSent} <strong className="text-[var(--text-primary)]">{email}</strong>
         </p>
       </div>
 
@@ -211,7 +213,7 @@ export function VerifyOtpView({
       {purpose === 'reset' && (
         <div>
           <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-            Mật khẩu mới
+            {t.auth.otp.newPasswordLabel}
           </label>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" strokeWidth={1.6} />
@@ -221,14 +223,14 @@ export function VerifyOtpView({
               minLength={6}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="Tối thiểu 6 ký tự"
+              placeholder={t.auth.otp.newPasswordPlaceholder}
               data-attr="otp-new-password-input"
               className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2.5 pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
               className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
               {showPassword ? <EyeOff className="h-4 w-4" strokeWidth={1.6} /> : <Eye className="h-4 w-4" strokeWidth={1.6} />}
@@ -255,11 +257,10 @@ export function VerifyOtpView({
         className="min-h-[44px] w-full text-sm font-semibold"
       >
         <ShieldCheck className="h-4 w-4" />
-        <span>{busy ? 'Đang xác thực...' : purpose === 'reset' ? 'Xác nhận đổi mật khẩu' : 'Kích hoạt tài khoản'}</span>
+        <span>{busy ? t.auth.twoFactor.verifying : purpose === 'reset' ? t.auth.otp.submitReset : t.auth.otp.submitVerify}</span>
       </ShimmerButton>
 
-      <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-        <span>Chưa nhận được email?</span>
+      <div className="flex items-center justify-end text-xs text-[var(--text-muted)]">
         <button
           type="button"
           disabled={busy || resendCooldown > 0}
@@ -268,7 +269,7 @@ export function VerifyOtpView({
           className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 font-semibold text-[var(--accent-primary)] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw className="h-3.5 w-3.5" />
-          <span>{resendCooldown > 0 ? `Gửi lại mã (${resendCooldown}s)` : 'Gửi lại mã'}</span>
+          <span>{resendCooldown > 0 ? fmt(t.auth.otp.resendAfter, { sec: resendCooldown }) : t.auth.otp.resendNow}</span>
         </button>
       </div>
     </form>

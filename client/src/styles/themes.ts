@@ -199,6 +199,8 @@ export function applyThemeToDocument(theme: PastelTheme, broadcast = true): void
 
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(THEME_STORAGE_KEY, def.id);
+    const desktop = (window as unknown as { pixelDesktop?: { setTitlebarTheme?: (isDark: boolean) => void } }).pixelDesktop;
+    desktop?.setTitlebarTheme?.(def.id === 'OBSIDIAN_DARK');
     if (broadcast) {
       window.dispatchEvent(new CustomEvent('pp:theme-change', { detail: { theme: def.id } }));
     }

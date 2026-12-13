@@ -120,8 +120,10 @@ export function runLocalFallbackAi(params: {
   tasks: Task[];
   settings: UserSetting;
   attachment?: ParsedAttachment | null;
+  language?: 'vi' | 'en' | 'ja';
+  voiceMode?: boolean;
 }): LocalFallbackResponse {
-  const { message, tasks, settings, attachment } = params;
+  const { message, tasks, settings, attachment, language = 'vi', voiceMode = false } = params;
   const trimmed = message.trim();
   const lower = trimmed.toLowerCase();
   const companion = settings.companionName?.trim() || 'Claude';
@@ -258,8 +260,26 @@ export function runLocalFallbackAi(params: {
   // 5. General offline status / progress answer
   const pending = tasks.filter((t) => !t.isCompleted);
   const done = tasks.filter((t) => t.isCompleted);
+  const nextTitle = pending[0]?.title;
+  const nextTime = pending[0]?.dueTime;
+
+  let reply = '';
+  if (language === 'ja') {
+    reply = voiceMode
+      ? `${companion}です。現在${done.length}/${tasks.length}件完了しています。${nextTitle ? `次は「${nextTitle}」${nextTime ? `（${nextTime}）` : ''}です。` : 'すべて完了しました。'}`
+      : `${companion}は端末内でオフライン動作中です。現在 ${done.length}/${tasks.length} 件完了しています${nextTitle ? `。次の予定は **${nextTitle}**${nextTime ? ` (${nextTime})` : ''} です` : ''}。`;
+  } else if (language === 'en') {
+    reply = voiceMode
+      ? `${companion} here. You have completed ${done.length} of ${tasks.length} tasks.${nextTitle ? ` Next up is ${nextTitle}${nextTime ? ` at ${nextTime}` : ''}.` : ''}`
+      : `${companion} is running locally on your device. You have completed ${done.length}/${tasks.length} tasks${nextTitle ? `. Next priority: **${nextTitle}**${nextTime ? ` (${nextTime})` : ''}` : ''}.`;
+  } else {
+    reply = voiceMode
+      ? `Mình là ${companion}. Bạn đã xong ${done.length}/${tasks.length} việc${nextTitle ? `, việc tiếp theo là ${nextTitle}${nextTime ? ` lúc ${nextTime}` : ''}` : ''}.`
+      : `${companion} đang chạy ngoại tuyến trên thiết bị. Hiện tại bạn đã xong ${done.length}/${tasks.length} việc${nextTitle ? ` — việc ưu tiên tiếp theo: **${nextTitle}**${nextTime ? ` (${nextTime})` : ''}` : ''}. Bạn có thể gõ \`tạo việc <tên việc> lúc HH:mm\` hoặc đính kèm tài liệu để mình xử lý ngay.`;
+  }
+
   return {
-    reply: `${companion} đang chạy ngoại tuyến trên thiết bị. Hiện tại bạn đã xong ${done.length}/${tasks.length} việc${pending[0] ? ` — việc ưu tiên tiếp theo: **${pending[0].title}**${pending[0].dueTime ? ` (${pending[0].dueTime})` : ''}` : ''}. Bạn có thể gõ \`tạo việc <tên việc> lúc HH:mm\` hoặc đính kèm tài liệu để mình xử lý ngay.`,
+    reply,
     intent: 'general_chat',
     proposedTasks: [],
     providerUsed: 'local-fallback',

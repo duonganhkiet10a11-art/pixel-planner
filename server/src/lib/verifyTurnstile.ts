@@ -14,7 +14,7 @@ export async function requireTurnstile(req: Request, res: Response, next: NextFu
   if (!token) {
     res.status(403).json({
       error: 'Thiếu mã xác thực chống bot Cloudflare Turnstile.',
-      code: 'TURNSTILE_REQUIRED',
+      code: 'ERR_TURNSTILE_REQUIRED',
     });
     return;
   }
@@ -30,7 +30,7 @@ export async function requireTurnstile(req: Request, res: Response, next: NextFu
   if (!secret) {
     res.status(503).json({
       error: 'Máy chủ chưa cấu hình TURNSTILE_SECRET_KEY.',
-      code: 'TURNSTILE_MISCONFIGURED',
+      code: 'ERR_TURNSTILE_MISCONFIGURED',
     });
     return;
   }
@@ -56,7 +56,7 @@ export async function requireTurnstile(req: Request, res: Response, next: NextFu
     if (!verifyRes.ok || !data.success) {
       res.status(403).json({
         error: 'Xác thực Cloudflare Turnstile không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
-        code: 'TURNSTILE_FAILED',
+        code: 'ERR_TURNSTILE_FAILED',
       });
       return;
     }
@@ -65,7 +65,7 @@ export async function requireTurnstile(req: Request, res: Response, next: NextFu
   } catch {
     res.status(403).json({
       error: 'Không thể kết nối xác thực Cloudflare Turnstile. Vui lòng thử lại.',
-      code: 'TURNSTILE_VERIFY_ERROR',
+      code: 'ERR_TURNSTILE_VERIFY_ERROR',
     });
   }
 }

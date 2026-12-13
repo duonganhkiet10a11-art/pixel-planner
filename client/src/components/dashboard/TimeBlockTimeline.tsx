@@ -1,4 +1,6 @@
-import { AlertTriangle, Clock, MoonStar, Play, Sprout, Sun, Utensils } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, ChevronDown, Clock, MoonStar, Play, Sprout, Sun, Utensils } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { BreakPreference, EnergyPeak, Task, TaskCategory } from '../../types/models';
 import {
   buildTimelineHourSlots,
@@ -79,34 +81,44 @@ export function TimeBlockTimeline({
   onEdit,
   onFocusTask,
 }: TimeBlockTimelineProps) {
+  const { t, fmt } = useTranslation();
+  const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
   const hourSlots = buildTimelineHourSlots(workStartHour, workEndHour);
   const golden = getGoldenHourRange(energyPeak, workStartHour, workEndHour);
   const restWindows = parseRestWindows(dailyBriefingNote, workStartHour, workEndHour);
   const { focus } = getCadenceMinutes(breakPreference);
   const conflicts = detectTimeConflicts(tasks, Math.min(focus, 30), workStartHour, workEndHour);
-  const unscheduled = tasks.filter((t) => parseMinutes(t.dueTime) === null);
+  const unscheduled = tasks.filter((tk) => parseMinutes(tk.dueTime) === null);
   const firstGoldenOffset = Math.floor(golden.start / 60) * 60;
 
   return (
     <div className="space-y-3" data-testid="timeblock-timeline">
       {unscheduled.length > 0 && (
-        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] p-3">
-          <div className="mb-2 text-[11px] font-semibold text-[var(--text-muted)]">
-            Chưa gán giờ ({unscheduled.length} việc — bấm để chọn giờ)
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {unscheduled.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => onEdit(t)}
-                className="min-h-[36px] cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-              >
-                {t.title}
-              </button>
-            ))}
-          </div>
+        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-2">
+          <button
+            type="button"
+            onClick={() => setUnscheduledOpen((v) => !v)}
+            data-attr="unscheduled-toggle"
+            className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-[11px] font-semibold text-[var(--text-muted)]"
+          >
+            <span className="truncate">{fmt(t.workspace.schedule.unscheduledHeader, { count: unscheduled.length })}</span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${unscheduledOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {unscheduledOpen && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {unscheduled.map((tk) => (
+                <button
+                  key={tk.id}
+                  type="button"
+                  onClick={() => onEdit(tk)}
+                  className="min-h-[34px] cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                >
+                  {tk.title}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -135,9 +147,9 @@ export function TimeBlockTimeline({
                   className="flex items-center gap-2 border-y border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-1.5 text-[11px] font-bold text-[var(--accent-primary)]"
                 >
                   <MoonStar className="h-3.5 w-3.5 shrink-0" />
-                  <span className="font-mono-num">00:00 · Ngày kế tiếp</span>
+                  <span className="font-mono-num">{t.workspace.schedule.midnightDivider}</span>
                   <span className="h-px flex-1 bg-[var(--accent-border)]" />
-                  <span className="text-[10px] font-medium opacity-80">Ca Đêm nối liền</span>
+                  <span className="text-[10px] font-medium opacity-80">{t.workspace.schedule.nightShiftBridge}</span>
                 </div>
               )}
 
@@ -162,7 +174,7 @@ export function TimeBlockTimeline({
                 <div className="min-w-0 flex-1 space-y-2">
                   {slot.hour === hourSlots[0]?.hour && !slot.isNextDay && hourTasks.length === 0 && (
                     <div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)]">
-                      <span>{crossMidnight ? 'Khởi động Ca Đêm nhẹ nhàng' : 'Buổi sáng nhẹ nhàng'}</span>
+                      <span>{crossMidnight ? t.workspace.schedule.nightWarmup : t.workspace.schedule.dayWarmup}</span>
                       {crossMidnight ? (
                         <MoonStar className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                       ) : (
@@ -179,7 +191,7 @@ export function TimeBlockTimeline({
                           <span>{golden.label}</span>
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">
-                          Thời điểm hiệu suất cao nhất · Hãy tập trung cho những việc quan trọng
+                          {t.workspace.schedule.goldenSubtitle}
                         </div>
                       </div>
                     </div>
@@ -193,7 +205,7 @@ export function TimeBlockTimeline({
                           {restHit.label}
                         </span>
                         <span className="text-[11px]">
-                          {crossMidnight ? 'Nghỉ giữa ca, uống nước, thư giãn mắt' : 'Ăn trưa, nghỉ ngơi, nạp lại năng lượng'}
+                          {crossMidnight ? t.workspace.schedule.nightBreakDesc : t.workspace.schedule.dayBreakDesc}
                         </span>
                       </div>
                     ) : null
@@ -230,16 +242,16 @@ export function TimeBlockTimeline({
                                 {[
                                   hasConflict && (
                                     <span key="conflict" className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                      <AlertTriangle className="h-2.5 w-2.5" /> Trùng giờ
+                                      <AlertTriangle className="h-2.5 w-2.5" /> {t.workspace.schedule.conflictBadge}
                                     </span>
                                   ),
                                   task.priority === 'HIGH' && (
                                     <span key="high" className="rounded-full bg-[var(--bg-surface)]/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
-                                      Quan trọng
+                                      {t.workspace.schedule.importantBadge}
                                     </span>
                                   ),
                                   <span key="cat" className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
-                                    {style.label}
+                                    {t.common.categories[task.category]}
                                   </span>,
                                 ]
                                   .filter(Boolean)
@@ -261,7 +273,7 @@ export function TimeBlockTimeline({
                                 className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--accent-contrast)] shadow-2xs transition-colors hover:bg-[var(--accent-hover)]"
                               >
                                 <Play className="h-3 w-3 fill-current" />
-                                <span>Tập trung</span>
+                                <span>{t.workspace.schedule.focusBtn}</span>
                               </button>
                             </div>
                           )}

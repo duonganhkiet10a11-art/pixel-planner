@@ -72,9 +72,9 @@ export function toShiftRelativeMinutes(
   if (!isCrossMidnightShift(workStartHour, workEndHour)) return m;
   const s = parseMinutes(workStartHour) ?? 18 * 60;
   const e = parseMinutes(workEndHour) ?? 6 * 60;
-  // Post-midnight hours belong to the second half of the continuous night shift.
-  if (m < s && m <= e + 60) return m + 1440;
-  return m < s ? m + 1440 : m;
+  // Hours after midnight (00:00..workEndHour) belong to the second half (+1440).
+  if (m < e || m < s) return m + 1440;
+  return m;
 }
 
 export function buildTimelineHourSlots(workStartHour = '09:00', workEndHour = '18:00'): TimelineHourSlot[] {

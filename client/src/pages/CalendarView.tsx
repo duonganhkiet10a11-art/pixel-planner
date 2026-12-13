@@ -7,6 +7,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { Task } from '../types/models';
+import { useTranslation } from '../i18n/I18nContext';
+import { getStudioCopy } from '../i18n/studioCopy';
 import { getVietnamToday } from '../utils/dateTime';
 import { SelectedDayPanel } from '../components/calendar/SelectedDayPanel';
 import { ImportantCountdownCard } from '../components/dashboard/ImportantCountdownCard';
@@ -20,8 +22,6 @@ export interface CalendarViewProps {
   onEditTask: (task: Task) => void;
   onDeleteTask: (id: string) => Promise<void>;
 }
-
-const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 const CATEGORY_DOT_COLORS: Record<Task['category'], string> = {
   WORK: '#60A5FA',
@@ -38,6 +38,8 @@ export function CalendarView({
   onEditTask,
   onDeleteTask,
 }: CalendarViewProps) {
+  const { lang, intlLocale } = useTranslation();
+  const cal = getStudioCopy(lang).calendar;
   const today = getVietnamToday();
   const [selectedDate, setSelectedDate] = useState(today);
   const [cursorMonth, setCursorMonth] = useState(() => today.slice(0, 7));
@@ -95,7 +97,7 @@ export function CalendarView({
   };
 
   const [yearNum, monthNum] = cursorMonth.split('-').map(Number);
-  const monthLabel = new Intl.DateTimeFormat('vi-VN', {
+  const monthLabel = new Intl.DateTimeFormat(intlLocale, {
     timeZone: 'Asia/Ho_Chi_Minh',
     month: 'long',
     year: 'numeric',
@@ -114,7 +116,7 @@ export function CalendarView({
                 {monthLabel}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Chạm vào ngày bất kỳ để xem lịch trình & thêm công việc
+                {cal.hint}
               </p>
             </div>
 
@@ -125,14 +127,14 @@ export function CalendarView({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)] sm:min-h-0"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Về hôm nay
+                {cal.backToday}
               </button>
 
               <div className="flex items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1">
                 <button
                   type="button"
                   onClick={() => shiftMonth(-1)}
-                  aria-label="Tháng trước"
+                  aria-label={cal.prevMonth}
                   className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -140,7 +142,7 @@ export function CalendarView({
                 <button
                   type="button"
                   onClick={() => shiftMonth(1)}
-                  aria-label="Tháng sau"
+                  aria-label={cal.nextMonth}
                   className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] sm:h-8 sm:w-8"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -150,7 +152,7 @@ export function CalendarView({
           </div>
 
           <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] sm:gap-2">
-            {WEEKDAYS.map((wd) => (
+            {cal.weekdays.map((wd) => (
               <div key={wd} className="py-1">
                 {wd}
               </div>

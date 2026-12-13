@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink, MessageCircle } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import { LuxuryButton } from '../ui';
 
 const SUPPORT_PHONE_RAW = '0354279780';
@@ -31,6 +32,7 @@ async function copyTextSafe(text: string): Promise<boolean> {
 }
 
 export function SupportContactBanner({ compact = false }: { compact?: boolean }) {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<number | null>(null);
 
@@ -49,7 +51,7 @@ export function SupportContactBanner({ compact = false }: { compact?: boolean })
 
   return (
     <section
-      aria-label="Liên hệ hỗ trợ Zalo"
+      aria-label={t.landing.footer.supportTitle}
       className={`rounded-2xl border border-[#E8E2D9] bg-[#FFFFFF] shadow-[0_10px_28px_-14px_rgba(31,29,26,0.12),0_2px_8px_-2px_rgba(31,29,26,0.05)] ${
         compact ? 'p-4 sm:px-5 sm:py-4' : 'p-5 sm:px-7 sm:py-6'
       }`}
@@ -58,14 +60,14 @@ export function SupportContactBanner({ compact = false }: { compact?: boolean })
         <div className="min-w-0 space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[var(--accent-primary)]">
             <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-            <span>Hỗ trợ trực tiếp &amp; Đồng hành</span>
+            <span>{t.landing.footer.supportTitle}</span>
           </div>
           <p className="max-w-[62ch] text-sm leading-[1.6] text-[var(--text-primary)]">
-            Cần hỗ trợ cài đặt, góp ý tính năng hoặc hợp tác phát triển? Liên hệ trực tiếp Zalo/ĐT{' '}
+            {t.landing.footer.supportText}{' '}
             <button
               type="button"
               onClick={() => void handleCopyPhone()}
-              title="Bấm để chép nhanh 0354279780"
+              title={SUPPORT_PHONE_RAW}
               className="font-mono-num inline-flex min-h-[32px] items-center rounded-lg px-1.5 font-bold text-[var(--accent-primary)] underline decoration-[var(--accent-primary)]/40 underline-offset-4 transition-colors hover:bg-[var(--accent-soft)]"
             >
               {SUPPORT_PHONE_DISPLAY}
@@ -83,7 +85,7 @@ export function SupportContactBanner({ compact = false }: { compact?: boolean })
             className="tactile-btn tactile-btn-primary inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-[13px] font-semibold [font-variant-numeric:tabular-nums] active:scale-[0.98] sm:min-h-[40px] sm:flex-none"
           >
             <MessageCircle className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-            <span>Nhắn Zalo</span>
+            <span>{t.landing.footer.supportZalo}</span>
             <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" strokeWidth={1.7} />
           </a>
 
@@ -101,7 +103,7 @@ export function SupportContactBanner({ compact = false }: { compact?: boolean })
               )
             }
           >
-            {copied ? 'Đã chép ✓' : 'Chép SĐT'}
+            {copied ? t.common.copiedTick : t.landing.download.copyPhone}
           </LuxuryButton>
         </div>
       </div>

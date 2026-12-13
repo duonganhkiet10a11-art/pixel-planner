@@ -1,3 +1,5 @@
+import { useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
 import type { BreakPreference, EnergyPeak, Task } from '../../types/models';
 import { computeShiftDurationHours, getCadenceMinutes } from '../../utils/timeScheduleUtils';
 
@@ -25,6 +27,8 @@ export function WorkloadCapacityBar({
   workStartHour = '09:00',
   workEndHour = '18:00',
 }: WorkloadCapacityBarProps) {
+  const { lang } = useTranslation();
+  const c = getPanelsCopy(lang).capacity;
   const { focus } = getCadenceMinutes(breakPreference);
   const totalMin = tasks.reduce((acc, t) => acc + getTaskDurationMinutes(t, focus), 0);
   const estHours = Math.round((totalMin / 60) * 10) / 10;
@@ -36,8 +40,8 @@ export function WorkloadCapacityBar({
     <div className="space-y-1.5 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-[var(--text-primary)]">
-          Đã xếp <span className="font-mono-num font-bold text-[var(--text-primary)]">{estHours}h</span>{' '}
-          <span className="text-[var(--text-muted)]">/ {availHours}h khả dụng</span>
+          {c.scheduled} <span className="font-mono-num font-bold text-[var(--text-primary)]">{estHours}h</span>{' '}
+          <span className="text-[var(--text-muted)]">{fmtCopy(c.available, { hours: availHours })}</span>
         </span>
         <span className="font-mono-num font-semibold text-[var(--text-muted)]">{pct}%</span>
       </div>

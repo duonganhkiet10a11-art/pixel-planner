@@ -1,6 +1,9 @@
-import { MoonStar } from 'lucide-react';
-import { getShiftBadgeLabel } from '../../utils/timeScheduleUtils';
+import { MoonStar, RefreshCw } from 'lucide-react';
+import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
+import { useTranslation } from '../../i18n/I18nContext';
+import { isCrossMidnightShift } from '../../utils/timeScheduleUtils';
 import { BrandLogo } from '../common/BrandLogo';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import type { PastelTheme } from '../../types/models';
 import { AuthHeaderControl } from './AuthHeaderControl';
 
@@ -13,7 +16,10 @@ interface LuxuryHeaderProps {
   onSelectTheme?: (theme: PastelTheme) => void;
   sfxEnabled?: boolean;
   onToggleSfx?: () => void;
-  isConnected?: boolean;
+  networkStatus?: NetworkConnectionState;
+  onReconnectNow?: () => void;
+  hasPendingUpdate?: boolean;
+  onApplyUpdate?: () => void;
   onlineCount?: number;
   syncStatus?: 'synced' | 'syncing' | 'queued';
   professionLabel?: string;
@@ -27,22 +33,62 @@ interface LuxuryHeaderProps {
 
 export function LuxuryHeader({
   onChangeTab,
-  isConnected = true,
-  localOnlyLock = false,
+  networkStatus = 'online',
+  onReconnectNow,
+  hasPendingUpdate = false,
+  onApplyUpdate,
   workStartHour = '09:00',
   workEndHour = '18:00',
   onOpenDailyRitual,
 }: LuxuryHeaderProps) {
-  const shiftBadge = getShiftBadgeLabel(workStartHour, workEndHour);
+  const { t, fmt } = useTranslation();
+  const isDesktopApp =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { pixelDesktop?: { isDesktop?: boolean } }).pixelDesktop?.isDesktop);
+
+  const isNight = isCrossMidnightShift(workStartHour, workEndHour);
+  const shiftBadge =
+    workStartHour === '06:00' && workEndHour === '23:00'
+      ? t.workspace.schedule.shiftDayLabel
+      : workStartHour === '18:00' && workEndHour === '06:00'
+        ? t.workspace.schedule.shiftNightLabel
+        : fmt(isNight ? t.workspace.schedule.shiftCustomNight : t.workspace.schedule.shiftCustomDay, {
+            start: workStartHour,
+            end: workEndHour,
+          });
+
+  const statusDotCls =
+    networkStatus === 'local_lock'
+      ? 'bg-[var(--accent-primary)]'
+      : networkStatus === 'online'
+        ? 'bg-emerald-500'
+        : networkStatus === 'waking'
+          ? 'bg-amber-500 animate-pulse'
+          : 'bg-rose-500';
+
+  const statusLabel =
+    networkStatus === 'local_lock'
+      ? t.common.network.localLock
+      : networkStatus === 'online'
+        ? t.common.network.connected
+        : networkStatus === 'waking'
+          ? t.common.network.waking
+          : t.common.network.offline;
 
   return (
     <header
-      style={{ zIndex: 30 }}
+      style={{ zIndex: 30, WebkitAppRegion: isDesktopApp ? 'drag' : undefined } as React.CSSProperties}
       className="sticky top-0 z-30 hidden w-full border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl transition-colors duration-300 lg:block"
     >
-      <div className="mx-auto flex h-14 w-full max-w-[1440px] min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-        {/* Left: Brand Logo + Pixel Planner + Connection/Shift Pill */}
-        <div className="flex min-w-0 items-center gap-3">
+      <div
+        className={`mx-auto flex h-12 w-full max-w-[1440px] min-w-0 items-center justify-between gap-2 px-3 sm:px-6 lg:px-8 ${
+          isDesktopApp ? 'pr-[148px]' : ''
+        }`}
+      >
+        <div
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          className="flex min-w-0 items-center gap-3"
+        >
           <button
             type="button"
             onClick={() => onChangeTab('today')}
@@ -54,32 +100,47 @@ export function LuxuryHeader({
             </span>
           </button>
 
-          <span
+          <button
+            type="button"
+            onClick={networkStatus !== 'online' && networkStatus !== 'local_lock' ? onReconnectNow : undefined}
             data-attr="header-shift-status"
+            title={networkStatus !== 'online' && networkStatus !== 'local_lock' ? t.common.reconnectNow : undefined}
             className="hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex"
           >
-            <span
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                localOnlyLock ? 'bg-[var(--accent-primary)]' : isConnected ? 'bg-emerald-500' : 'bg-amber-500'
-              }`}
-            />
-            <span>{localOnlyLock ? 'Local Lock' : isConnected ? 'Connected' : 'Local'}</span>
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotCls}`} />
+            <span>{statusLabel}</span>
             <span aria-hidden="true">·</span>
             <span className="text-[var(--text-primary)]">{shiftBadge}</span>
-          </span>
+          </button>
         </div>
 
-        {/* Right: Minimal 2-item cluster (Tổng kết ca + Đăng nhập / Avatar 32px) */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div
+          style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          className="flex shrink-0 items-center gap-2"
+        >
+          {hasPendingUpdate && onApplyUpdate && (
+            <button
+              type="button"
+              onClick={onApplyUpdate}
+              data-attr="header-restart-update"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#D96B38] px-3 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#C25928]"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>{t.common.restartToUpdate}</span>
+            </button>
+          )}
+
+          <LanguageSwitcher compact />
+
           {onOpenDailyRitual && (
             <button
               type="button"
               onClick={onOpenDailyRitual}
               data-attr="header-daily-ritual"
-              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)]"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)]"
             >
               <MoonStar className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.8} />
-              <span>Tổng kết ca</span>
+              <span>{t.workspace.nav.shiftSummary}</span>
             </button>
           )}
 

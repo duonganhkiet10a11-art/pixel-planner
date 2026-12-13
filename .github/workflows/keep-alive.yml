@@ -1,0 +1,13 @@
+name: Keep Render Backend Awake
+
+on:
+  schedule:
+    - cron: '*/14 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render API Health Endpoint
+        run: curl -fsS https://pixel-planner-m6uw.onrender.com/api/health || exit 0

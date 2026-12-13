@@ -9,6 +9,7 @@ export interface BottomSheetModalProps {
   subtitle?: string;
   children: ReactNode;
   maxWidthClass?: string;
+  className?: string;
 }
 
 export function BottomSheetModal({
@@ -18,6 +19,7 @@ export function BottomSheetModal({
   subtitle,
   children,
   maxWidthClass = 'md:max-w-lg',
+  className = '',
 }: BottomSheetModalProps) {
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
@@ -76,7 +78,7 @@ export function BottomSheetModal({
             data-lenis-prevent
             onClick={(e) => e.stopPropagation()}
             style={{ zIndex: 999 }}
-            className={`luxury-glass relative z-[999] w-full ${maxWidthClass} max-h-[88dvh] overflow-y-auto rounded-t-3xl md:rounded-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl`}
+            className={`luxury-glass relative z-[999] w-full ${maxWidthClass} max-h-[88dvh] overflow-y-auto rounded-t-3xl md:rounded-3xl p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl ${className}`}
           >
             <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[var(--border-strong)] md:hidden" />
 

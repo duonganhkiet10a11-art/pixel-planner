@@ -1,3 +1,5 @@
+import { getActiveLanguage } from '../i18n/I18nContext';
+import { fmtCopy, getPanelsCopy } from '../i18n/panelsCopy';
 import type { Task, UserSetting } from '../types/models';
 import {
   formatMinutes,
@@ -85,9 +87,10 @@ export function checkScheduleConflict(
   // Day-sleep guard for Night Shift (07:00 - 15:00)
   if (cross && rawMin >= 7 * 60 && rawMin < 15 * 60) {
     const suggested = findFreeShiftSlot(occupied, dur, settings.workStartHour, settings.workEndHour);
+    const p = getPanelsCopy();
     return {
       hasConflict: true,
-      reason: `Khung ${dueTime} trùng giờ ngủ bù ban ngày (07:00–15:00) của Ca Đêm.`,
+      reason: fmtCopy(p.shift.conflictNightSleep, { time: String(dueTime) }),
       suggestedTime: suggested,
     };
   }
@@ -100,9 +103,10 @@ export function checkScheduleConflict(
   });
   if (hitTask) {
     const suggested = findFreeShiftSlot(occupied, dur, settings.workStartHour, settings.workEndHour, targetShiftMin + dur);
+    const p = getPanelsCopy();
     return {
       hasConflict: true,
-      reason: `Trùng giờ với "${hitTask.title}" (${hitTask.dueTime}).`,
+      reason: fmtCopy(p.shift.conflictTask, { title: hitTask.title, time: hitTask.dueTime ?? '' }),
       suggestedTime: suggested,
     };
   }
@@ -111,9 +115,10 @@ export function checkScheduleConflict(
   const hitRest = restWindows.find((r) => targetShiftMin < r.end && targetShiftMin + dur > r.start);
   if (hitRest) {
     const suggested = findFreeShiftSlot(occupied, dur, settings.workStartHour, settings.workEndHour, hitRest.end);
+    const p = getPanelsCopy();
     return {
       hasConflict: true,
-      reason: `Chạm khung nghỉ (${hitRest.label}).`,
+      reason: fmtCopy(p.shift.conflictRest, { label: hitRest.label }),
       suggestedTime: suggested,
     };
   }
@@ -124,8 +129,10 @@ export function checkScheduleConflict(
 export function buildShiftBriefing(
   tasks: Task[],
   settings: Pick<UserSetting, 'workStartHour' | 'workEndHour' | 'breakPreference' | 'dailyBriefingNote' | 'companionName'>,
-  today: string
+  today: string,
+  lang = getActiveLanguage()
 ): ShiftBriefingSummary {
+  const p = getPanelsCopy(lang).shift;
   const { start, end, cross } = getShiftBounds(settings.workStartHour, settings.workEndHour);
   const pendingToday = tasks.filter((t) => !t.isCompleted && t.dueDate === today);
   const overdueTasks = tasks.filter((t) => !t.isCompleted && t.dueDate < today);
@@ -162,18 +169,24 @@ export function buildShiftBriefing(
   const largestFreeGapLabel =
     bestLen >= 30
       ? `${formatMinutes(bestStart)}–${formatMinutes(bestStart + bestLen)} (${(bestLen / 60).toFixed(1)}h)`
-      : 'Lịch đã kín';
+      : p.fullSchedule;
 
+  const startHour = settings.workStartHour || '09:00';
+  const endHour = settings.workEndHour || '18:00';
   const shiftLabel = cross
-    ? `Đầu Ca Đêm (${settings.workStartHour}–${settings.workEndHour})`
-    : `Đầu ngày (${settings.workStartHour}–${settings.workEndHour})`;
+    ? fmtCopy(p.nightLabel, { start: startHour, end: endHour })
+    : fmtCopy(p.dayLabel, { start: startHour, end: endHour });
 
-  const b1 = `${pendingToday.length} việc chính${topTask ? ` · Ưu tiên: "${topTask.title}"` : ' · Sẵn sàng thêm mục tiêu'}`;
-  const b2 = `Khung trống rộng nhất: ${largestFreeGapLabel}`;
-  const b3 = overdueTasks.length > 0 ? `${overdueTasks.length} việc quá hạn từ ca trước cần rà lại` : 'Không có việc tồn đọng từ ca trước';
+  const b1 = `${fmtCopy(p.b1Count, { count: pendingToday.length })}${
+    topTask ? fmtCopy(p.b1Priority, { title: topTask.title }) : p.b1Ready
+  }`;
+  const b2 = fmtCopy(p.b2Gap, { gap: largestFreeGapLabel });
+  const b3 = overdueTasks.length > 0 ? fmtCopy(p.b3Overdue, { count: overdueTasks.length }) : p.b3Clean;
 
-  const ai = settings.companionName?.trim() || 'Claude';
-  const spokenSummary = `${ai} tóm tắt ${shiftLabel}: bạn có ${pendingToday.length} việc chính${topTask ? `, ưu tiên nhất là ${topTask.title}` : ''}. Khung giờ trống nhất là ${largestFreeGapLabel}. ${b3}.`;
+  const ai = settings.companionName?.trim() || 'J.A.R.V.I.S.';
+  const spokenSummary = `${fmtCopy(p.spokenPrefix, { ai, shift: shiftLabel, count: pendingToday.length })}${
+    topTask ? fmtCopy(p.spokenPriority, { title: topTask.title }) : ''
+  }${fmtCopy(p.spokenGap, { gap: largestFreeGapLabel })}${b3}.`;
 
   return {
     shiftLabel,

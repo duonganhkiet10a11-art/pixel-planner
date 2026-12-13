@@ -1,32 +1,65 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type ClipboardEvent, type DragEvent, type FormEvent } from 'react';
 import {
-  Check, CheckCircle2, Copy, Download, ExternalLink, FileText, Mail, Send, ShieldCheck,
+  Check, CheckCircle2, Copy, Download, ExternalLink, FileText, ImagePlus, Mail, Send, ShieldCheck, Trash2,
 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import { apiFetch } from '../../lib/api';
-import { BottomSheetModal, LuxuryButton } from '../ui';
+import { readApiError } from '../../lib/apiErrors';
+import { resolveCurrentPageContext } from '../../utils/clientTelemetry';
+import { BottomSheetModal } from '../ui';
 import { TurnstileWidget } from '../auth/TurnstileWidget';
 import {
-  buildLegalPlainText,
-  CONTACT_CHANNELS,
-  DATA_SUBJECT_RIGHTS_11,
-  LEGAL_EFFECTIVE_DATE,
-  TERMS_SECTIONS,
-  ZALO_URL,
+  buildLegalPlainText, getLegalContent, LEGAL_EFFECTIVE_DATE, ZALO_URL,
   type LegalDocTab,
 } from './legalDocuments';
 
 export type LegalModalTab = LegalDocTab | 'about' | 'feedback';
 
-const TABS: { id: LegalDocTab; label: string; Icon: typeof FileText; attr: string }[] = [
-  { id: 'terms', label: 'Điều khoản', Icon: FileText, attr: 'legal-tab-terms' },
-  { id: 'privacy', label: 'Chính sách bảo mật', Icon: ShieldCheck, attr: 'legal-tab-privacy' },
-  { id: 'contact', label: 'Liên hệ & DPO', Icon: Mail, attr: 'legal-tab-contact' },
-];
+interface ScreenshotAttachment {
+  id: string;
+  name: string;
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp';
+  dataUrl: string;
+}
+
+const SUPPORT_EMAIL = 'kiet135555@gmail.com';
 
 function normalizeTab(tab: LegalModalTab): LegalDocTab {
   if (tab === 'privacy') return 'privacy';
   if (tab === 'contact' || tab === 'feedback') return 'contact';
   return 'terms';
+}
+
+async function compressImageFile(file: File): Promise<ScreenshotAttachment | null> {
+  if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) return null;
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = bitmapUrl;
+    });
+    const maxDim = 1440;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const outMime: 'image/webp' | 'image/jpeg' = 'image/webp';
+    let dataUrl = canvas.toDataURL(outMime, 0.82);
+    if (!dataUrl.startsWith('data:image/webp')) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    }
+    const finalMime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+    return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: file.name || 'screenshot.webp', mimeType: finalMime, dataUrl };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
 }
 
 export function LegalInfoModal({
@@ -40,16 +73,52 @@ export function LegalInfoModal({
   onSelectTab: (tab: LegalModalTab) => void;
   onClose: () => void;
 }) {
+  const { t, lang, fmt } = useTranslation();
   const currentTab = normalizeTab(activeTab);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [category, setCategory] = useState<'feedback' | 'bug' | 'feature'>('feedback');
+  const [category, setCategory] = useState<'feedback' | 'bug' | 'feature'>('bug');
   const [contact, setContact] = useState('');
   const [message, setMessage] = useState('');
+  const [attachments, setAttachments] = useState<ScreenshotAttachment[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
+  const [pageContext, setPageContext] = useState('Landing / Workspace');
+
+  const isDark = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'OBSIDIAN_DARK';
+  const cardSurface = isDark ? 'bg-[#211D1A] border-[#322B26] text-[#F5F5F4]' : 'bg-[#F3EFEA] border-[#E6DFD5] text-[#1C1917]';
+  const inputSurface = isDark ? 'bg-[#171412] border-[#322B26] text-[#F5F5F4]' : 'bg-[#FAF8F5] border-[#E6DFD5] text-[#1C1917]';
+  const mutedText = isDark ? 'text-[#A79B90]' : 'text-[#6E655F]';
+
+  useEffect(() => {
+    if (!open) return;
+    setPageContext(resolveCurrentPageContext());
+  }, [open, activeTab]);
+
+  const deviceSummary = typeof window !== 'undefined'
+    ? `${/iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iPhone' : /Android/i.test(navigator.userAgent) ? 'Android' : 'PC'} · ${window.innerWidth}x${window.innerHeight}`
+    : 'PC';
+
+  const appendImageFiles = async (files: FileList | File[]) => {
+    const incoming = Array.from(files).slice(0, 3 - attachments.length);
+    if (incoming.length === 0) return;
+    const processed = await Promise.all(incoming.map(compressImageFile));
+    const valid = processed.filter((x): x is ScreenshotAttachment => Boolean(x));
+    if (valid.length > 0) setAttachments((prev) => [...prev, ...valid].slice(0, 3));
+  };
+
+  const handlePaste = (e: ClipboardEvent) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const imgs = items.filter((it) => it.type.startsWith('image/')).map((it) => it.getAsFile()).filter((f): f is File => Boolean(f));
+    if (imgs.length > 0) void appendImageFiles(imgs);
+  };
+
+  const handleDrop = (e: DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer?.files?.length) void appendImageFiles(e.dataTransfer.files);
+  };
 
   const copyValue = async (id: string, value: string) => {
     await navigator.clipboard?.writeText(value).catch(() => {});
@@ -57,17 +126,13 @@ export function LegalInfoModal({
     window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
   };
 
+  const legalDoc = getLegalContent(lang);
   const handleDownloadDoc = () => {
-    const content = buildLegalPlainText(currentTab);
-    const fileMap: Record<LegalDocTab, string> = {
-      terms: 'pixel-planner-dieu-khoan-su-dung.txt',
-      privacy: 'pixel-planner-chinh-sach-bao-mat.txt',
-      contact: 'pixel-planner-lien-he-dpo.txt',
-    };
+    const content = buildLegalPlainText(currentTab, lang);
     const url = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileMap[currentTab];
+    a.download = `pixel-planner-${currentTab}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -77,77 +142,89 @@ export function LegalInfoModal({
   const handleSubmitRequest = async (e: FormEvent) => {
     e.preventDefault();
     const clean = message.trim();
-    if (clean.length < 5) {
-      setErrorMsg('Vui lòng mô tả chi tiết ít nhất 5 ký tự.');
-      return;
-    }
-    if (!turnstileToken) {
-      setErrorMsg('Vui lòng hoàn tất xác thực bảo mật Cloudflare Turnstile.');
-      return;
-    }
+    if (clean.length < 5) { setErrorMsg(t.landing.legal.msgMinError); return; }
+    if (!turnstileToken) { setErrorMsg(t.common.errors.ERR_TURNSTILE_REQUIRED); return; }
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const res = await apiFetch('/api/feedback', {
+      const res = await apiFetch('/api/support/ticket', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           category,
-          contact: contact.trim() || undefined,
+          senderEmail: contact.trim() || undefined,
           message: clean,
-          source: 'legal-modal',
+          pageContext,
+          deviceInfo: deviceSummary,
+          language: lang,
+          attachments: attachments.map(({ name, mimeType, dataUrl }) => ({ name, mimeType, dataUrl })),
           turnstileToken,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok) {
         setTurnstileReset((v) => v + 1);
-        setErrorMsg(data.error || 'Chưa thể gửi yêu cầu lúc này.');
+        setErrorMsg(await readApiError(res, data.error));
         return;
       }
       setSubmittedId(data.id || 'ok');
       setMessage('');
+      setAttachments([]);
       setTurnstileReset((v) => v + 1);
     } catch {
-      setErrorMsg('Chưa kết nối được máy chủ. Vui lòng bấm "Mở Zalo kèm nội dung" hoặc email DPO.');
+      setErrorMsg(t.common.errors.ERR_NETWORK_WAKEUP);
     } finally {
       setSubmitting(false);
     }
   };
 
+  const mailtoHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+    `[Pixel Planner · ${category.toUpperCase()}] ${pageContext}`
+  )}&body=${encodeURIComponent(
+    `Page: ${pageContext}\nDevice: ${deviceSummary}\nLang: ${lang.toUpperCase()}\nReply-To: ${contact.trim() || 'N/A'}\n\n${message.trim()}`
+  )}`;
+
   const handleOpenZaloWithDraft = () => {
-    const draft = `[Pixel Planner - ${category.toUpperCase()}] ${message.trim() || 'Cần hỗ trợ kỹ thuật / yêu cầu DPO.'}${
-      contact.trim() ? ` (Liên hệ: ${contact.trim()})` : ''
+    const draft = `[Pixel Planner - ${category.toUpperCase()} | ${pageContext}] ${message.trim() || 'Support / DPO'}${
+      contact.trim() ? ` (${contact.trim()})` : ''
     }`;
     void navigator.clipboard?.writeText(draft).catch(() => {});
     window.open(ZALO_URL, '_blank', 'noopener,noreferrer');
   };
 
+  const TABS: { id: LegalDocTab; label: string; Icon: typeof FileText; attr: string }[] = [
+    { id: 'terms', label: t.landing.legal.tabTerms, Icon: FileText, attr: 'legal-tab-terms' },
+    { id: 'privacy', label: t.landing.legal.tabPrivacy, Icon: ShieldCheck, attr: 'legal-tab-privacy' },
+    { id: 'contact', label: t.landing.legal.tabContact, Icon: Mail, attr: 'legal-tab-contact' },
+  ];
+
   return (
     <BottomSheetModal
       open={open}
       onClose={onClose}
-      title="Pháp lý, Bảo mật & Liên hệ DPO"
-      subtitle={`Pixel Planner Studio · Ngày hiệu lực: ${LEGAL_EFFECTIVE_DATE}`}
+      title={t.landing.legal.modalTitle}
+      subtitle={fmt(t.landing.legal.modalSubtitle, { date: LEGAL_EFFECTIVE_DATE })}
       maxWidthClass="md:max-w-3xl"
+      className={isDark ? '!bg-[#171412] !border-[#322B26] !text-[#F5F5F4]' : '!bg-[#FAF8F5] !border-[#E6DFD5] !text-[#1C1917]'}
     >
-      <div className="space-y-4" data-attr="legal-info-modal">
-        {/* Top Bar: 3 Tabs + Copy / Download Actions */}
+      <div className="space-y-4" data-attr="legal-info-modal" onPaste={handlePaste}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Danh mục tài liệu pháp lý">
+          <div className="flex flex-wrap gap-1.5" role="tablist">
             {TABS.map(({ id, label, Icon, attr }) => {
               const active = currentTab === id;
               return (
-                <LuxuryButton
+                <button
                   key={id}
-                  variant={active ? 'primary' : 'secondary'}
-                  size="sm"
+                  type="button"
                   data-attr={attr}
                   onClick={() => { setErrorMsg(null); onSelectTab(id); }}
-                  leftIcon={<Icon className="h-3.5 w-3.5" strokeWidth={1.7} />}
+                  className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                    active ? 'bg-[#D96B38] text-white hover:bg-[#C25928]' : `${cardSurface} border hover:border-[#D96B38]`
+                  }`}
                 >
-                  {label}
-                </LuxuryButton>
+                  <Icon className="h-3.5 w-3.5" strokeWidth={1.7} />
+                  <span>{label}</span>
+                </button>
               );
             })}
           </div>
@@ -156,36 +233,34 @@ export function LegalInfoModal({
             <button
               type="button"
               data-attr="legal-copy-doc"
-              onClick={() => void copyValue('full-doc', buildLegalPlainText(currentTab))}
-              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+              onClick={() => void copyValue('full-doc', buildLegalPlainText(currentTab, lang))}
+              className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold hover:border-[#D96B38] ${cardSurface}`}
             >
-              {copiedId === 'full-doc' ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <Copy className="h-3.5 w-3.5 text-[var(--text-muted)]" />}
-              <span>{copiedId === 'full-doc' ? 'Đã chép' : 'Sao chép'}</span>
+              {copiedId === 'full-doc' ? <Check className="h-3.5 w-3.5 text-[#D96B38]" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copiedId === 'full-doc' ? t.common.copied : t.common.copy}</span>
             </button>
             <button
               type="button"
               data-attr="legal-download-doc"
               onClick={handleDownloadDoc}
-              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+              className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold hover:border-[#D96B38] ${cardSurface}`}
             >
-              <Download className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              <span>Tải .txt</span>
+              <Download className="h-3.5 w-3.5 text-[#D96B38]" />
+              <span>{t.landing.legal.downloadTxt}</span>
             </button>
           </div>
         </div>
 
-        <div className="custom-scrollbar max-h-[60vh] space-y-4 overflow-y-auto pr-1 text-xs leading-[1.7] text-[var(--text-secondary)]">
+        <div className="custom-scrollbar max-h-[62vh] space-y-4 overflow-y-auto pr-1 text-xs leading-[1.7]">
           {currentTab === 'terms' && (
             <div className="space-y-3" data-attr="legal-content-terms">
-              <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[var(--text-primary)]">
-                <div className="font-editorial text-base font-semibold">Điều khoản Sử dụng Dịch vụ</div>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Tuân thủ Luật Giao dịch điện tử 2023, Luật Sở hữu trí tuệ Việt Nam &amp; thông lệ quốc tế · Hiệu lực: <strong>{LEGAL_EFFECTIVE_DATE}</strong>
-                </p>
+              <div className="rounded-2xl border border-[#D96B38]/35 bg-[#D96B38]/10 px-4 py-3">
+                <div className="font-editorial text-base font-semibold">{t.landing.legal.termsHeading}</div>
+                <p className={`text-[11px] ${mutedText}`}>{t.landing.legal.termsSub} · {LEGAL_EFFECTIVE_DATE}</p>
               </div>
-              {TERMS_SECTIONS.map((sec) => (
-                <section key={sec.heading} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
-                  <h4 className="font-display text-xs font-bold text-[var(--text-primary)]">{sec.heading}</h4>
+              {legalDoc.termsSections.map((sec) => (
+                <section key={sec.heading} className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <h4 className="font-display text-xs font-bold">{sec.heading}</h4>
                   <ul className="mt-1.5 list-disc space-y-1 pl-4">
                     {sec.points.map((pt) => <li key={pt}>{pt}</li>)}
                   </ul>
@@ -196,36 +271,27 @@ export function LegalInfoModal({
 
           {currentTab === 'privacy' && (
             <div className="space-y-3" data-attr="legal-content-privacy">
-              <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[var(--text-primary)]">
-                <div className="font-editorial text-base font-semibold">Chính sách Bảo mật Dữ liệu Cá nhân</div>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Tuân thủ Nghị định 13/2023/NĐ-CP VN, GDPR (Châu Âu) &amp; CCPA/CPRA · Hiệu lực: <strong>{LEGAL_EFFECTIVE_DATE}</strong>
-                </p>
+              <div className="rounded-2xl border border-[#D96B38]/35 bg-[#D96B38]/10 px-4 py-3">
+                <div className="font-editorial text-base font-semibold">{t.landing.legal.privacyHeading}</div>
+                <p className={`text-[11px] ${mutedText}`}>{t.landing.legal.privacySub} · {LEGAL_EFFECTIVE_DATE}</p>
               </div>
-
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
-                  <h4 className="font-display font-bold text-[var(--text-primary)]">Local-First &amp; Zero-Knowledge E2EE</h4>
-                  <p className="mt-1">
-                    Nội dung công việc, tin nhắn AI, ghi chú và tên tệp đính kèm được mã hóa tại thiết bị bằng{' '}
-                    <strong>AES-256-GCM</strong> (khóa dẫn xuất <strong>PBKDF2-SHA256 310.000 vòng</strong>) trước khi đồng bộ.
-                  </p>
+                <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <h4 className="font-display font-bold">{t.landing.legal.privacyCard1Title}</h4>
+                  <p className="mt-1">{t.landing.legal.privacyCard1Desc}</p>
                 </div>
-                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
-                  <h4 className="font-display font-bold text-[var(--text-primary)]">Offline Egress Firewall &amp; 72h Notice</h4>
-                  <p className="mt-1">
-                    Chế độ <strong>Offline Lock Active</strong> chặn 100% lưu lượng outbound ra Internet (`0 byte`), chỉ cho phép loopback cục bộ. Cam kết <strong>không bán dữ liệu</strong> &amp; thông báo sự cố trong <strong>72 giờ</strong>.
-                  </p>
+                <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                  <h4 className="font-display font-bold">{t.landing.legal.privacyCard2Title}</h4>
+                  <p className="mt-1">{t.landing.legal.privacyCard2Desc}</p>
                 </div>
               </div>
-
-              <div className="space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5">
-                <h4 className="font-display font-bold text-[var(--text-primary)]">11 Quyền của Chủ thể Dữ liệu (Nghị định 13/2023/NĐ-CP &amp; GDPR)</h4>
+              <div className={`space-y-2 rounded-2xl border p-3.5 ${cardSurface}`}>
+                <h4 className="font-display font-bold">{t.landing.legal.rightsHeading}</h4>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {DATA_SUBJECT_RIGHTS_11.map((r) => (
-                    <div key={r.code} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5">
-                      <div className="font-semibold text-[var(--text-primary)]">{r.code}. {r.title}</div>
-                      <div className="text-[11px] text-[var(--text-muted)]">{r.detail}</div>
+                  {legalDoc.rights11.map((r) => (
+                    <div key={r.code} className={`rounded-xl border p-2.5 ${inputSurface}`}>
+                      <div className="font-semibold">{r.code}. {r.title}</div>
+                      <div className={`text-[11px] ${mutedText}`}>{r.detail}</div>
                     </div>
                   ))}
                 </div>
@@ -235,70 +301,124 @@ export function LegalInfoModal({
 
           {currentTab === 'contact' && (
             <div className="space-y-4" data-attr="legal-content-contact">
-              <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3 text-[var(--text-primary)]">
-                <div className="font-editorial text-base font-semibold">Liên hệ Kỹ thuật &amp; Cán bộ Bảo vệ Dữ liệu (DPO)</div>
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  Tiếp nhận yêu cầu quyền dữ liệu cá nhân, hỗ trợ cài đặt &amp; báo cáo lỗ hổng bảo mật · Hiệu lực: <strong>{LEGAL_EFFECTIVE_DATE}</strong>
-                </p>
+              <div className="rounded-2xl border border-[#D96B38]/35 bg-[#D96B38]/10 px-4 py-3">
+                <div className="font-editorial text-base font-semibold">{t.landing.legal.contactHeading}</div>
+                <p className={`text-[11px] ${mutedText}`}>{t.landing.legal.contactSub}</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#D96B38]/30 bg-[#D96B38]/8 px-3.5 py-2 text-[11px]" data-testid="ticket-page-context">
+                <span className="font-bold text-[#D96B38]">{t.landing.legal.pageContextLabel}:</span>
+                <span className="font-mono-num font-semibold">{pageContext}</span>
+                <span aria-hidden="true">·</span>
+                <span className={`font-mono-num ${mutedText}`}>{deviceSummary} · {lang.toUpperCase()}</span>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {CONTACT_CHANNELS.map((ch) => (
-                  <div key={ch.id} className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                {legalDoc.channels.map((ch) => (
+                  <div key={ch.id} className={`flex items-center justify-between gap-2 rounded-2xl border p-3 ${cardSurface}`}>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-medium text-[var(--text-muted)]">{ch.role}</div>
-                      <div className="font-mono-num truncate font-bold text-[var(--text-primary)]">{ch.display}</div>
+                      <div className={`text-[11px] font-medium ${mutedText}`}>{ch.role}</div>
+                      <div className="font-mono-num truncate font-bold">{ch.display}</div>
                     </div>
                     <button
-                      type="button"
-                      data-attr={`copy-contact-${ch.id}`}
-                      onClick={() => void copyValue(ch.id, ch.value)}
-                      className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                      type="button" data-attr={`copy-contact-${ch.id}`} onClick={() => void copyValue(ch.id, ch.value)}
+                      className={`inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold hover:border-[#D96B38] ${inputSurface}`}
                     >
-                      {copiedId === ch.id ? <Check className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <Copy className="h-3.5 w-3.5" />}
-                      <span>{copiedId === ch.id ? 'Đã chép' : 'Chép'}</span>
+                      {copiedId === ch.id ? <Check className="h-3.5 w-3.5 text-[#D96B38]" /> : <Copy className="h-3.5 w-3.5" />}
+                      <span>{copiedId === ch.id ? t.common.copied : t.common.copyShort}</span>
                     </button>
                   </div>
                 ))}
               </div>
 
-              <form onSubmit={(e) => void handleSubmitRequest(e)} className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
+              <form onSubmit={(e) => void handleSubmitRequest(e)} onDragOver={(e) => e.preventDefault()} onDrop={handleDrop} className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
                 <div className="flex flex-wrap gap-1.5">
-                  {([{ id: 'feedback', label: 'Yêu cầu DPO / Góp ý' }, { id: 'bug', label: 'Báo lỗi / Bảo mật' }, { id: 'feature', label: 'Đề xuất tính năng' }] as const).map((opt) => (
-                    <LuxuryButton key={opt.id} variant={category === opt.id ? 'primary' : 'secondary'} size="sm" onClick={() => setCategory(opt.id)}>
+                  {([
+                    { id: 'feedback', label: t.landing.legal.catFeedback },
+                    { id: 'bug', label: t.landing.legal.catBug },
+                    { id: 'feature', label: t.landing.legal.catFeature },
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCategory(opt.id)}
+                      className={`min-h-[32px] cursor-pointer rounded-xl px-3 text-xs font-semibold transition-colors ${
+                        category === opt.id ? 'bg-[#D96B38] text-white hover:bg-[#C25928]' : `${cardSurface} border hover:border-[#D96B38]`
+                      }`}
+                    >
                       {opt.label}
-                    </LuxuryButton>
+                    </button>
                   ))}
                 </div>
+
                 <input
-                  type="text"
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                  placeholder="Email hoặc SĐT Zalo nhận phản hồi"
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  type="text" value={contact} onChange={(e) => setContact(e.target.value)}
+                  placeholder={t.landing.legal.senderPlaceholder}
+                  className={`min-h-[44px] w-full rounded-xl border px-3.5 text-xs focus:border-[#D96B38] focus:outline-none ${inputSurface}`}
                 />
                 <textarea
-                  rows={3}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Nội dung yêu cầu quyền dữ liệu cá nhân (trích xuất/xóa), báo cáo bảo mật hoặc hỗ trợ kỹ thuật..."
-                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  rows={3} value={message} onChange={(e) => setMessage(e.target.value)}
+                  placeholder={t.landing.legal.messagePlaceholder}
+                  className={`w-full rounded-xl border p-3 text-xs focus:border-[#D96B38] focus:outline-none ${inputSurface}`}
                 />
+
+                {/* Screenshot Upload / Drag-Drop / Paste Ctrl+V */}
+                <div className={`space-y-2 rounded-2xl border border-dashed p-3 ${cardSurface}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold">{t.landing.legal.attachTitle}</span>
+                    <label className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B38] px-3 text-[11px] font-semibold text-white hover:bg-[#C25928]">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>{t.landing.legal.attachPick}</span>
+                      <input
+                        type="file" accept="image/png,image/jpeg,image/webp" multiple className="hidden"
+                        onChange={(e) => { if (e.target.files) void appendImageFiles(e.target.files); e.target.value = ''; }}
+                      />
+                    </label>
+                  </div>
+                  <div className={`text-[10px] ${mutedText}`}>{t.landing.legal.attachLimit}</div>
+                  {attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {attachments.map((img) => (
+                        <div key={img.id} className="relative h-16 w-24 overflow-hidden rounded-xl border border-[#D96B38]/40">
+                          <img src={img.dataUrl} alt={img.name} className="h-full w-full object-cover" />
+                          <button
+                            type="button" aria-label={t.common.delete}
+                            onClick={() => setAttachments((prev) => prev.filter((x) => x.id !== img.id))}
+                            className="absolute right-1 top-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} />
-                {errorMsg && <p className="text-xs font-medium text-rose-600">{errorMsg}</p>}
+                {errorMsg && <p className="text-xs font-medium text-rose-500">{errorMsg}</p>}
                 {submittedId && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-xs font-medium text-[var(--accent-primary)]">
+                  <div className="flex items-center gap-2 rounded-xl border border-[#D96B38]/40 bg-[#D96B38]/12 px-3 py-2 text-xs font-medium text-[#D96B38]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>Đã tiếp nhận yêu cầu (#{submittedId.slice(0, 8)}). Phản hồi tối đa trong 72 giờ.</span>
+                    <span>{fmt(t.landing.legal.submitSuccess, { id: submittedId.slice(0, 8) })}</span>
                   </div>
                 )}
+
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <LuxuryButton variant="secondary" size="md" onClick={handleOpenZaloWithDraft} leftIcon={<ExternalLink className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}>
-                    Mở Zalo kèm nội dung
-                  </LuxuryButton>
-                  <LuxuryButton type="submit" variant="primary" size="md" loading={submitting} data-attr="feedback-submit-btn" leftIcon={<Send className="h-3.5 w-3.5" />}>
-                    Gửi yêu cầu
-                  </LuxuryButton>
+                  <button type="button" onClick={handleOpenZaloWithDraft} className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold hover:border-[#D96B38] ${cardSurface}`}>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#D96B38]" />
+                    <span>{t.landing.legal.zaloBtn}</span>
+                  </button>
+                  <a href={mailtoHref} data-attr="legal-mailto-1tap" className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold hover:border-[#D96B38] ${cardSurface}`}>
+                    <Mail className="h-3.5 w-3.5 text-[#D96B38]" />
+                    <span>{t.landing.legal.mailtoBtn}</span>
+                  </a>
+                  <button
+                    type="submit" disabled={submitting} data-attr="feedback-submit-btn"
+                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#D96B38] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#C25928] disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    <span>{submitting ? t.common.saving : t.landing.legal.submitBtn}</span>
+                  </button>
                 </div>
               </form>
             </div>

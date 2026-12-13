@@ -38,7 +38,7 @@ export function createRateLimiter({
     if (existing.count > max) {
       const retrySec = Math.max(1, Math.ceil((existing.resetAt - now) / 1000));
       res.setHeader('Retry-After', String(retrySec));
-      res.status(429).json({ error: message });
+      res.status(429).json({ error: message, code: 'ERR_RATE_LIMITED', retryAfterSeconds: retrySec });
       return;
     }
 

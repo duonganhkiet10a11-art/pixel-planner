@@ -1,94 +1,135 @@
 # Pixel Planner `v1.0.2` — J.A.R.V.I.S. Executive Co-Pilot
 
-> **Trợ lý AI điều hành thời gian theo nhịp sinh học (Ca Ngày & Ca Đêm), Local-First, Bảo mật 3 lớp & Đồng bộ đa nền tảng.**
+> **Multilingual (`Tiếng Việt` · `English` · `日本語`) Local-First AI Executive Scheduler for Day & Cross-Midnight Night Shifts, featuring J.A.R.V.I.S. Live Voice HUD, 3-Layer Security, and Zero-Reinstall Windows Desktop OTA.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/Version-1.0.2-d96b43.svg)](RELEASE_NOTES.md)
+[![Languages](https://img.shields.io/badge/i18n-VI%20%7C%20EN%20%7C%20JA-1f1b18.svg)](client/src/i18n/I18nContext.tsx)
+[![Keep-Alive](https://img.shields.io/badge/Render-Keep%20Alive%2024%2F7-10b981.svg)](.github/workflows/keep-alive.yml)
 
-- **Web App / Workspace trực tiếp:** [https://pixel-planner-153.web.app/?view=workspace](https://pixel-planner-153.web.app/?view=workspace)
-- **Windows Installer (`v1.0.2`):** [`Pixel-Planner-Setup-1.0.2.exe`](https://github.com/duonganhkiet10a11-art/pixel-planner-releases/releases/download/v1.0.2/Pixel-Planner-Setup-1.0.2.exe)
+- **Live Web App (Firebase Hosting PWA):** [https://pixel-planner-153.web.app/?view=workspace](https://pixel-planner-153.web.app/?view=workspace)
+- **Technical Architecture & Deployment Guide (`.docx`):** [Pixel-Planner-v1.0.2-Architecture-And-Guide.docx](docs/Pixel-Planner-v1.0.2-Architecture-And-Guide.docx)
+- **Windows Desktop Installer (`v1.0.2` Custom Titlebar + OTA):** [`Pixel-Planner-Setup-1.0.2.exe`](https://github.com/duonganhkiet10a11-art/pixel-planner-releases/releases/download/v1.0.2/Pixel-Planner-Setup-1.0.2.exe)
 - **Android APK (`v1.0.2`):** [`Pixel-Planner-1.0.2.apk`](https://github.com/duonganhkiet10a11-art/pixel-planner-releases/releases/download/v1.0.2/Pixel-Planner-1.0.2.apk)
-- **Hướng dẫn iPhone (iOS Web Clip):** Xem [SETUP_IPHONE.md](SETUP_IPHONE.md)
+- **iPhone Installation (Safari Web Clip & PWA):** [SETUP_IPHONE.md](SETUP_IPHONE.md)
 
 ---
 
-## Điểm nhấn Kiến trúc `v1.0.2`
+## Motion Demo Showcase (`v1.0.2`)
 
-1. **Hermès Agent Workspace (1-Mục-1-Trang):**
-   - Giao diện **Kem Ấm (Light)** & **Obsidian Dark** tinh gọn chuẩn Executive Polish, tách biệt rõ từng không gian: `Trợ lý AI`, `Lịch trình` (`Danh sách` · `Trục giờ` · `Lịch tuần`), `Deep Work`, `Dọn ổ đĩa` và `Web Auditor`.
-   - Cột điều hướng `56px`, cột lịch sử phiên có thể thu gọn (`Ctrl+N` phiên mới, `Ctrl+K` bảng lệnh nhanh), và giao diện di động chuẩn `100dvh` khóa bàn phím iOS Safari.
-2. **Trục Thời Gian Ca Đêm Vắt Qua Nửa Đêm (`Cross-Midnight Timeline`):**
-   - Hỗ trợ đầy đủ **Ca Ngày (`06:00–23:00`)**, **Ca Đêm (`18:00–06:00`)** và ca tùy chỉnh (`startHour > endHour`).
-   - Trục giờ & Lịch tuần nối liền qua mốc **`00:00 · Ngày kế tiếp`**, tích hợp cảnh báo trùng giờ, **Shift Briefing** đầu ca và **Shutdown Ritual** cuối ca.
-3. **J.A.R.V.I.S. Live HUD & Chu trình Năng suất:**
-   - **J.A.R.V.I.S. Live Voice HUD:** Lõi 3 vòng quỹ đạo Arc Reactor phản hồi biên độ âm thanh thực (`Web Audio API`), tự ngắt câu sau `1.3s` im lặng, hỗ trợ ngắt lời **Barge-In** tức thì.
-   - **Brain Dump Inbox & Deep Work Protocol:** Đổ ghi chú tự do để AI tách thành thẻ việc xếp đúng khung trống của ca làm việc; chế độ tập trung 1 mục tiêu duy nhất.
-   - **Smart Offline Engine (`localFallbackAi`):** Hoạt động 100% khi bật **Local Lock** hoặc mất mạng (hỗ trợ đa ngôn ngữ/ngành nghề, giải mã thuật ngữ theo ngữ cảnh không thiên kiến).
-4. **Bộ Công Cụ Mở Rộng An Toàn:**
-   - **Disk Organizer (`Dry-Run & Undo`):** Phân loại thư mục cá nhân (`Downloads`, `Documents`, `Desktop`) với `approvedFolders` + `realpathSync` chặn thoát thư mục hệ thống.
-   - **AI Web Auditor:** Quét SEO/Metadata, lỗi ngầm API (`4xx`/`5xx`/CORS), Security Headers (`CSP`, `HSTS`) và Mobile UX với lá chắn chống SSRF toàn diện.
-5. **Bảo Mật 3 Lớp & Thông Báo Cập Nhật:**
-   - Kiểm tra **DNS MX** + chặn **Disposable Email** -> Mã kích hoạt **OTP 6 số** (hết hạn 10 phút, HTML Email Luxury) -> Khiên chống bot **Cloudflare Turnstile** & Rate Limiting (`5 lượt / 15 phút / IP`).
-   - Cô lập dữ liệu theo `ownerUid`, Zero-Knowledge E2EE (`AES-256-GCM`), **2FA TOTP**, và hệ thống **What's New / Release Digest Email**.
+https://github.com/duonganhkiet10a11-art/pixel-planner/raw/main/docs/media/demo-v1.0.2.mp4
 
 ---
 
-## Cấu trúc Thư mục Dự án
+## Interface Gallery (`v1.0.2`)
 
-```text
-management_task_alldays/
-├── client/                  # React 19 + TypeScript + Vite + Tailwind CSS + PWA Service Worker
-│   ├── public/              # Icons, manifest.json, media demo v1.0.2, iOS .mobileconfig
-│   ├── src/
-│   │   ├── components/      # Auth (Turnstile + 6-digit OTP), Dashboard, Companion HUD, Settings, Landing
-│   │   ├── contexts/        # AuthContext (Firebase + Backend OTP precheck)
-│   │   ├── hooks/           # Agent execution, Firestore sync, version watcher, voice, nudges
-│   │   ├── utils/           # Local Fallback AI, Brain Dump parser, Shift Briefing, Disk Organizer
-│   │   └── sw.ts            # Service Worker offline shell & Web Push handler
-│   └── .env.example
-├── server/                  # Node.js + Express + Prisma (SQLite) + Socket.io
-│   ├── prisma/schema.prisma # Task, ChatSession, EmailAuthAccount, EmailOtpCode, AccountSecurity, Push
-│   ├── src/
-│   │   ├── lib/             # Auth guard, Turnstile verify, rate limiter, Socket.io, Zod VN
-│   │   ├── routes/          # Tasks, AI, Auth OTP, Admin Broadcast, Account 2FA, Feedback, Backup
-│   │   └── services/        # AI Engine, Prompt Guard, MX Check, Mailer, Luxury Email Templates, Auditor
-│   └── .env.example
-├── electron/                # Windows Desktop App shell & native Disk IPC
-├── android/ & ios/          # Capacitor native mobile wrappers
-├── README.md
-├── RELEASE_NOTES.md
-├── SETUP_IPHONE.md
-├── CONTRIBUTING.md
-├── SECURITY.md
-└── LICENSE                  # MIT License
+| Portfolio & Interactive Motion Stage | Night Shift (`00:00 · Next Day`) Obsidian Dark |
+| :---: | :---: |
+| ![Hero Portfolio](docs/media/hero-portfolio.png) | ![Night Shift Obsidian Dark](docs/media/workspace-night-shift.png) |
+| **J.A.R.V.I.S. Live Voice HUD (`1.25x`)** | **iPhone `390×844` Schedule & Swipe Actions** |
+| ![Jarvis Voice HUD](docs/media/jarvis-voice-hud.png) | ![Mobile iPhone View](docs/media/mobile-iphone-view.png) |
+
+---
+
+## System Architecture (`Mermaid Diagrams`)
+
+### 1. End-to-End Platform & OTA Architecture
+
+```mermaid
+graph TD
+  Client["Client SPA (React 19 + Vite + Tailwind + Framer Motion)"] --> I18n["Strict Typed i18n (VI / EN / JA)"]
+  Client --> Voice["Web Audio + SpeechSynthesis 1.25x (vi-VN / en-US / ja-JP)"]
+  Client --> Optimistic["0ms Optimistic Mutations + Error Telemetry"]
+  Desktop["Windows Electron (.exe) Frameless Titlebar + OTA"] --> VersionCheck["/version.json & Restart to Update"]
+  Desktop --> Client
+
+  Client -->|HTTPS + Bearer Firebase JWT| API["Render Node/Express API + Socket.io"]
+  API --> DB["Prisma SQLite (Multi-Tenant ownerUid Isolation)"]
+  API --> Mail["DPO / Bug Tickets + Multilingual HTML OTP -> kiet135555@gmail.com"]
+  API --> AI["Hermès AI Co-Pilot + localFallbackAi Offline Engine"]
+  GHA["GitHub Actions Keep-Alive (14m Cron)"] -->|GET /api/health| API
+```
+
+### 2. Three-Layer Auth & Google OAuth OTP Exemption
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant FE as Auth Modal (VI/EN/JA)
+  participant FB as Firebase Auth
+  participant API as Security API
+
+  alt Google OAuth Sign-In (google.com)
+    U->>FE: Click Continue with Google
+    FE->>FB: signInWithPopup(GoogleAuthProvider)
+    FB-->>FE: Verified Google ID Token
+    FE->>API: Enter Workspace Immediately (isVerified = true, 0 OTP Prompts)
+  else Email & Password Registration
+    U->>FE: Submit Email + Password + Turnstile
+    FE->>API: POST /api/auth/otp/request
+    API->>API: Cloudflare Turnstile + DNS MX + Disposable Domain Guard
+    API-->>U: Send 6-Digit Luxury HTML OTP Email (VI / EN / JA)
+    U->>FE: Enter 6-Digit OTP
+    FE->>API: POST /api/auth/otp/verify
+    API-->>FE: Account Verified -> Access Workspace
+  end
+```
+
+### 3. Cross-Midnight Night Shift Scheduling (`18:00 -> 00:00 -> 06:00`)
+
+```mermaid
+flowchart LR
+  Input["Shift Config (workStartHour > workEndHour)"] --> Detect["Detect Cross-Midnight Night Shift"]
+  Detect --> Normalize["Normalize Time: minutes < workEndHour ? +1440m : minutes"]
+  Normalize --> Sort["Chronological Sort + Inject 00:00 · Next Day Divider"]
+  Sort --> Brief["Shift Briefing: Top Priority + Largest Free Gap"]
+  Brief --> Sync["PC Timeline / Week & Mobile 60fps Swipe Cards"]
 ```
 
 ---
 
-## Cài đặt & Chạy Cục bộ
+## Core Capabilities (`v1.0.2`)
+
+1. **Full Type-Safe Multilingual System (`vi` · `en` · `ja`):**
+   - Root schema `client/src/i18n/locales/vi.ts` mirrored with strict TypeScript checking to `en.ts` and `ja.ts`.
+   - Synchronized `LanguageSwitcher` (`🇻🇳 VI` | `🇺🇸 EN` | `🇯🇵 JA`) in the Landing navbar, Auth modal, Workspace header (PC/Mobile), and Settings.
+   - Standardized backend error `code` mapping (`ERR_SSRF_BLOCKED`, `ERR_INVALID_EMAIL_MX`, `ERR_TURNSTILE_FAILED`, `ERR_OTP_INVALID`, `ERR_DISK_ABORTED`, etc.) plus native AI prompts & HTML emails.
+2. **Reliable Mobile Connectivity & J.A.R.V.I.S. 1.25x Voice:**
+   - 3-state connection pill (`Local Lock` / `Connecting` with 25s Render cold-start retry / `Offline`) plus 1-tap **Reconnect now**.
+   - Synchronous iOS Safari & Chrome `AudioContext` + `speechSynthesis` unlock on first tap, `rate = 1.25` default (`1.1x | 1.25x | 1.4x`), concise `voiceMode` replies, Markdown speech sanitization, and Replay button.
+3. **Focus Workflow, 60fps Mobile Swipe & Cross-Midnight Timeline:**
+   - Standalone Focus nav button removed so Focus sessions launch directly from task context; right-swipe opens Focus and left-swipe deletes on Mobile without bottom chat overlap.
+   - Normalized `00:00` Night Shift ordering puts `00:00 Mid-Shift Rest` right under `00:00 · Next Day` and before `01:30` tasks.
+4. **Unified Brand Palette Modals & 1-Tap DPO Support:**
+   - Warm Cream (`#FAF8F5`) / Obsidian Dark (`#171412`) + Terracotta (`#D96B38`) applied uniformly across Legal/DPO & What's New dialogs.
+   - Bug/DPO ticket form attaches automatic page context badge, device info, and up to 3 compressed PNG/WebP screenshots -> `POST /api/support/ticket` -> `kiet135555@gmail.com` + 1-tap `mailto:` shortcut.
+5. **Windows Desktop `.exe` Custom Titlebar & Restart to Update OTA:**
+   - Frameless Windows 11 titlebar (`titleBarStyle: 'hidden'` + theme-synced `titleBarOverlay`, zero `File | Edit | View` bar).
+   - `↻ Restart to Update` badge clears stale Service Worker/Electron caches in-place and auto-opens the multilingual `What's New` changelog.
+
+---
+
+## Local Development & Verification
 
 ```bash
-# 1. Cài đặt toàn bộ dependencies
+# 1. Install workspace dependencies
 npm install
 npm --prefix server install
 npm --prefix client install
 
-# 2. Tạo cấu hình môi trường từ file mẫu
+# 2. Configure environment files
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 
-# 3. Khởi tạo SQLite Database
-cd server && npx prisma db push && cd ..
+# 3. Initialize SQLite schema
+npx --prefix server prisma generate
+npx --prefix server prisma db push
 
-# 4. Chạy dev fullstack (Server + Client)
-npm run dev
-```
-
-### Build Production & Electron Desktop
-
-```bash
-npm --prefix server run build
+# 4. Run dev servers or execute build + E2E verification
+npm --prefix server run test:e2e
 npm --prefix client run build
-npm run build:electron
-npm run electron:dist:win
+npm --prefix server run build
 ```
+
+For full architecture specifications, security checklists, and platform installation walkthroughs, open [docs/Pixel-Planner-v1.0.2-Architecture-And-Guide.docx](docs/Pixel-Planner-v1.0.2-Architecture-And-Guide.docx).

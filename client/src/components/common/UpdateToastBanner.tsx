@@ -1,7 +1,9 @@
 import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useAppVersionCheck } from '../../hooks/useAppVersionCheck';
+import { useTranslation } from '../../i18n/I18nContext';
 
 export function UpdateToastBanner() {
+  const { t, lang, fmt } = useTranslation();
   const { pendingUpdate, justUpdatedVersion, applyUpdateNow, dismissUpdate, dismissUpdatedToast } = useAppVersionCheck();
 
   const openWhatsNew = () => {
@@ -18,9 +20,7 @@ export function UpdateToastBanner() {
       >
         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]" />
         <div className="min-w-0 flex-1 space-y-1.5 text-[var(--text-primary)]">
-          <div>
-            Pixel Planner <span className="font-mono-num font-semibold">v{justUpdatedVersion}</span> đã sẵn sàng — Khám phá nâng cấp mới!
-          </div>
+          <div>{fmt(t.common.newVersionReady, { version: justUpdatedVersion })}</div>
           <button
             type="button"
             onClick={openWhatsNew}
@@ -28,12 +28,12 @@ export function UpdateToastBanner() {
             className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 text-[11px] font-semibold text-[var(--accent-primary)] hover:bg-[var(--accent-primary)] hover:text-[var(--accent-contrast)]"
           >
             <Sparkles className="h-3 w-3" />
-            <span>Có gì mới (What&apos;s New)</span>
+            <span>{t.common.whatsNewBtn}</span>
           </button>
         </div>
         <button
           type="button"
-          aria-label="Đóng thông báo cập nhật"
+          aria-label={t.common.close}
           onClick={dismissUpdatedToast}
           className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-canvas)]"
         >
@@ -46,6 +46,10 @@ export function UpdateToastBanner() {
   if (!pendingUpdate) return null;
 
   const isDesktopReady = pendingUpdate.source === 'desktop';
+  const rawHighlights = pendingUpdate.highlights;
+  const localizedHighlights = Array.isArray(rawHighlights)
+    ? rawHighlights
+    : rawHighlights?.[lang] ?? rawHighlights?.vi ?? [];
 
   return (
     <aside
@@ -61,26 +65,26 @@ export function UpdateToastBanner() {
           </span>
           <div>
             <div className="text-xs font-bold text-[var(--text-primary)]">
-              {isDesktopReady ? 'Bản cập nhật mới đã sẵn sàng' : `Có phiên bản mới v${pendingUpdate.version}`}
+              {isDesktopReady ? t.common.desktopUpdateReady : fmt(t.common.newVersionAvailable, { version: pendingUpdate.version })}
             </div>
             <div className="text-[11px] text-[var(--text-muted)]">
-              {isDesktopReady ? 'Khởi động lại để áp dụng bản nâng cấp.' : 'Cập nhật nhanh với 1 chạm, không mất dữ liệu.'}
+              {isDesktopReady ? t.common.desktopUpdateDesc : t.common.webUpdateDesc}
             </div>
           </div>
         </div>
         <button
           type="button"
           onClick={dismissUpdate}
-          aria-label="Đóng thông báo phiên bản mới"
+          aria-label={t.common.close}
           className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-canvas)]"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {pendingUpdate.highlights && pendingUpdate.highlights.length > 0 && (
+      {localizedHighlights.length > 0 && (
         <ul className="mt-2.5 space-y-1 border-t border-[var(--border-hairline)] pt-2 text-[11px] text-[var(--text-muted)]">
-          {pendingUpdate.highlights.slice(0, 2).map((item) => (
+          {localizedHighlights.slice(0, 2).map((item) => (
             <li key={item} className="truncate">• {item}</li>
           ))}
         </ul>
@@ -92,7 +96,7 @@ export function UpdateToastBanner() {
           onClick={dismissUpdate}
           className="min-h-[38px] cursor-pointer rounded-xl px-3 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--bg-canvas)]"
         >
-          Để sau
+          {t.common.later}
         </button>
         <button
           type="button"
@@ -101,7 +105,7 @@ export function UpdateToastBanner() {
           className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-contrast)] shadow-2xs transition-colors hover:bg-[var(--accent-hover)]"
         >
           <RefreshCw className="h-3.5 w-3.5" />
-          <span>{isDesktopReady ? 'Khởi động lại để áp dụng' : 'Cập nhật ngay'}</span>
+          <span>{isDesktopReady ? t.common.restartToUpdate : t.common.updateNow}</span>
         </button>
       </div>
     </aside>

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { Clock, Crown, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioCopy } from '../../i18n/studioCopy';
 import type { Task } from '../../types/models';
 import { AnimatedCheckbox, BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 
@@ -28,6 +30,8 @@ export function SelectedDayPanel({
   onEditTask,
   onDeleteTask,
 }: SelectedDayPanelProps) {
+  const { lang, intlLocale } = useTranslation();
+  const cal = getStudioCopy(lang).calendar;
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,7 +53,7 @@ export function SelectedDayPanel({
     return () => ctx.revert();
   }, [selectedDate]);
 
-  const formattedDate = new Intl.DateTimeFormat('vi-VN', {
+  const formattedDate = new Intl.DateTimeFormat(intlLocale, {
     timeZone: 'Asia/Ho_Chi_Minh',
     weekday: 'long',
     day: '2-digit',
@@ -78,7 +82,7 @@ export function SelectedDayPanel({
             className="px-3.5 py-2 text-xs"
           >
             <Plus className="h-3.5 w-3.5" />
-            Thêm vào ngày này
+            {cal.addDayBtn}
           </ShimmerButton>
         </div>
 
@@ -86,10 +90,10 @@ export function SelectedDayPanel({
           <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-6 text-center">
             <Sparkles className="mx-auto h-5 w-5 text-[var(--accent-primary)] opacity-80" />
             <p className="mt-2 text-xs font-semibold text-[var(--text-secondary)]">
-              Ngày này đang hoàn toàn thảnh thơi
+              {cal.emptyTitle}
             </p>
             <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-              Nhấn &ldquo;Thêm vào ngày này&rdquo; để lên lịch sự kiện hoặc đầu việc mới.
+              {cal.emptySub}
             </p>
           </div>
         ) : (

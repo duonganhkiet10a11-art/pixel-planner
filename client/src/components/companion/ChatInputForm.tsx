@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { AudioLines, ChevronDown, Plus, Send, Square, Zap } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { useLocalVoice } from '../../hooks/useLocalVoice';
 import type { AIProvider, ParsedAttachment } from '../../types/models';
 import { AI_PROVIDER_OPTIONS } from '../../utils/taskSelectOptions';
@@ -45,6 +47,8 @@ export function ChatInputForm({
   onSubmitText: (text: string) => Promise<void>;
   autoFocusSignal?: number;
 }) {
+  const { lang } = useTranslation();
+  const cCopy = getStudioCopy(lang).chat;
   const [draft, setDraft] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [liveVoiceHint, setLiveVoiceHint] = useState(false);
@@ -211,8 +215,8 @@ export function ChatInputForm({
             type="button"
             disabled={disabled || isParsingFile}
             onClick={() => fileInputRef.current?.click()}
-            title="Đính kèm Word (.docx), Excel/CSV hoặc ảnh"
-            aria-label="Đính kèm tài liệu hoặc ảnh"
+            title={cCopy.quickAttach}
+            aria-label={cCopy.quickAttach}
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-transform duration-150 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] active:scale-[0.985] disabled:opacity-45"
           >
             <Plus className="h-4 w-4" strokeWidth={2} />
@@ -224,7 +228,7 @@ export function ChatInputForm({
             <button
               type="button"
               disabled={disabled}
-              aria-label="Chọn nhanh chế độ AI"
+              aria-label={cCopy.quickModel}
               aria-expanded={modelMenuOpen}
               data-attr="composer-model-pill"
               onClick={() => setModelMenuOpen((v) => !v)}
@@ -290,10 +294,10 @@ export function ChatInputForm({
           onChange={(e) => handleDraftChange(e.target.value)}
           placeholder={
             disabled
-              ? `${companionName} đang trả lời...`
+              ? fmtCopy(cCopy.thinkingPlaceholder, { name: companionName })
               : pendingAttachment
-                ? `Hỏi về ${pendingAttachment.fileName}...`
-                : `Hỏi ${companionName}...`
+                ? fmtCopy(cCopy.filePlaceholder, { file: pendingAttachment.fileName })
+                : fmtCopy(cCopy.askPlaceholder, { name: companionName })
           }
           className="min-h-[40px] min-w-0 flex-1 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent px-1.5 py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
         />
@@ -302,7 +306,7 @@ export function ChatInputForm({
           <button
             type="button"
             onClick={onAbort}
-            aria-label="Dừng phản hồi"
+            aria-label={cCopy.stopResp}
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700"
           >
             <Square className="h-3.5 w-3.5 fill-current" />
@@ -311,7 +315,7 @@ export function ChatInputForm({
           <button
             type="submit"
             disabled={!canSubmit}
-            aria-label="Gửi lệnh cho AI Agent"
+            aria-label={cCopy.sendAgent}
             className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--accent-primary)] text-[var(--accent-contrast)] shadow-xs transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Send className="h-4 w-4" />
@@ -329,7 +333,7 @@ export function ChatInputForm({
               disabled={disabled}
               onClick={handleLiveVoiceToggle}
               aria-label="Live Voice"
-              title={liveVoiceHint ? 'Live Voice đang lắng nghe' : 'Live Voice · Đọc & hội thoại rảnh tay'}
+              title={liveVoiceHint ? cCopy.liveVoiceListening : cCopy.liveVoiceHint}
               className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${
                 isListening
                   ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'

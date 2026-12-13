@@ -1,4 +1,6 @@
 import { Mic, MicOff, Volume2, VolumeX } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioCopy } from '../../i18n/studioCopy';
 import { LuxuryButton } from '../ui';
 
 export function VoiceMicButton({
@@ -12,6 +14,8 @@ export function VoiceMicButton({
   disabled?: boolean;
   onToggle: () => void;
 }) {
+  const { lang } = useTranslation();
+  const c = getStudioCopy(lang).chat;
   return (
     <LuxuryButton
       variant={isListening ? 'danger' : 'secondary'}
@@ -20,13 +24,13 @@ export function VoiceMicButton({
       disabled={disabled}
       onClick={onToggle}
       data-attr="voice-stt-mic"
-      aria-label={isListening ? 'Dừng ghi âm giọng nói' : 'Nói bằng giọng nói tiếng Việt'}
+      aria-label={isListening ? c.micStop : c.micStart}
       title={
         !sttSupported
-          ? 'Trình duyệt chưa hỗ trợ Web Speech STT — bấm để xem hướng dẫn'
+          ? c.micUnsupported
           : isListening
-            ? 'Đang nghe... bấm để dừng'
-            : 'Nhập bằng giọng nói (tiếng Việt ngoại tuyến)'
+            ? c.micStop
+            : c.micStart
       }
       className={isListening ? 'relative ring-2 ring-rose-500/35' : undefined}
     >
@@ -52,6 +56,8 @@ export function VoiceDailyBriefButton({
   disabled?: boolean;
   onToggleBrief: () => void;
 }) {
+  const { lang } = useTranslation();
+  const c = getStudioCopy(lang).chat;
   return (
     <LuxuryButton
       variant="ghost"
@@ -59,8 +65,8 @@ export function VoiceDailyBriefButton({
       disabled={disabled}
       onClick={onToggleBrief}
       data-attr="voice-tts-brief"
-      aria-label={isSpeakingBrief ? 'Dừng đọc điểm tin' : 'Đọc điểm tin / phản hồi mới nhất'}
-      title="Đọc phản hồi bằng giọng nói (SpeechSynthesis)"
+      aria-label={isSpeakingBrief ? c.briefStop : c.briefRead}
+      title={c.briefRead}
       leftIcon={
         isSpeakingBrief ? (
           <VolumeX className="h-3.5 w-3.5 text-rose-500" />
@@ -70,7 +76,7 @@ export function VoiceDailyBriefButton({
       }
       className="!min-w-[44px] !px-2 text-[11px] sm:!min-w-0"
     >
-      <span className="hidden sm:inline">{isSpeakingBrief ? 'Dừng đọc' : 'Đọc điểm tin'}</span>
+      <span className="hidden sm:inline">{isSpeakingBrief ? c.briefStop : c.briefRead}</span>
     </LuxuryButton>
   );
 }

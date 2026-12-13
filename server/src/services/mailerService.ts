@@ -1,16 +1,25 @@
 import nodemailer from 'nodemailer';
 
+export interface MailAttachmentPayload {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
 export interface SendMailPayload {
   to: string;
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
+  attachments?: MailAttachmentPayload[];
 }
 
 export interface SendMailResult {
   sent: boolean;
   mode: 'smtp' | 'dev-fallback';
   messageId?: string;
+  error?: string;
 }
 
 function getSmtpConfig() {
@@ -26,35 +35,43 @@ function getSmtpConfig() {
   return { host, port, secure, user, pass, from };
 }
 
-/** Send transactional HTML email via SMTP, falling back cleanly in dev/test when SMTP vars are unset. */
+/** Send transactional HTML email via SMTP, falling back cleanly when SMTP vars are unset or transient errors occur. */
 export async function sendEmailSafely(payload: SendMailPayload): Promise<SendMailResult> {
   const cfg = getSmtpConfig();
   if (!cfg) {
-    console.info(`[mailer-dev-fallback] To=${payload.to} | Subject="${payload.subject}"`);
+    console.info(`[mailer-dev-fallback] To=${payload.to} | Subject="${payload.subject}" | Attachments=${payload.attachments?.length ?? 0}`);
     return { sent: true, mode: 'dev-fallback' };
   }
 
-  const transporter = nodemailer.createTransport({
-    host: cfg.host,
-    port: cfg.port,
-    secure: cfg.secure,
-    auth: { user: cfg.user, pass: cfg.pass },
-    connectionTimeout: 8000,
-    greetingTimeout: 8000,
-    socketTimeout: 10000,
-  });
+  try {
+    const transporter = nodemailer.createTransport({
+      host: cfg.host,
+      port: cfg.port,
+      secure: cfg.secure,
+      auth: { user: cfg.user, pass: cfg.pass },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
+    });
 
-  const info = await transporter.sendMail({
-    from: cfg.from,
-    to: payload.to,
-    subject: payload.subject,
-    html: payload.html,
-    text: payload.text,
-  });
+    const info = await transporter.sendMail({
+      from: cfg.from,
+      to: payload.to,
+      replyTo: payload.replyTo,
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text,
+      attachments: payload.attachments,
+    });
 
-  return {
-    sent: true,
-    mode: 'smtp',
-    messageId: info.messageId,
-  };
+    return {
+      sent: true,
+      mode: 'smtp',
+      messageId: info.messageId,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'SMTP error';
+    console.warn(`[mailer-safe-fallback] Failed to send SMTP email to ${payload.to}: ${msg}`);
+    return { sent: false, mode: 'dev-fallback', error: msg };
+  }
 }

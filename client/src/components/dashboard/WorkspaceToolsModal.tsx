@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, Globe, HardDrive, Rocket, X } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { Task } from '../../types/models';
 import {
   getCurrentPushSubscription,
@@ -31,6 +32,7 @@ export function WorkspaceToolsModal({
   onDeleteTask,
   onTriggerInAppTestNudge,
 }: WorkspaceToolsModalProps) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [pushSubscribed, setPushSubscribed] = useState(false);
@@ -95,9 +97,9 @@ export function WorkspaceToolsModal({
           <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
             {(
               [
-                { id: 'disk', label: 'Disk Organizer', Icon: HardDrive },
-                { id: 'audit', label: 'Web Auditor', Icon: Globe },
-                { id: 'notifications', label: 'Thông báo', Icon: Bell },
+                { id: 'disk', label: t.workspace.tools.tabDisk, Icon: HardDrive },
+                { id: 'audit', label: t.workspace.tools.tabAudit, Icon: Globe },
+                { id: 'notifications', label: t.workspace.tools.tabNotifications, Icon: Bell },
               ] as const
             ).map(({ id, label, Icon }) => (
               <button

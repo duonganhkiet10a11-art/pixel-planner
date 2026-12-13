@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarPlus, Cloud, Compass, Sparkles, UploadCloud, User, Zap } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
+import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
@@ -46,6 +48,8 @@ export function CompanionChatCard({
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
   onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks, onViewSchedule,
 }: CompanionChatCardProps) {
+  const { lang } = useTranslation();
+  const cCopy = getStudioCopy(lang).chat;
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [showChipsOverride, setShowChipsOverride] = useState(false);
   const [historyDesktopOpen, setHistoryDesktopOpen] = useState(false);
@@ -53,7 +57,7 @@ export function CompanionChatCard({
   const [focusInputSignal, setFocusInputSignal] = useState(0);
   const [hiddenReceiptId, setHiddenReceiptId] = useState<string | null>(null);
   const prevBusyRef = useRef(isAgentExecuting);
-  const professionMeta = getProfessionOption(profession, customRoleTitle);
+  const professionMeta = getProfessionOption(profession, customRoleTitle, lang);
   const displayName = companionName.trim() || 'An';
   const hasUserStarted = messages.some((m) => m.role === 'user');
   const isEmptyStage = messages.length === 0 && !streamingText;
@@ -154,10 +158,10 @@ export function CompanionChatCard({
             <UploadCloud className="h-6 w-6" />
           </span>
           <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            Thả tệp Word, Excel/CSV hoặc ảnh lịch vào đây
+            {cCopy.dragTitle}
           </div>
           <p className="text-xs text-[var(--text-muted)]">
-            {displayName} sẽ đọc dữ liệu hoặc dùng Local Vision phân tích hoàn toàn cục bộ.
+            {fmtCopy(cCopy.dragDesc, { name: displayName })}
           </p>
         </div>
       )}
@@ -170,7 +174,7 @@ export function CompanionChatCard({
               AI Companion Studio
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Biến ý tưởng thành lịch trình, nhẹ nhàng và thông minh hơn mỗi ngày.
+              {cCopy.studioSub}
             </p>
           </div>
           <AiCompanionStage
@@ -192,7 +196,7 @@ export function CompanionChatCard({
 
         {onSelectCompanion && (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn người bạn AI">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={cCopy.selectAiAria}>
               {COMPANION_PILLS.map(({ name, Icon }) => {
                 const active = displayName.toLowerCase() === name.toLowerCase();
                 return (
@@ -258,7 +262,7 @@ export function CompanionChatCard({
                     <Sparkles className="h-5 w-5" strokeWidth={1.7} />
                   </span>
                   <h3 className="font-editorial text-2xl font-semibold text-[var(--text-primary)]">
-                    {displayName} sẵn sàng đồng hành cùng bạn
+                    {fmtCopy(cCopy.readyDesktop, { name: displayName })}
                   </h3>
                   <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
                     {professionMeta.greeting}
@@ -269,7 +273,7 @@ export function CompanionChatCard({
                   <ChatInputForm {...composerProps} variant="centered-pill" />
                 </div>
 
-                <div className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label="Gợi ý lệnh nhanh">
+                <div className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={cCopy.chipsAria}>
                   {professionMeta.promptChips.map((chip, idx) => {
                     const ChipIcon = CHIP_ICONS[idx % CHIP_ICONS.length];
                     return (
@@ -332,7 +336,7 @@ export function CompanionChatCard({
             <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} onViewSchedule={onViewSchedule} />
 
             {showChips ? (
-              <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label="Gợi ý lệnh nhanh">
+              <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label={cCopy.chipsAria}>
                 {professionMeta.promptChips.map((chip) => (
                   <button
                     key={chip}
@@ -353,7 +357,7 @@ export function CompanionChatCard({
                   className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[var(--accent-primary)] hover:underline"
                 >
                   <Sparkles className="h-3 w-3" />
-                  <span>Gợi ý lệnh nhanh</span>
+                  <span>{cCopy.chipsAria}</span>
                 </button>
               </div>
             )}

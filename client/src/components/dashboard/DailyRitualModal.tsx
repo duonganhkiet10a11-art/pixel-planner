@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock, MoonStar, Sparkles } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
 import type { EnergyPeak, Task } from '../../types/models';
 import { getDailyFocusMinutes } from '../../utils/calendarExport';
 import { addDaysToDate, getGoldenHourRange, isCrossMidnightShift, parseMinutes, toShiftRelativeMinutes } from '../../utils/timeScheduleUtils';
@@ -26,6 +28,8 @@ export function DailyRitualModal({
   onClose,
   onMovePendingToTomorrow,
 }: DailyRitualModalProps) {
+  const { lang } = useTranslation();
+  const r = getPanelsCopy(lang).ritual;
   const [moving, setMoving] = useState(false);
   const [movedCount, setMovedCount] = useState<number | null>(null);
 
@@ -65,8 +69,8 @@ export function DailyRitualModal({
         setMovedCount(null);
         onClose();
       }}
-      title={crossMidnight ? 'Tổng kết cuối Ca Đêm' : 'Tổng kết ngày'}
-      subtitle={`Hoàn thành ${completionPct}% (${doneList.length}/${todayList.length} việc) · Ca ${workStartHour}–${workEndHour}`}
+      title={crossMidnight ? r.titleNight : r.titleDay}
+      subtitle={fmtCopy(r.subtitle, { pct: completionPct, done: doneList.length, total: todayList.length, start: workStartHour, end: workEndHour })}
     >
       <div className="space-y-5">
         <div className="grid grid-cols-3 gap-2.5">
@@ -75,15 +79,15 @@ export function DailyRitualModal({
             <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
               {doneList.length}/{todayList.length}
             </div>
-            <div className="text-[11px] text-[var(--text-muted)]">Việc đã xong</div>
+            <div className="text-[11px] text-[var(--text-muted)]">{r.statDone}</div>
           </div>
 
           <div className="ceramic-surface rounded-2xl p-3 text-center">
             <Clock className="mx-auto h-4 w-4 text-[var(--accent-primary)]" />
             <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
-              {focusMinutes}p
+              {focusMinutes}m
             </div>
-            <div className="text-[11px] text-[var(--text-muted)]">Phút tập trung</div>
+            <div className="text-[11px] text-[var(--text-muted)]">{r.statFocus}</div>
           </div>
 
           <div className="ceramic-surface rounded-2xl p-3 text-center">
@@ -91,27 +95,27 @@ export function DailyRitualModal({
             <div className="font-mono-num mt-1 text-lg font-bold text-[var(--text-primary)]">
               {goldenMatchPct}%
             </div>
-            <div className="text-[11px] text-[var(--text-muted)]">Khớp giờ vàng</div>
+            <div className="text-[11px] text-[var(--text-muted)]">{r.statGolden}</div>
           </div>
         </div>
 
         {movedCount !== null ? (
           <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-4 text-center text-xs font-medium text-[var(--text-primary)]">
-            Đã dời {movedCount} công việc chưa xong sang ngày mai ({tomorrow}). Nghỉ ngơi nhẹ nhàng nhé.
+            {fmtCopy(r.movedMsg, { count: movedCount, tomorrow })}
           </div>
         ) : pendingList.length === 0 ? (
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 text-center text-xs text-[var(--text-secondary)]">
             <MoonStar className="mx-auto mb-1.5 h-5 w-5 text-[var(--accent-primary)]" />
-            Tuyệt vời! Bạn đã hoàn tất toàn bộ đầu việc hôm nay.
+            {r.allDoneMsg}
           </div>
         ) : (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-[var(--text-primary)]">
-                Việc chưa xong ({pendingList.length})
+                {fmtCopy(r.pendingTitle, { count: pendingList.length })}
               </span>
               <span className="font-mono-num text-[11px] text-[var(--text-muted)]">
-                Chuyển sang {tomorrow}
+                {fmtCopy(r.moveToDate, { date: tomorrow })}
               </span>
             </div>
 
@@ -140,7 +144,7 @@ export function DailyRitualModal({
               onClick={() => void handleCarryOver()}
               rightIcon={<ArrowRight className="h-4 w-4" />}
             >
-              Dời {pendingList.length} việc dang dở sang đầu ca kế tiếp ({tomorrow})
+              {fmtCopy(r.carryBtn, { count: pendingList.length, tomorrow })}
             </LuxuryButton>
           </div>
         )}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, FolderOpen, HardDrive, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { toLocalizedError } from '../../lib/apiErrors';
 import type { Task } from '../../types/models';
 import {
   buildSampleDryRunPlan,
@@ -20,11 +22,12 @@ export function DiskOrganizerPanel({
   tasks: Task[];
   onDeleteTask: (id: string) => Promise<void>;
 }) {
+  const { t, fmt } = useTranslation();
   const [plan, setPlan] = useState<DiskDryRunPlan | null>(null);
   const [undoLog, setUndoLog] = useState<DiskUndoEntry[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const completedTasks = tasks.filter((t) => t.isCompleted);
+  const completedTasks = tasks.filter((tk) => tk.isCompleted);
 
   const handlePickFolder = async () => {
     setBusy(true);
@@ -33,10 +36,12 @@ export function DiskOrganizerPanel({
     try {
       const scanned = await pickAndScanDiskFolder();
       setPlan(scanned);
-      setMsg(scanned.items.length === 0 ? 'Thư mục trống hoặc đã gọn gàng.' : `Xem trước sơ đồ sắp xếp ${scanned.items.length} tệp (Dry-Run).`);
+      setMsg(scanned.items.length === 0 ? t.workspace.tools.diskEmpty : fmt(t.workspace.tools.diskPreviewMsg, { count: scanned.items.length }));
     } catch (err) {
-      if ((err as Error).message !== 'CANCELLED') {
-        setMsg(err instanceof Error ? err.message : 'Không thể truy cập thư mục.');
+      const rawMsg = err instanceof Error ? err.message : '';
+      const domName = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name) : '';
+      if (rawMsg !== 'CANCELLED' && domName !== 'AbortError') {
+        setMsg(toLocalizedError(err, t.common.errors.ERR_DISK_PERMISSION));
       }
     } finally {
       setBusy(false);
@@ -47,7 +52,7 @@ export function DiskOrganizerPanel({
     const sample = buildSampleDryRunPlan();
     setPlan(sample);
     setUndoLog(null);
-    setMsg(`Đã tạo bản xem trước Dry-Run cho ${sample.items.length} tệp mẫu.`);
+    setMsg(fmt(t.workspace.tools.diskSampleMsg, { count: sample.items.length }));
   };
 
   const handleApplyPlan = async () => {
@@ -56,9 +61,9 @@ export function DiskOrganizerPanel({
     try {
       const log = await executeDiskOrganizePlan(plan);
       setUndoLog(log);
-      setMsg(`Đã phân loại ${log.length} tệp vào thư mục con. Bạn có thể bấm Hoàn tác (Undo) nếu muốn khôi phục.`);
+      setMsg(fmt(t.workspace.tools.diskAppliedMsg, { count: log.length }));
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Không thể di chuyển tệp.');
+      setMsg(toLocalizedError(err, t.common.errors.ERR_DISK_PERMISSION));
     } finally {
       setBusy(false);
     }
@@ -70,7 +75,7 @@ export function DiskOrganizerPanel({
     try {
       const count = await undoDiskOrganizePlan(plan, undoLog);
       setUndoLog(null);
-      setMsg(`Đã hoàn tác (Undo) khôi phục ${count} tệp về vị trí ban đầu.`);
+      setMsg(fmt(t.workspace.tools.diskUndoMsg, { count }));
     } finally {
       setBusy(false);
     }
@@ -80,8 +85,8 @@ export function DiskOrganizerPanel({
     if (completedTasks.length === 0 || busy) return;
     setBusy(true);
     try {
-      await Promise.all(completedTasks.map((t) => onDeleteTask(t.id)));
-      setMsg(`Đã dọn sạch ${completedTasks.length} công việc đã hoàn thành.`);
+      await Promise.all(completedTasks.map((tk) => onDeleteTask(tk.id)));
+      setMsg(fmt(t.workspace.tools.diskCleanedMsg, { count: completedTasks.length }));
     } finally {
       setBusy(false);
     }
@@ -98,15 +103,15 @@ export function DiskOrganizerPanel({
           onClick={() => void handleCleanCompleted()}
           leftIcon={<Trash2 className="h-3.5 w-3.5" />}
         >
-          Dọn {completedTasks.length} việc xong
+          {fmt(t.workspace.tools.diskCleanDone, { count: completedTasks.length })}
         </LuxuryButton>
         <LuxuryButton
           variant="secondary"
           size="sm"
-          onClick={() => { clearOfflineTasksCache(); setMsg('Đã làm mới bộ nhớ đệm cục bộ.'); }}
+          onClick={() => { clearOfflineTasksCache(); setMsg(t.workspace.tools.diskCacheMsg); }}
           leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
         >
-          Xóa cache cục bộ
+          {t.workspace.tools.diskClearCache}
         </LuxuryButton>
       </div>
 
@@ -117,10 +122,10 @@ export function DiskOrganizerPanel({
         </div>
         <div className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
           <HardDrive className="h-4 w-4 text-[var(--accent-primary)]" />
-          <span>Phân loại thư mục an toàn</span>
+          <span>{t.workspace.tools.diskTitle}</span>
         </div>
         <p className="text-[11px] text-[var(--text-muted)]">
-          Chọn đúng 1 thư mục cá nhân (Downloads, Documents, Desktop — tự động chặn thư mục hệ thống) để xem trước sơ đồ phân loại.
+          {t.workspace.tools.diskDesc}
         </p>
 
         <div className="flex flex-wrap gap-2">
@@ -133,11 +138,11 @@ export function DiskOrganizerPanel({
               data-attr="disk-pick-folder-btn"
               leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
             >
-              Chọn 1 thư mục
+              {t.workspace.tools.diskPickBtn}
             </LuxuryButton>
           ) : (
             <div className="w-full rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-              Trình duyệt di động chưa hỗ trợ File System Access API để ghi tệp trực tiếp. Hãy mở Pixel Planner trên PC Desktop (Electron/Chrome) hoặc bấm <strong>Xem trước thư mục mẫu</strong> bên dưới để thử sơ đồ phân loại.
+              {t.workspace.tools.diskUnsupported}
             </div>
           )}
           <LuxuryButton
@@ -148,7 +153,7 @@ export function DiskOrganizerPanel({
             data-attr="disk-sample-dryrun-btn"
             leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
           >
-            Xem trước thư mục mẫu
+            {t.workspace.tools.diskSampleBtn}
           </LuxuryButton>
         </div>
       </div>

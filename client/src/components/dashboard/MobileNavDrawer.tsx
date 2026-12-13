@@ -15,13 +15,14 @@ import {
   Settings,
   Sparkles,
   Sun,
-  Timer,
   Trash2,
   X,
   Zap,
 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { ChatSession, PastelTheme } from '../../types/models';
 import { BrandLogo } from '../common/BrandLogo';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { AuthHeaderControl } from './AuthHeaderControl';
 import type { DesktopToolModalTab } from './DesktopNavRail';
 
@@ -36,7 +37,6 @@ interface MobileNavDrawerProps {
   pendingCount: number;
   onClose: () => void;
   onNavigate: (dest: MobileDrawerDestination) => void;
-  onStartDeepWork: () => void;
   onOpenBrainDump?: () => void;
   onOpenTool?: (tab: Exclude<DesktopToolModalTab, null>) => void;
   onOpenNotifications: () => void;
@@ -60,7 +60,6 @@ export function MobileNavDrawer({
   pendingCount,
   onClose,
   onNavigate,
-  onStartDeepWork,
   onOpenBrainDump,
   onOpenTool,
   onOpenNotifications,
@@ -74,6 +73,7 @@ export function MobileNavDrawer({
   onRenameSession,
   onDeleteSession,
 }: MobileNavDrawerProps) {
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -101,10 +101,10 @@ export function MobileNavDrawer({
   };
 
   const navItems: { id: MobileDrawerDestination; label: string; Icon: typeof Sparkles; badge?: number }[] = [
-    { id: 'ai', label: 'Trợ lý AI', Icon: Sparkles },
-    { id: 'schedule', label: 'Lịch trình', Icon: CalendarCheck2, badge: pendingCount > 0 ? pendingCount : undefined },
-    { id: 'calendar', label: 'Lịch tháng', Icon: CalendarDays },
-    { id: 'settings', label: 'Cài đặt', Icon: Settings },
+    { id: 'ai', label: t.workspace.nav.aiAssistant, Icon: Sparkles },
+    { id: 'schedule', label: t.workspace.nav.schedule, Icon: CalendarCheck2, badge: pendingCount > 0 ? pendingCount : undefined },
+    { id: 'calendar', label: t.workspace.nav.calendar, Icon: CalendarDays },
+    { id: 'settings', label: t.workspace.nav.settings, Icon: Settings },
   ];
 
   return createPortal(
@@ -175,16 +175,10 @@ export function MobileNavDrawer({
                 );
               })}
 
+              <div className="mb-2 flex justify-center">
+                <LanguageSwitcher compact className="w-full justify-between" />
+              </div>
               <div className="grid grid-cols-2 gap-1.5 pt-1">
-                <button
-                  type="button"
-                  data-attr="drawer-deepwork"
-                  onClick={() => { onStartDeepWork(); onClose(); }}
-                  className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
-                >
-                  <Timer className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  <span>Deep Work</span>
-                </button>
                 <button
                   type="button"
                   data-attr="drawer-notifications"
@@ -192,7 +186,7 @@ export function MobileNavDrawer({
                   className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
                 >
                   <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                  <span>Thông báo</span>
+                  <span>{t.workspace.tools.tabNotifications}</span>
                 </button>
                 {onOpenBrainDump && (
                   <button
@@ -202,7 +196,7 @@ export function MobileNavDrawer({
                     className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
                   >
                     <Zap className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    <span>Brain Dump</span>
+                    <span>{t.workspace.schedule.brainDump}</span>
                   </button>
                 )}
                 {onOpenTool && (
@@ -213,7 +207,7 @@ export function MobileNavDrawer({
                     className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
                   >
                     <HardDrive className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    <span>Dọn ổ đĩa</span>
+                    <span>{t.workspace.nav.disk}</span>
                   </button>
                 )}
                 {onOpenTool && (
@@ -221,10 +215,10 @@ export function MobileNavDrawer({
                     type="button"
                     data-attr="drawer-audit"
                     onClick={() => { onOpenTool('audit'); onClose(); }}
-                    className="col-span-2 flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
+                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
                   >
                     <Globe className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                    <span>Web Auditor</span>
+                    <span>{t.workspace.nav.audit}</span>
                   </button>
                 )}
               </div>

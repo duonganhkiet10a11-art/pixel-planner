@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Briefcase, Clock, FileDown, Flame, Plus, Sun, Target } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioCopy } from '../../i18n/studioCopy';
 import type { Profession, UserSetting } from '../../types/models';
 
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
 import { BREAK_PREFERENCE_OPTIONS, ENERGY_PEAK_OPTIONS, PLANNING_STYLE_OPTIONS, PRIORITY_GOAL_PRESETS } from '../../utils/companionPresets';
-import { PROFESSION_OPTIONS } from '../../utils/professionPrompts';
+import { getProfessionOption, PROFESSION_OPTIONS } from '../../utils/professionPrompts';
 import { detectShiftMode, isCrossMidnightShift, SHIFT_PRESETS } from '../../utils/timeScheduleUtils';
 import { BentoCard, LuxuryButton, LuxurySelect, ShimmerButton } from '../ui';
 import { SettingsAccordion, SettingsRow } from './SettingsAccordion';
@@ -19,6 +21,8 @@ const PROFESSION_LIST = Object.values(PROFESSION_OPTIONS);
 const FOCUS_UNLIMITED = 20;
 
 export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileCardProps) {
+  const { lang } = useTranslation();
+  const sCopy = getStudioCopy(lang).settings;
   const [customTitle, setCustomTitle] = useState(settings.customRoleTitle ?? '');
   const [noteDraft, setNoteDraft] = useState(settings.dailyBriefingNote ?? '');
   const [customPriority, setCustomPriority] = useState('');
@@ -61,10 +65,10 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
         <Briefcase className="h-5 w-5 text-[var(--accent-primary)]" strokeWidth={1.6} />
         <div>
           <h2 className="font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
-            Lĩnh Vực, Nhịp Sinh Học &amp; Lịch Trình
+            {sCopy.profHeader}
           </h2>
           <p className="text-xs text-[var(--text-muted)]">
-            AI tự điều chỉnh thuật ngữ chuyên môn, giờ vàng và khoảng nghỉ theo đúng hồ sơ của bạn
+            {sCopy.profSub}
           </p>
         </div>
       </div>
@@ -72,6 +76,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
       <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
         {PROFESSION_LIST.map((item, idx) => {
           const active = settings.profession === item.id;
+          const locMeta = getProfessionOption(item.id, null, lang);
           return (
             <button
               key={item.id}
@@ -83,7 +88,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
                 active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)]' : 'ceramic-surface hover:border-[var(--border-strong)]'
               }`}
             >
-              <div className="text-xs font-semibold text-[var(--text-primary)]">{item.shortLabel}</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">{locMeta.shortLabel}</div>
               <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[var(--text-muted)]">{item.keywords}</div>
             </button>
           );
@@ -97,7 +102,7 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
             maxLength={80}
             value={customTitle}
             onChange={(e) => setCustomTitle(e.target.value)}
-            placeholder="Nhập vai trò của bạn (vd: Kiến trúc sư, Bác sĩ, Kế toán...)"
+            placeholder={sCopy.customRolePh}
             className="min-h-[44px] w-full min-w-0 flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
           <ShimmerButton type="submit" className="min-h-[42px] w-full px-4 py-2 text-xs sm:w-auto">

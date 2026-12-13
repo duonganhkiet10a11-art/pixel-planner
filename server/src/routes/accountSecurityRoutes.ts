@@ -76,14 +76,14 @@ accountSecurityRouter.post('/2fa/verify', async (req: Request, res: Response, ne
     const { code } = codeSchema.parse(req.body ?? {});
     const ok = await verifyTwoFactorCode(accountKey, code, clientKey, deviceSessionId);
     if (!ok) {
-      res.status(400).json({ verified: false, error: 'Mã xác thực 6 số hoặc mã dự phòng không đúng.' });
+      res.status(400).json({ verified: false, code: 'ERR_2FA_INVALID', error: 'Mã xác thực 6 số hoặc mã dự phòng không đúng.' });
       return;
     }
     res.json({ verified: true });
   } catch (err) {
     if (err instanceof TwoFactorRateLimitError) {
       res.setHeader('Retry-After', String(err.retryAfterSeconds));
-      res.status(429).json({ verified: false, error: err.message, retryAfterSeconds: err.retryAfterSeconds });
+      res.status(429).json({ verified: false, code: 'ERR_2FA_RATE_LIMITED', error: err.message, retryAfterSeconds: err.retryAfterSeconds });
       return;
     }
     next(err);
@@ -139,7 +139,7 @@ accountSecurityRouter.post('/delete', async (req: Request, res: Response) => {
     const parsed = deleteAccountSchema.parse(req.body ?? {});
     const cleanConfirm = parsed.confirmText.toUpperCase();
     if (!['XOA TAI KHOAN', 'XÓA TÀI KHOẢN', 'DELETE'].includes(cleanConfirm) && !parsed.confirmText.includes('@')) {
-      res.status(400).json({ error: 'Vui lòng nhập đúng cụm xác nhận "XOA TAI KHOAN" hoặc email tài khoản.' });
+      res.status(400).json({ code: 'ERR_DELETE_CONFIRM', error: 'Vui lòng nhập đúng cụm xác nhận "XOA TAI KHOAN" hoặc email tài khoản.' });
       return;
     }
     await deleteAccountData(accountKey, parsed.code, clientKey);

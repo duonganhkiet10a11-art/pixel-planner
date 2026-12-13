@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bot, Eye, EyeOff, KeyRound, Save } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioCopy } from '../../i18n/studioCopy';
 import type { UserSetting } from '../../types/models';
 import { apiFetch } from '../../lib/api';
 import { COMPANION_PERSONA_PRESETS } from '../../utils/companionPresets';
@@ -14,6 +16,8 @@ interface AiConfigCardProps {
 }
 
 export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
+  const { lang } = useTranslation();
+  const sCopy = getStudioCopy(lang).settings;
   const [nameDraft, setNameDraft] = useState(settings.companionName || 'Claude');
   const [personaDraft, setPersonaDraft] = useState(settings.companionPersona || 'Điềm tĩnh chuẩn Claude');
   const [localUrl, setLocalUrl] = useState(settings.localAiUrl || 'http://localhost:3002/v1');
@@ -68,10 +72,10 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
           <Bot className="h-5 w-5 text-[var(--accent-primary)]" />
           <div>
             <h2 className="font-display text-base font-bold text-[var(--text-primary)] sm:text-lg">
-              Custom AI Companion Studio
+              {sCopy.aiHeader}
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              Tự thiết kế tên gọi, nhân cách, cách xưng hô &amp; nguồn AI Router
+              {sCopy.aiSub}
             </p>
           </div>
         </div>
@@ -82,7 +86,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
 
       {/* Core AI Controls: Name, Addressing, Persona, Main Provider */}
       <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
-        <SettingsRow label="Tên Người bạn AI" description="Tên hiển thị trong khung chat và giọng nói J.A.R.V.I.S.">
+        <SettingsRow label={sCopy.aiName} description={sCopy.aiNameDesc}>
           <input
             type="text"
             maxLength={40}
@@ -92,9 +96,9 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
           />
         </SettingsRow>
 
-        <SettingsRow label="Cách xưng hô" description="Cách trợ lý gọi và phản hồi với bạn">
+        <SettingsRow label={sCopy.aiAddressing} description={sCopy.aiAddressingDesc}>
           <LuxurySelect
-            label="Cách xưng hô"
+            label={sCopy.aiAddressing}
             value={settings.userAddressing}
             onChange={(val) => void onUpdate({ userAddressing: val })}
             options={USER_ADDRESSING_OPTIONS}

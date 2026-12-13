@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ShieldCheck, SquarePen } from 'lucide-react';
+import { Check, ChevronDown, RefreshCw, ShieldCheck, SquarePen } from 'lucide-react';
+import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { Profession } from '../../types/models';
 import { getProfessionOption, PROFESSION_OPTIONS } from '../../utils/professionPrompts';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 
 interface MobileFloatingHeaderProps {
   profession: Profession;
   customRoleTitle?: string | null;
-  isConnected: boolean;
-  localOnlyLock: boolean;
+  networkStatus: NetworkConnectionState;
+  onReconnectNow: () => void;
   onOpenDrawer: () => void;
   onCreateChat: () => void;
   onSelectProfession: (profession: Profession) => Promise<void>;
@@ -19,13 +22,14 @@ const PROFESSION_LIST = Object.values(PROFESSION_OPTIONS);
 export function MobileFloatingHeader({
   profession,
   customRoleTitle,
-  isConnected,
-  localOnlyLock,
+  networkStatus,
+  onReconnectNow,
   onOpenDrawer,
   onCreateChat,
   onSelectProfession,
   onOpenStudio,
 }: MobileFloatingHeaderProps) {
+  const { t } = useTranslation();
   const [roleOpen, setRoleOpen] = useState(false);
   const [lockOpen, setLockOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -43,6 +47,24 @@ export function MobileFloatingHeader({
     return () => window.removeEventListener('mousedown', onDown);
   }, [roleOpen, lockOpen]);
 
+  const dotCls =
+    networkStatus === 'local_lock'
+      ? 'bg-[var(--accent-primary)]'
+      : networkStatus === 'online'
+        ? 'bg-emerald-500'
+        : networkStatus === 'waking'
+          ? 'bg-amber-400 animate-pulse'
+          : 'bg-rose-500';
+
+  const statusTitle =
+    networkStatus === 'local_lock'
+      ? t.common.network.popoverLocalLock
+      : networkStatus === 'online'
+        ? t.common.network.popoverConnected
+        : networkStatus === 'waking'
+          ? t.common.network.popoverWaking
+          : t.common.network.popoverOffline;
+
   return (
     <header
       ref={menuRef}
@@ -51,12 +73,11 @@ export function MobileFloatingHeader({
       className="sticky top-0 z-30 shrink-0 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 lg:hidden"
     >
       <div className="relative mx-auto flex h-12 max-w-lg items-center justify-between gap-2">
-        {/* Left: Circular 2-bar Drawer Trigger */}
         <button
           type="button"
           onClick={onOpenDrawer}
           data-attr="mobile-drawer-open"
-          aria-label="Mở menu điều hướng và lịch sử"
+          aria-label={t.landing.nav.openMenu}
           className="luxury-glass flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] active:scale-95"
         >
           <svg width="16" height="12" viewBox="0 0 16 12" fill="none" aria-hidden="true">
@@ -64,25 +85,23 @@ export function MobileFloatingHeader({
           </svg>
         </button>
 
-        {/* Center: Compact Role Selector Pill */}
         <button
           type="button"
           onClick={() => { setRoleOpen((v) => !v); setLockOpen(false); }}
           data-attr="mobile-role-pill"
-          className="luxury-glass inline-flex h-10 min-w-0 max-w-[54%] cursor-pointer items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[var(--text-primary)] active:scale-[0.98]"
+          className="luxury-glass inline-flex h-10 min-w-0 max-w-[52%] cursor-pointer items-center gap-1 rounded-full px-3.5 text-xs font-semibold text-[var(--text-primary)] active:scale-[0.98]"
         >
           <span className="truncate">Pixel AI · {profMeta.shortLabel}</span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
         </button>
 
-        {/* Right: Pill Cluster (New Chat + Lock/Network Badge) */}
-        <div className="luxury-glass flex h-10 shrink-0 items-center gap-1 rounded-full px-1.5">
+        <div className="luxury-glass flex h-10 shrink-0 items-center gap-2 rounded-full px-2">
           <button
             type="button"
             onClick={onCreateChat}
             data-attr="mobile-new-chat"
-            aria-label="Tạo cuộc trò chuyện mới"
-            title="Chat mới"
+            aria-label={t.workspace.nav.newChat}
+            title={t.workspace.nav.newChat}
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
           >
             <SquarePen className="h-4 w-4" strokeWidth={1.8} />
@@ -92,27 +111,18 @@ export function MobileFloatingHeader({
             type="button"
             onClick={() => { setLockOpen((v) => !v); setRoleOpen(false); }}
             data-attr="mobile-lock-badge"
-            aria-label="Trạng thái bảo mật & kết nối"
+            aria-label={statusTitle}
             className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 text-[10px] font-semibold text-[var(--accent-primary)]"
           >
             <ShieldCheck className="h-3 w-3 shrink-0" strokeWidth={2} />
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                localOnlyLock
-                  ? 'bg-[var(--accent-primary)]'
-                  : isConnected
-                    ? 'bg-emerald-500'
-                    : 'bg-amber-400'
-              }`}
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${dotCls}`} />
           </button>
         </div>
 
-        {/* Role Quick Switcher Popover */}
         {roleOpen && (
           <div className="absolute left-1/2 top-12 z-50 w-64 -translate-x-1/2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-xl">
             <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Đổi nhanh vai trò AI
+              {t.workspace.nav.quickRoleSwitch}
             </div>
             {PROFESSION_LIST.map((item) => {
               const active = profession === item.id;
@@ -138,20 +148,34 @@ export function MobileFloatingHeader({
               onClick={() => { setRoleOpen(false); onOpenStudio(); }}
               className="mt-1 flex min-h-[36px] w-full cursor-pointer items-center justify-center rounded-xl border-t border-[var(--border-hairline)] pt-1 text-[11px] font-semibold text-[var(--accent-primary)]"
             >
-              Mở Studio cá nhân hóa
+              {t.workspace.nav.openStudio}
             </button>
           </div>
         )}
 
-        {/* Network/Lock Status Popover */}
         {lockOpen && (
-          <div className="absolute right-0 top-12 z-50 w-56 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs shadow-xl">
-            <div className="font-semibold text-[var(--text-primary)]">
-              {localOnlyLock ? 'Offline Lock đang bật' : isConnected ? 'Đã kết nối Realtime' : 'Chế độ Local-First'}
+          <div className="absolute right-0 top-12 z-50 w-64 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs shadow-xl">
+            <div className="flex items-center gap-2 font-semibold text-[var(--text-primary)]">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${dotCls}`} />
+              <span>{statusTitle}</span>
             </div>
-            <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-              Dữ liệu được mã hóa &amp; lưu trữ an toàn trên thiết bị của bạn.
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {t.common.network.popoverDesc}
             </p>
+            {networkStatus !== 'online' && networkStatus !== 'local_lock' && (
+              <button
+                type="button"
+                data-attr="mobile-reconnect-now"
+                onClick={onReconnectNow}
+                className="inline-flex min-h-[34px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-[11px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>{t.common.reconnectNow}</span>
+              </button>
+            )}
+            <div className="border-t border-[var(--border-hairline)] pt-2">
+              <LanguageSwitcher compact className="w-full justify-between" />
+            </div>
           </div>
         )}
       </div>

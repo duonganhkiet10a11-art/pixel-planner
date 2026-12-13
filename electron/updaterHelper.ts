@@ -8,6 +8,21 @@ interface AutoUpdaterLike {
   quitAndInstall: () => void;
 }
 
+let downloadedUpdateReady = false;
+let activeUpdater: AutoUpdaterLike | null = null;
+let beforeInstallHook: (() => void) | null = null;
+
+export function isDownloadedUpdateReady(): boolean {
+  return downloadedUpdateReady;
+}
+
+export function triggerDownloadedInstall(): boolean {
+  if (!downloadedUpdateReady || !activeUpdater) return false;
+  beforeInstallHook?.();
+  activeUpdater.quitAndInstall();
+  return true;
+}
+
 /** Wires electron-updater to GitHub Releases with background download and install-on-quit. */
 export function initDesktopAutoUpdater(
   isPackaged: boolean,
@@ -16,6 +31,7 @@ export function initDesktopAutoUpdater(
   ipcMain: { handle: (channel: string, listener: () => unknown) => void },
   onBeforeInstall: () => void
 ): void {
+  beforeInstallHook = onBeforeInstall;
   if (!isPackaged) {
     ipcMain.handle('app-update:install', () => ({ ok: false, reason: 'dev-mode' }));
     return;
@@ -24,6 +40,7 @@ export function initDesktopAutoUpdater(
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { autoUpdater } = require('electron-updater') as { autoUpdater: AutoUpdaterLike };
+    activeUpdater = autoUpdater;
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
 
@@ -32,13 +49,13 @@ export function initDesktopAutoUpdater(
     });
 
     autoUpdater.on('update-downloaded', (info) => {
+      downloadedUpdateReady = true;
       getWin()?.webContents.send('pixel:update-status', { status: 'downloaded', version: info?.version });
     });
 
     ipcMain.handle('app-update:install', () => {
-      onBeforeInstall();
-      autoUpdater.quitAndInstall();
-      return { ok: true };
+      if (triggerDownloadedInstall()) return { ok: true };
+      return { ok: false };
     });
 
     if (!getOfflineLock()) {

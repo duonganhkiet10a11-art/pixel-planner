@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Sparkles, Volume2, X, Zap } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getPanelsCopy } from '../../i18n/panelsCopy';
 import type { Task, UserSetting } from '../../types/models';
 import { buildShiftBriefing } from '../../utils/shiftBriefingUtils';
 import { useLocalVoice } from '../../hooks/useLocalVoice';
@@ -15,6 +17,8 @@ export function ShiftBriefingCard({
   today: string;
   onOpenBrainDump: () => void;
 }) {
+  const { lang } = useTranslation();
+  const p = getPanelsCopy(lang).shift;
   const [dismissed, setDismissed] = useState(() => {
     try { return window.sessionStorage.getItem(`pp_brief_dismissed_${today}`) === '1'; } catch { return false; }
   });
@@ -22,7 +26,7 @@ export function ShiftBriefingCard({
 
   if (dismissed) return null;
 
-  const brief = buildShiftBriefing(tasks, settings, today);
+  const brief = buildShiftBriefing(tasks, settings, today, lang);
 
   return (
     <div
@@ -32,12 +36,12 @@ export function ShiftBriefingCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="font-mono-num text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--accent-primary)]">
-            SHIFT BRIEFING · {brief.isNightShift ? 'CA ĐÊM' : 'CA NGÀY'}
+            SHIFT BRIEFING · {brief.isNightShift ? p.nightBadge : p.dayBadge}
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
             <span className="truncate sm:hidden">
-              {brief.isNightShift ? 'Ca Đêm' : 'Ca Ngày'} · {settings.workStartHour || '09:00'}–{settings.workEndHour || '18:00'}
+              {brief.isNightShift ? p.nightName : p.dayName} · {settings.workStartHour || '09:00'}–{settings.workEndHour || '18:00'}
             </span>
             <span className="hidden truncate sm:inline">{brief.shiftLabel}</span>
           </div>
@@ -55,7 +59,7 @@ export function ShiftBriefingCard({
           <button
             type="button"
             onClick={() => speak(brief.spokenSummary, 'shift-brief')}
-            aria-label="Nghe tóm tắt ca"
+            aria-label={p.listenAria}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)]"
           >
             <Volume2 className={`h-3.5 w-3.5 ${speakingId === 'shift-brief' ? 'text-[var(--accent-primary)]' : ''}`} />
@@ -66,7 +70,7 @@ export function ShiftBriefingCard({
               setDismissed(true);
               try { window.sessionStorage.setItem(`pp_brief_dismissed_${today}`, '1'); } catch { /* noop */ }
             }}
-            aria-label="Ẩn tóm tắt đầu ca"
+            aria-label={p.dismissAria}
             className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-surface)]"
           >
             <X className="h-3.5 w-3.5" />

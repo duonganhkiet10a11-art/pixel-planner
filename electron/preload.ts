@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('pixelDesktop', {
   isDesktop: true,
   getOfflineLock: () => ipcRenderer.invoke('offline-lock:get'),
   setOfflineLock: (enabled: boolean) => ipcRenderer.invoke('offline-lock:set', Boolean(enabled)),
+  setTitlebarTheme: (isDark: boolean) => ipcRenderer.invoke('window:set-titlebar-theme', Boolean(isDark)),
+  restartToUpdate: () => ipcRenderer.invoke('app:restart-to-update'),
   diskPickFolder: () => ipcRenderer.invoke('disk:pick-folder'),
   diskApplyPlan: (folderPath: string, items: unknown[]) => ipcRenderer.invoke('disk:apply-plan', folderPath, items),
   diskUndoPlan: (undoLog: unknown[]) => ipcRenderer.invoke('disk:undo-plan', undoLog),

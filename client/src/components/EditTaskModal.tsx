@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, Repeat } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
+import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import type {
   RepeatType,
   Task,
@@ -9,9 +11,9 @@ import type {
 } from '../types/models';
 import { checkScheduleConflict } from '../utils/shiftBriefingUtils';
 import {
-  TASK_CATEGORY_OPTIONS,
-  TASK_PRIORITY_OPTIONS,
-  TASK_REPEAT_OPTIONS,
+  getTaskCategoryOptions,
+  getTaskPriorityOptions,
+  getTaskRepeatOptions,
 } from '../utils/taskSelectOptions';
 import { BottomSheetModal, LuxurySelect, ShimmerButton } from './ui';
 
@@ -24,6 +26,8 @@ interface EditTaskModalProps {
 }
 
 export function EditTaskModal({ task, existingTasks = [], settings, onClose, onSave }: EditTaskModalProps) {
+  const { lang, t } = useTranslation();
+  const tk = getStudioCopy(lang).task;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<TaskCategory>('WORK');
@@ -83,13 +87,13 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
     <BottomSheetModal
       open={Boolean(task)}
       onClose={onClose}
-      title="Chỉnh sửa công việc"
-      subtitle="Cập nhật chi tiết và đồng bộ tức thì"
+      title={tk.editTitle}
+      subtitle={tk.editSub}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-            Tiêu đề
+            {tk.titleLabel}
           </label>
           <input
             type="text"
@@ -102,7 +106,7 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
 
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-            Ghi chú
+            {tk.notesLabel}
           </label>
           <textarea
             rows={2}
@@ -115,24 +119,24 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Danh mục
+              {tk.catLabel}
             </label>
             <LuxurySelect
-              label="Danh mục"
+              label={tk.catLabel}
               value={category}
               onChange={setCategory}
-              options={TASK_CATEGORY_OPTIONS}
+              options={getTaskCategoryOptions(lang)}
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Ưu tiên
+              {tk.prioLabel}
             </label>
             <LuxurySelect
-              label="Mức ưu tiên"
+              label={tk.prioLabel}
               value={priority}
               onChange={setPriority}
-              options={TASK_PRIORITY_OPTIONS}
+              options={getTaskPriorityOptions(lang)}
             />
           </div>
         </div>
@@ -140,7 +144,7 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Ngày
+              {tk.dateLabel}
             </label>
             <input
               type="date"
@@ -151,7 +155,7 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Giờ
+              {tk.timeLabel}
             </label>
             <input
               type="time"
@@ -162,13 +166,13 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Lặp lại
+              {tk.repeatLabel}
             </label>
             <LuxurySelect
-              label="Chu kỳ lặp"
+              label={tk.repeatLabel}
               value={repeatType}
               onChange={setRepeatType}
-              options={TASK_REPEAT_OPTIONS}
+              options={getTaskRepeatOptions(lang)}
             />
           </div>
         </div>
@@ -180,7 +184,7 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
             onChange={(e) => setIsImportantDay(e.target.checked)}
             className="h-4 w-4 accent-[var(--accent-primary)]"
           />
-          Đánh dấu là Ngày quan trọng
+          {tk.importantFull}
         </label>
 
         {task && dueTime && settings && (() => {
@@ -198,7 +202,7 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
                   onClick={() => setDueTime(conflict.suggestedTime!)}
                   className="cursor-pointer rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold underline"
                 >
-                  Dời sang {conflict.suggestedTime}
+                  {fmtCopy(tk.moveTo, { time: conflict.suggestedTime })}
                 </button>
               )}
             </div>
@@ -213,16 +217,16 @@ export function EditTaskModal({ task, existingTasks = [], settings, onClose, onS
             className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-500/25 bg-rose-500/8 px-3.5 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/15 disabled:opacity-50"
           >
             <Repeat className="h-3.5 w-3.5" strokeWidth={1.6} />
-            Tắt lặp lại nhanh (chuyển về Không lặp)
+            {tk.stopRepeatBtn}
           </button>
         )}
 
         <div className="flex justify-end gap-2 pt-2">
           <ShimmerButton type="button" variant="secondary" onClick={onClose}>
-            Hủy
+            {t.common.cancel}
           </ShimmerButton>
           <ShimmerButton type="submit" disabled={!title.trim() || saving}>
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            {saving ? t.common.saving : tk.saveChangesBtn}
           </ShimmerButton>
         </div>
       </form>

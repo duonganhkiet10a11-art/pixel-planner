@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { AlertTriangle, CheckCircle2, Globe, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
+import { getActiveTranslations, useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
 import { apiFetch } from '../../lib/api';
+import { readApiError } from '../../lib/apiErrors';
 import { ShimmerButton, LuxuryButton } from '../ui';
 
 interface WebAuditReport {
@@ -39,14 +42,15 @@ interface WebAuditReport {
 }
 
 function validatePublicAuditUrlClient(raw: string): string | null {
+  const errs = getActiveTranslations().common.errors;
   let parsed: URL;
   try {
     parsed = new URL(raw);
   } catch {
-    return 'URL không hợp lệ. Vui lòng nhập đầy đủ http:// hoặc https://';
+    return errs.ERR_INVALID_URL;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return 'Chỉ hỗ trợ giao thức HTTP hoặc HTTPS công khai.';
+    return errs.ERR_INVALID_URL;
   }
   const host = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
   if (
@@ -65,7 +69,7 @@ function validatePublicAuditUrlClient(raw: string): string | null {
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
     /^::ffff:(?:127\.|10\.|192\.168\.|169\.254\.|0\.)/i.test(host)
   ) {
-    return 'SSRF_BLOCKED: Đã chặn URL nội bộ / loopback / metadata riêng tư.';
+    return errs.ERR_SSRF_BLOCKED;
   }
   return null;
 }
@@ -77,6 +81,8 @@ export function WebAuditorPanel({
   onSendAuditPrompt: (prompt: string) => Promise<void>;
   onClose: () => void;
 }) {
+  const { lang, t } = useTranslation();
+  const a = getPanelsCopy(lang).auditor;
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,17 +107,14 @@ export function WebAuditorPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: clean }),
       });
-      const raw = await res.text();
-      let data: (WebAuditReport & { error?: string }) | null = null;
-      try {
-        data = raw ? (JSON.parse(raw) as WebAuditReport & { error?: string }) : null;
-      } catch {
-        data = null;
+      if (!res.ok) {
+        throw new Error(await readApiError(res, `HTTP ${res.status}`));
       }
-      if (!res.ok || !data) throw new Error(data?.error || `HTTP ${res.status}: Không thể quét URL này.`);
+      const data = (await res.json().catch(() => null)) as WebAuditReport | null;
+      if (!data) throw new Error(t.common.errors.ERR_GENERIC);
       setReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể kiểm tra URL này.');
+      setError(err instanceof Error ? err.message : t.common.errors.ERR_GENERIC);
     } finally {
       setBusy(false);
     }
@@ -121,7 +124,7 @@ export function WebAuditorPanel({
     if (!report) return;
     onClose();
     await onSendAuditPrompt(
-      `Hãy audit chuyên sâu URL ${report.finalUrl} và đề xuất code sửa cụ thể cho các vấn đề sau:\n${report.developerFixes.map((f) => `- ${f}`).join('\n')}`
+      `${fmtCopy(a.deepDivePrompt, { url: report.finalUrl })}\n${report.developerFixes.map((f) => `- ${f}`).join('\n')}`
     );
   };
 
@@ -132,7 +135,7 @@ export function WebAuditorPanel({
       </div>
       <form onSubmit={(e) => void handleRunAudit(e)} className="space-y-2.5">
         <p className="text-[11px] text-[var(--text-muted)]">
-          Quét 4 nhóm: SEO &amp; Link/Ảnh vỡ · API/Network (4xx/5xx, CORS) · Header bảo mật (CSP, HSTS, XFO) · Trải nghiệm Mobile (có chống SSRF).
+          {a.subtitle}
         </p>
         <div className="flex gap-2">
           <input
@@ -146,7 +149,7 @@ export function WebAuditorPanel({
           />
           <ShimmerButton type="submit" disabled={busy || !url.trim()} data-attr="web-audit-run-btn" className="px-4 text-xs">
             <Globe className="h-3.5 w-3.5" />
-            <span>{busy ? 'Đang quét...' : 'Quét'}</span>
+            <span>{busy ? a.scanningBtn : a.scanBtn}</span>
           </ShimmerButton>
         </div>
       </form>
@@ -162,19 +165,19 @@ export function WebAuditorPanel({
         <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1" data-testid="web-audit-report">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5">
-              <div className="font-bold text-[var(--text-primary)]">1. SEO &amp; Link/Ảnh</div>
+              <div className="font-bold text-[var(--text-primary)]">{a.seoGroup}</div>
               <div className="mt-1 space-y-0.5 text-[11px] text-[var(--text-muted)]">
-                <div>Title: {report.seoAndLinks.title ? '✓ Có' : '✗ Thiếu'}</div>
-                <div>Ảnh thiếu alt: {report.seoAndLinks.imagesMissingAlt}/{report.seoAndLinks.imagesTotal}</div>
-                <div>Link lỗi mẫu: {report.seoAndLinks.brokenLinksSampled.length}</div>
+                <div>Title: {report.seoAndLinks.title ? a.seoHas : a.seoMissing}</div>
+                <div>{a.seoMissingAlt}: {report.seoAndLinks.imagesMissingAlt}/{report.seoAndLinks.imagesTotal}</div>
+                <div>{a.seoBroken}: {report.seoAndLinks.brokenLinksSampled.length}</div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5">
-              <div className="font-bold text-[var(--text-primary)]">2. API &amp; Network</div>
+              <div className="font-bold text-[var(--text-primary)]">{a.netGroup}</div>
               <div className="mt-1 space-y-0.5 text-[11px] text-[var(--text-muted)]">
                 <div>HTTP {report.status} · {report.latencyMs}ms</div>
-                <div>CORS: {report.apiAndNetwork.corsHeader ?? 'Không mở'}</div>
+                <div>CORS: {report.apiAndNetwork.corsHeader ?? a.corsClosed}</div>
                 <div>Mixed HTTP: {report.apiAndNetwork.mixedContentCount}</div>
               </div>
             </div>
@@ -182,7 +185,7 @@ export function WebAuditorPanel({
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5">
               <div className="flex items-center gap-1 font-bold text-[var(--text-primary)]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                <span>3. Security Headers</span>
+                <span>{a.secGroup}</span>
               </div>
               <div className="mt-1 space-y-0.5 text-[11px] text-[var(--text-muted)]">
                 <div>CSP: {report.securityHeaders.csp ? '✓' : '✗'} · HSTS: {report.securityHeaders.hsts ? '✓' : '✗'}</div>
@@ -193,11 +196,11 @@ export function WebAuditorPanel({
             <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5">
               <div className="flex items-center gap-1 font-bold text-[var(--text-primary)]">
                 <Smartphone className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                <span>4. Trải nghiệm Mobile</span>
+                <span>{a.mobGroup}</span>
               </div>
               <div className="mt-1 space-y-0.5 text-[11px] text-[var(--text-muted)]">
-                <div>Viewport: {report.mobileExperience.hasViewport && report.mobileExperience.hasDeviceWidth ? '✓ Chuẩn' : '✗ Thiếu'}</div>
-                <div>Khóa zoom: {report.mobileExperience.blocksZoom ? '⚠ Có' : '✓ Không'}</div>
+                <div>Viewport: {report.mobileExperience.hasViewport && report.mobileExperience.hasDeviceWidth ? a.mobOk : a.mobMissing}</div>
+                <div>{a.zoomBlock}: {report.mobileExperience.blocksZoom ? a.zoomYes : a.zoomNo}</div>
               </div>
             </div>
           </div>
@@ -205,7 +208,7 @@ export function WebAuditorPanel({
           <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3">
             <div className="mb-1 flex items-center gap-1.5 font-bold text-[var(--accent-primary)]">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>Gợi ý sửa lỗi cho lập trình viên</span>
+              <span>{a.devFixes}</span>
             </div>
             <ul className="space-y-1 text-[11px] text-[var(--text-primary)]">
               {report.developerFixes.map((fix) => (
@@ -221,7 +224,7 @@ export function WebAuditorPanel({
             onClick={() => void handleAskAiDeepDive()}
             leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
           >
-            Phân tích &amp; sinh gợi ý sửa cùng AI trong Chat
+            {a.askAiBtn}
           </LuxuryButton>
         </div>
       )}

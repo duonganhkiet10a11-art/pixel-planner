@@ -1,19 +1,8 @@
 import type { ReactNode } from 'react';
 import { BookOpen, Bot, Database, ShieldCheck, UserCircle2 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 
 export type SettingsTabId = 'profile' | 'ai' | 'security' | 'backup';
-
-const SETTINGS_TABS: {
-  id: SettingsTabId;
-  label: string;
-  shortLabel: string;
-  Icon: typeof UserCircle2;
-}[] = [
-  { id: 'profile', label: 'Hồ sơ & Nhịp sống', shortLabel: 'Hồ sơ & Ca', Icon: UserCircle2 },
-  { id: 'ai', label: 'Trợ lý AI & Local', shortLabel: 'Trợ lý AI', Icon: Bot },
-  { id: 'security', label: 'Bảo mật & Tài khoản', shortLabel: 'Bảo mật', Icon: ShieldCheck },
-  { id: 'backup', label: 'Sao lưu & Thiết bị', shortLabel: 'Sao lưu', Icon: Database },
-];
 
 export function SettingsShell({
   activeTab,
@@ -27,13 +16,25 @@ export function SettingsShell({
   onOpenLanding?: () => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
+  const SETTINGS_TABS: {
+    id: SettingsTabId;
+    label: string;
+    shortLabel: string;
+    Icon: typeof UserCircle2;
+  }[] = [
+    { id: 'profile', label: t.workspace.nav.settings, shortLabel: t.workspace.nav.settings, Icon: UserCircle2 },
+    { id: 'ai', label: t.workspace.nav.aiAssistant, shortLabel: t.workspace.nav.aiShort, Icon: Bot },
+    { id: 'security', label: t.workspace.settings.securityHeading, shortLabel: t.workspace.settings.securityHeading, Icon: ShieldCheck },
+    { id: 'backup', label: 'Backup & Push', shortLabel: 'Backup', Icon: Database },
+  ];
   return (
     <div className="settings-ios-inputs settings-shell-grid w-full max-w-full overflow-x-hidden pt-[env(safe-area-inset-top)] pb-[max(2rem,env(safe-area-inset-bottom))]">
       {/* Desktop PC (>=1280px) fixed 220px left column; Mobile & Tablet (<1280px) 2x2 grid tabs */}
       <aside className="flex min-w-0 flex-col justify-between gap-3 border-0 bg-transparent px-0 py-0 shadow-none xl:sticky xl:top-4 xl:min-h-[480px] xl:rounded-3xl xl:border xl:border-[var(--border-hairline)] xl:bg-[var(--bg-surface)] xl:p-3.5 xl:shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)]">
         <div className="space-y-3">
           <h2 className="font-editorial px-0.5 text-xl font-semibold text-[var(--text-primary)] sm:text-2xl xl:px-2">
-            Cài đặt
+            {t.workspace.nav.settings}
           </h2>
 
           <nav
@@ -72,7 +73,7 @@ export function SettingsShell({
               className="inline-flex min-h-[36px] w-full cursor-pointer items-center gap-2 rounded-xl px-2 text-xs font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--accent-primary)]"
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent-primary)]" />
-              <span className="truncate">Xem Portfolio Showcase</span>
+              <span className="truncate">{t.workspace.nav.backLanding}</span>
             </button>
           </div>
         )}
@@ -90,7 +91,7 @@ export function SettingsShell({
               className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--text-muted)] underline-offset-4 hover:text-[var(--accent-primary)] hover:underline"
             >
               <BookOpen className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-              <span>Xem Showcase &amp; Cẩm nang sử dụng</span>
+              <span>{t.workspace.nav.backLanding}</span>
             </button>
           </div>
         )}

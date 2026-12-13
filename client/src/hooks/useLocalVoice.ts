@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from '../i18n/I18nContext';
+import {
+  sanitizeTextForSpeech,
+  speakConciseText,
+  unlockSpeechAndAudio,
+} from '../utils/voiceSpeechUtils';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -33,23 +39,15 @@ function getSpeechCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function stripMarkdownForSpeech(raw: string): string {
-  return raw
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/[*_~>]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+export const stripMarkdownForSpeech = sanitizeTextForSpeech;
 
 export function useLocalVoice({ onTranscript }: { onTranscript?: (text: string) => void } = {}) {
+  const { lang, speechLocale, t } = useTranslation();
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
+  const cancelSpeakRef = useRef<(() => void) | null>(null);
   const onTranscriptRef = useRef(onTranscript);
   onTranscriptRef.current = onTranscript;
 
@@ -59,9 +57,9 @@ export function useLocalVoice({ onTranscript }: { onTranscript?: (text: string) 
   useEffect(() => {
     return () => {
       try { recognitionRef.current?.abort(); } catch { /* noop */ }
-      if (ttsSupported) window.speechSynthesis.cancel();
+      cancelSpeakRef.current?.();
     };
-  }, [ttsSupported]);
+  }, []);
 
   const stopListening = useCallback(() => {
     try { recognitionRef.current?.stop(); } catch { /* noop */ }
@@ -70,18 +68,19 @@ export function useLocalVoice({ onTranscript }: { onTranscript?: (text: string) 
 
   const toggleListening = useCallback(() => {
     setVoiceError(null);
+    unlockSpeechAndAudio();
     if (isListening) {
       stopListening();
       return;
     }
     const Ctor = getSpeechCtor();
     if (!Ctor) {
-      setVoiceError('Trình duyệt này chưa bật Web Speech STT. Hãy dùng Chrome/Edge hoặc nhập lệnh trực tiếp.');
+      setVoiceError(t.workspace.voice.sttUnsupported);
       return;
     }
     try {
       const rec = new Ctor();
-      rec.lang = 'vi-VN';
+      rec.lang = speechLocale;
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       rec.continuous = false;
@@ -95,9 +94,9 @@ export function useLocalVoice({ onTranscript }: { onTranscript?: (text: string) 
       rec.onerror = (ev) => {
         setIsListening(false);
         if (ev.error === 'not-allowed') {
-          setVoiceError('Bạn chưa cấp quyền Micro cho trình duyệt.');
+          setVoiceError(t.workspace.voice.micDenied);
         } else if (ev.error !== 'aborted' && ev.error !== 'no-speech') {
-          setVoiceError('Không nhận diện được giọng nói, hãy thử nói rõ hơn.');
+          setVoiceError(t.workspace.voice.voiceFailed);
         }
       };
       rec.onend = () => setIsListening(false);
@@ -106,41 +105,40 @@ export function useLocalVoice({ onTranscript }: { onTranscript?: (text: string) 
       setIsListening(true);
     } catch {
       setIsListening(false);
-      setVoiceError('Không khởi động được Micro cục bộ.');
+      setVoiceError(t.workspace.voice.micDenied);
     }
-  }, [isListening, stopListening]);
+  }, [isListening, speechLocale, stopListening, t.workspace.voice]);
 
   const stopSpeaking = useCallback(() => {
+    cancelSpeakRef.current?.();
+    cancelSpeakRef.current = null;
     if (ttsSupported) window.speechSynthesis.cancel();
     setSpeakingId(null);
   }, [ttsSupported]);
 
   const speak = useCallback(
     (rawText: string, itemId = 'brief') => {
+      unlockSpeechAndAudio();
       if (!ttsSupported) {
-        setVoiceError('Thiết bị chưa hỗ trợ đọc giọng nói SpeechSynthesis.');
+        setVoiceError(t.workspace.voice.sttUnsupported);
         return;
       }
       if (speakingId === itemId) {
         stopSpeaking();
         return;
       }
-      window.speechSynthesis.cancel();
-      const text = stripMarkdownForSpeech(rawText);
+      const text = sanitizeTextForSpeech(rawText);
       if (!text) return;
 
-      const utterance = new SpeechSynthesisUtterance(text.slice(0, 1800));
-      const voices = window.speechSynthesis.getVoices();
-      const viVoice = voices.find((v) => v.lang.toLowerCase().startsWith('vi'));
-      if (viVoice) utterance.voice = viVoice;
-      utterance.lang = viVoice?.lang || 'vi-VN';
-      utterance.rate = 1.02;
-      utterance.onend = () => setSpeakingId((curr) => (curr === itemId ? null : curr));
-      utterance.onerror = () => setSpeakingId((curr) => (curr === itemId ? null : curr));
       setSpeakingId(itemId);
-      window.speechSynthesis.speak(utterance);
+      cancelSpeakRef.current = speakConciseText({
+        text,
+        lang,
+        rate: 1.25,
+        onEnd: () => setSpeakingId((curr) => (curr === itemId ? null : curr)),
+      });
     },
-    [speakingId, stopSpeaking, ttsSupported]
+    [lang, speakingId, stopSpeaking, t.workspace.voice.sttUnsupported, ttsSupported]
   );
 
   return {

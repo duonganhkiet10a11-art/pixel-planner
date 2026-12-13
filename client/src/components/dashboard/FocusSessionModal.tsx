@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, FileText, Headphones, Pause, Play, RotateCcw, Target, X } from 'lucide-react';
+import { Check, Coffee, FileText, Headphones, Pause, Play, RotateCcw, Sparkles, Target, X } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { BreakPreference, Task } from '../../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../../utils/analytics';
 import { addDailyFocusMinutes } from '../../utils/calendarExport';
@@ -13,15 +14,11 @@ interface FocusSessionModalProps {
   breakPreference: BreakPreference;
   onClose: () => void;
   onCompleteTask: (task: Task) => Promise<void>;
+  onWrapUpNext?: (completedTask: Task) => void;
 }
 
-const PRESETS = [
-  { label: '15p Nhanh', focus: 15, rest: 3 },
-  { label: '25/5 Pomodoro', focus: 25, rest: 5 },
-  { label: '50/10 Deep Work', focus: 50, rest: 10 },
-] as const;
-
-export function FocusSessionModal({ task, today, breakPreference, onClose, onCompleteTask }: FocusSessionModalProps) {
+export function FocusSessionModal({ task, today, breakPreference, onClose, onCompleteTask, onWrapUpNext }: FocusSessionModalProps) {
+  const { t } = useTranslation();
   const cadence = getCadenceMinutes(breakPreference);
   const [focusMins, setFocusMins] = useState(cadence.focus);
   const [restMins, setRestMins] = useState(cadence.rest);
@@ -30,7 +27,14 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
   const [running, setRunning] = useState(false);
   const [rainOn, setRainOn] = useState(false);
   const [completing, setCompleting] = useState(false);
+  const [postFocusPrompt, setPostFocusPrompt] = useState(false);
   const rainCtxRef = useRef<{ ctx: AudioContext; stop: () => void } | null>(null);
+
+  const PRESETS = [
+    { label: t.workspace.focus.presets.quick, focus: 15, rest: 3 },
+    { label: t.workspace.focus.presets.pomodoro, focus: 25, rest: 5 },
+    { label: t.workspace.focus.presets.deep, focus: 50, rest: 10 },
+  ] as const;
 
   useEffect(() => {
     if (!task) return;
@@ -39,12 +43,22 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
     setRestMins(c.rest);
     setPhase('focus');
     setSecondsLeft(c.focus * 60);
+    setPostFocusPrompt(false);
     setRunning(true);
     void scheduleFocusCompleteNotification(task.title, c.focus);
     return () => {
       void cancelFocusNotification();
     };
   }, [task?.id, breakPreference]);
+
+  useEffect(() => {
+    if (!task) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [task, onClose]);
 
   useEffect(() => {
     if (!rainOn || !task) {
@@ -92,9 +106,11 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
           if (phase === 'focus') {
             addDailyFocusMinutes(today, focusMins);
             trackEvent(ANALYTICS_EVENTS.FOCUS_SESSION_COMPLETED, { minutes: focusMins, early: false, task_id: task.id });
+            setPostFocusPrompt(true);
             setPhase('rest');
             return restMins * 60;
           }
+          setPostFocusPrompt(false);
           setPhase('focus');
           return focusMins * 60;
         }
@@ -152,9 +168,9 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
                 DEEP WORK PROTOCOL
               </div>
               <h3 id="focus-session-title" className="font-editorial text-xl font-semibold text-[var(--text-primary)]">
-                Deep Work Focus Session
+                {t.workspace.focus.title}
               </h3>
-              <p className="text-xs text-[var(--text-muted)]">Tập trung hôm nay, một phiên bản tốt hơn ngày mai.</p>
+              <p className="text-xs text-[var(--text-muted)]">{t.workspace.focus.subtitle}</p>
             </div>
           </div>
           <button
@@ -211,7 +227,7 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
                 {mm}:{ss}
               </span>
               <span className="mt-1 text-xs font-medium text-[var(--text-muted)]">
-                {phase === 'focus' ? (running ? 'Đang tập trung' : 'Đã tạm dừng') : `Nghỉ ${restMins} phút`}
+                {phase === 'focus' ? (running ? t.workspace.focus.focusPhase : t.workspace.focus.pause) : `${t.workspace.focus.restPhase} (${restMins}m)`}
               </span>
             </div>
           </div>
@@ -233,13 +249,52 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
           </div>
         </div>
 
+        {/* Proactive J.A.R.V.I.S. Post-Focus Bar */}
+        {postFocusPrompt && (
+          <div data-testid="post-focus-jarvis-bar" className="space-y-2 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-primary)]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              <span>{t.workspace.focus.postFocusTitle}</span>
+            </div>
+            <p className="text-[11px] text-[var(--text-secondary)]">{t.workspace.focus.postFocusDesc}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPostFocusPrompt(false);
+                  setPhase('rest');
+                  setRestMins(10);
+                  setSecondsLeft(10 * 60);
+                  setRunning(true);
+                }}
+                className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+              >
+                <Coffee className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                <span>{t.workspace.focus.takeBreak10}</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setPostFocusPrompt(false);
+                  if (!task.isCompleted) await onCompleteTask(task);
+                  if (onWrapUpNext) onWrapUpNext(task);
+                  else onClose();
+                }}
+                className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-[11px] font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>{t.workspace.focus.wrapUpNext}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Ambient Sound Row */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Headphones className="h-4 w-4 text-[var(--text-primary)]" />
             <div>
-              <div className="text-xs font-semibold text-[var(--text-primary)]">Âm thanh nền</div>
-              <div className="text-[11px] text-[var(--text-muted)]">Tiếng mưa nhẹ</div>
+              <div className="text-xs font-semibold text-[var(--text-primary)]">{t.workspace.focus.rainSound}</div>
             </div>
           </div>
           <button
@@ -265,12 +320,12 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
             className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             {running ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            <span>{running ? 'Tạm dừng' : 'Tiếp tục'}</span>
+            <span>{running ? t.workspace.focus.pause : t.workspace.focus.resume}</span>
           </button>
 
           <button
             type="button"
-            aria-label="Đặt lại đồng hồ"
+            aria-label={t.workspace.focus.reset}
             onClick={() => { setRunning(false); setSecondsLeft((phase === 'focus' ? focusMins : restMins) * 60); }}
             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
@@ -285,7 +340,7 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
             className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-contrast)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
           >
             <Check className="h-4 w-4" />
-            <span>Hoàn thành</span>
+            <span>{t.workspace.focus.completeTask}</span>
           </button>
         </div>
       </div>

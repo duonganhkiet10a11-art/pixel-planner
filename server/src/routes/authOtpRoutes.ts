@@ -26,6 +26,7 @@ const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự.').max(80),
   email: z.string().trim().email('Định dạng email không hợp lệ.').max(160),
   password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự.').max(128),
+  language: z.enum(['vi', 'en', 'ja']).optional(),
   turnstileToken: z.string().trim().optional(),
 });
 
@@ -37,6 +38,7 @@ const verifyOtpSchema = z.object({
 const resendSchema = z.object({
   email: z.string().trim().email('Email không hợp lệ.').max(160),
   purpose: z.enum(['register', 'reset']).default('register'),
+  language: z.enum(['vi', 'en', 'ja']).optional(),
 });
 
 const loginPrecheckSchema = z.object({
@@ -47,6 +49,7 @@ const loginPrecheckSchema = z.object({
 
 const forgotSchema = z.object({
   email: z.string().trim().email('Email không hợp lệ.').max(160),
+  language: z.enum(['vi', 'en', 'ja']).optional(),
   turnstileToken: z.string().trim().optional(),
 });
 

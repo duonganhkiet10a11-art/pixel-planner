@@ -27,6 +27,7 @@ interface DashboardModalsProps {
   onMovePendingToTomorrow: (tomorrowDate: string) => Promise<number>;
   onCompleteOnboarding: (patch: Partial<UserSetting>) => Promise<void>;
   onDismissOnboarding: () => Promise<void>;
+  onWrapUpFocus?: (completedTask: Task) => void;
 }
 
 export function DashboardModals({
@@ -48,6 +49,7 @@ export function DashboardModals({
   onMovePendingToTomorrow,
   onCompleteOnboarding,
   onDismissOnboarding,
+  onWrapUpFocus,
 }: DashboardModalsProps) {
   return (
     <Suspense fallback={null}>
@@ -69,6 +71,7 @@ export function DashboardModals({
           breakPreference={activeSettings.breakPreference}
           onClose={onCloseFocus}
           onCompleteTask={onToggleTask}
+          onWrapUpNext={onWrapUpFocus}
         />
       )}
       {dailyRitualOpen && (

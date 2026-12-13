@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useTranslation } from '../i18n/I18nContext';
+import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import type { Task, TaskCategory, TaskPriority, RepeatType, UserSetting } from '../types/models';
 import { checkScheduleConflict } from '../utils/shiftBriefingUtils';
 import {
-  TASK_CATEGORY_OPTIONS,
-  TASK_PRIORITY_OPTIONS,
-  TASK_REPEAT_OPTIONS,
+  getTaskCategoryOptions,
+  getTaskPriorityOptions,
+  getTaskRepeatOptions,
 } from '../utils/taskSelectOptions';
 import { BottomSheetModal, LuxurySelect, ShimmerButton } from './ui';
 
@@ -35,6 +37,8 @@ export function CreateTaskModal({
   onClose,
   onCreate,
 }: CreateTaskModalProps) {
+  const { lang, t } = useTranslation();
+  const tk = getStudioCopy(lang).task;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<TaskCategory>('WORK');
@@ -80,33 +84,33 @@ export function CreateTaskModal({
     <BottomSheetModal
       open={open}
       onClose={onClose}
-      title="Thêm công việc mới"
-      subtitle="Thiết lập rõ ràng để AI đồng hành nhắc nhở đúng nhịp"
+      title={tk.createTitle}
+      subtitle={tk.createSub}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-            Tiêu đề công việc
+            {tk.titleLabel}
           </label>
           <input
             type="text"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Ví dụ: Hoàn thiện giao diện Bento Grid"
+            placeholder={tk.titlePh}
             className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-            Ghi chú ngắn
+            {tk.notesLabel}
           </label>
           <textarea
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Chi tiết hoặc kết quả mong muốn..."
+            placeholder={tk.notesPh}
             className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
@@ -114,24 +118,24 @@ export function CreateTaskModal({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Nhóm
+              {tk.catLabel}
             </label>
             <LuxurySelect
-              label="Nhóm công việc"
+              label={tk.catLabel}
               value={category}
               onChange={setCategory}
-              options={TASK_CATEGORY_OPTIONS}
+              options={getTaskCategoryOptions(lang)}
             />
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Ưu tiên
+              {tk.prioLabel}
             </label>
             <LuxurySelect
-              label="Mức ưu tiên"
+              label={tk.prioLabel}
               value={priority}
               onChange={setPriority}
-              options={TASK_PRIORITY_OPTIONS}
+              options={getTaskPriorityOptions(lang)}
             />
           </div>
         </div>
@@ -139,7 +143,7 @@ export function CreateTaskModal({
         <div className="grid grid-cols-3 gap-3">
           <div className="col-span-1">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Ngày
+              {tk.dateLabel}
             </label>
             <input
               type="date"
@@ -150,7 +154,7 @@ export function CreateTaskModal({
           </div>
           <div className="col-span-1">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Giờ
+              {tk.timeLabel}
             </label>
             <input
               type="time"
@@ -161,13 +165,13 @@ export function CreateTaskModal({
           </div>
           <div className="col-span-1">
             <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-              Lặp lại
+              {tk.repeatLabel}
             </label>
             <LuxurySelect
-              label="Chu kỳ lặp"
+              label={tk.repeatLabel}
               value={repeatType}
               onChange={setRepeatType}
-              options={TASK_REPEAT_OPTIONS}
+              options={getTaskRepeatOptions(lang)}
             />
           </div>
         </div>
@@ -179,7 +183,7 @@ export function CreateTaskModal({
             onChange={(e) => setIsImportantDay(e.target.checked)}
             className="h-4 w-4 accent-[var(--accent-primary)]"
           />
-          Đánh dấu là sự kiện / ngày quan trọng
+          {tk.importantFull}
         </label>
 
         {dueTime && settings && (() => {
@@ -197,7 +201,7 @@ export function CreateTaskModal({
                   onClick={() => setDueTime(conflict.suggestedTime!)}
                   className="cursor-pointer rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold underline"
                 >
-                  Dời sang {conflict.suggestedTime}
+                  {fmtCopy(tk.moveTo, { time: conflict.suggestedTime })}
                 </button>
               )}
             </div>
@@ -206,10 +210,10 @@ export function CreateTaskModal({
 
         <div className="flex justify-end gap-2 pt-2">
           <ShimmerButton type="button" variant="secondary" onClick={onClose}>
-            Hủy
+            {t.common.cancel}
           </ShimmerButton>
           <ShimmerButton type="submit" disabled={!title.trim() || submitting}>
-            {submitting ? 'Đang lưu...' : 'Tạo công việc'}
+            {submitting ? t.common.saving : tk.createBtn}
           </ShimmerButton>
         </div>
       </form>

@@ -1,24 +1,55 @@
-/** Convert any API error payload / thrown value into natural Vietnamese. Never exposes raw JSON. */
+import { getActiveTranslations } from '../i18n/I18nContext';
 
-const FIELD_VI: Record<string, string> = {
-  code: 'Mã xác thực', email: 'Email', password: 'Mật khẩu', title: 'Tiêu đề', message: 'Nội dung tin nhắn',
+/** Standard error codes returned by backend and disk/network helpers. */
+export type KnownErrorCode = keyof ReturnType<typeof getActiveTranslations>['common']['errors'];
+
+const BACKEND_CODE_ALIASES: Record<string, KnownErrorCode> = {
+  INVALID_EMAIL_DOMAIN: 'ERR_INVALID_EMAIL_MX',
+  ERR_INVALID_EMAIL_MX: 'ERR_INVALID_EMAIL_MX',
+  ERR_DISPOSABLE_EMAIL: 'ERR_DISPOSABLE_EMAIL',
+  ERR_EMAIL_INVALID: 'ERR_EMAIL_INVALID',
+  EMAIL_ALREADY_EXISTS: 'ERR_EMAIL_EXISTS',
+  ERR_EMAIL_EXISTS: 'ERR_EMAIL_EXISTS',
+  TURNSTILE_REQUIRED: 'ERR_TURNSTILE_REQUIRED',
+  ERR_TURNSTILE_REQUIRED: 'ERR_TURNSTILE_REQUIRED',
+  TURNSTILE_FAILED: 'ERR_TURNSTILE_FAILED',
+  ERR_TURNSTILE_FAILED: 'ERR_TURNSTILE_FAILED',
+  TURNSTILE_MISCONFIGURED: 'ERR_TURNSTILE_MISCONFIGURED',
+  ERR_TURNSTILE_MISCONFIGURED: 'ERR_TURNSTILE_MISCONFIGURED',
+  TURNSTILE_VERIFY_ERROR: 'ERR_TURNSTILE_VERIFY_ERROR',
+  ERR_TURNSTILE_VERIFY_ERROR: 'ERR_TURNSTILE_VERIFY_ERROR',
+  OTP_INVALID: 'ERR_OTP_INVALID',
+  ERR_OTP_INVALID: 'ERR_OTP_INVALID',
+  OTP_EXPIRED: 'ERR_OTP_EXPIRED',
+  ERR_OTP_EXPIRED: 'ERR_OTP_EXPIRED',
+  OTP_NOT_FOUND: 'ERR_OTP_NOT_FOUND',
+  ERR_OTP_NOT_FOUND: 'ERR_OTP_NOT_FOUND',
+  OTP_LOCKED: 'ERR_OTP_LOCKED',
+  ERR_OTP_LOCKED: 'ERR_OTP_LOCKED',
+  OTP_COOLDOWN: 'ERR_OTP_COOLDOWN',
+  ERR_OTP_COOLDOWN: 'ERR_OTP_COOLDOWN',
+  ERR_RATE_LIMITED: 'ERR_RATE_LIMITED',
+  ERR_SSRF_BLOCKED: 'ERR_SSRF_BLOCKED',
+  ERR_INVALID_URL: 'ERR_INVALID_URL',
+  ERR_NETWORK_WAKEUP: 'ERR_NETWORK_WAKEUP',
+  ERR_DISK_ABORTED: 'ERR_DISK_ABORTED',
+  ERR_DISK_PROTECTED: 'ERR_DISK_PROTECTED',
+  ERR_DISK_PERMISSION: 'ERR_DISK_PERMISSION',
+  ERR_DISK_UNSUPPORTED: 'ERR_DISK_UNSUPPORTED',
+  ERR_2FA_INVALID: 'ERR_2FA_INVALID',
+  ERR_2FA_RATE_LIMITED: 'ERR_2FA_RATE_LIMITED',
+  ERR_DELETE_CONFIRM: 'ERR_DELETE_CONFIRM',
+  ERR_SESSION_FORBIDDEN: 'ERR_SESSION_FORBIDDEN',
+  ERR_SERVER_BUSY: 'ERR_SERVER_BUSY',
+  ERR_VALIDATION: 'ERR_VALIDATION',
 };
 
-interface RawIssue { code?: string; minimum?: number; maximum?: number; origin?: string; path?: unknown[]; message?: string }
-
-function issueToVi(issue: RawIssue): string {
-  const key = [...(issue.path ?? [])].reverse().find((p) => typeof p === 'string') as string | undefined;
-  const label = key ? FIELD_VI[key] ?? `Trường "${key}"` : 'Dữ liệu';
-  switch (issue.code) {
-    case 'too_small':
-      return issue.minimum && issue.minimum > 1 ? `${label} phải có ít nhất ${issue.minimum} ký tự.` : `${label} không được để trống.`;
-    case 'too_big':
-      return `${label} không được vượt quá ${issue.maximum} ký tự.`;
-    case 'invalid_type': return `Thiếu hoặc sai định dạng: ${label}.`;
-    case 'invalid_format': case 'invalid_string': return `${label} không đúng định dạng.`;
-    default:
-      return issue.message && /[à-ỹ]/i.test(issue.message) ? issue.message : `${label} không hợp lệ. Vui lòng kiểm tra lại.`;
-  }
+export function translateErrorCode(code?: string | null, fallback?: string): string | null {
+  if (!code) return fallback ?? null;
+  const normalized = BACKEND_CODE_ALIASES[code.trim()];
+  if (!normalized) return fallback ?? null;
+  const dict = getActiveTranslations().common.errors;
+  return dict[normalized] ?? fallback ?? dict.ERR_GENERIC;
 }
 
 function looksLikeJson(s: string): boolean {
@@ -29,22 +60,33 @@ function fromUnknown(value: unknown): string | null {
   if (typeof value === 'string') {
     const text = value.trim();
     if (!text) return null;
+    const mappedCode = translateErrorCode(text);
+    if (mappedCode) return mappedCode;
     if (looksLikeJson(text)) {
-      try { return fromUnknown(JSON.parse(text)); } catch { return null; }
+      try {
+        return fromUnknown(JSON.parse(text));
+      } catch {
+        return null;
+      }
     }
     return /^validation error$/i.test(text) ? null : text;
   }
   if (Array.isArray(value)) {
-    const lines = value.map((v) => (v && typeof v === 'object' && 'message' in (v as object) && 'code' in (v as object)
-      ? issueToVi(v as RawIssue)
-      : fromUnknown(v))).filter((x): x is string => Boolean(x));
+    const lines = value.map((v) => fromUnknown(v)).filter((x): x is string => Boolean(x));
     return lines.length ? Array.from(new Set(lines)).join(' ') : null;
   }
   if (value && typeof value === 'object') {
-    const o = value as { error?: unknown; message?: unknown; details?: unknown };
+    const o = value as { code?: unknown; error?: unknown; message?: unknown; details?: unknown };
+    if (typeof o.code === 'string') {
+      const mapped = translateErrorCode(o.code);
+      if (mapped) return mapped;
+    }
     if (Array.isArray(o.details) && o.details.length) {
-      const first = o.details[0] as { message?: unknown } | undefined;
-      // Server already returns Vietnamese `message` per detail; fall back to translating raw issues.
+      const first = o.details[0] as { message?: unknown; code?: unknown } | undefined;
+      if (first && typeof first.code === 'string') {
+        const mapped = translateErrorCode(first.code);
+        if (mapped) return mapped;
+      }
       if (first && typeof first.message === 'string' && 'field' in (first as object)) {
         return Array.from(new Set((o.details as Array<{ message: string }>).map((d) => d.message))).join(' ');
       }
@@ -56,19 +98,30 @@ function fromUnknown(value: unknown): string | null {
   return null;
 }
 
-export function toVietnameseError(value: unknown, fallback = 'Có lỗi xảy ra. Vui lòng thử lại.'): string {
-  if (value instanceof Error) return fromUnknown(value.message) ?? fallback;
-  return fromUnknown(value) ?? fallback;
+export function toLocalizedError(value: unknown, fallback?: string): string {
+  const dict = getActiveTranslations().common.errors;
+  const defaultFallback = fallback ?? dict.ERR_GENERIC;
+  if (value instanceof Error) return fromUnknown(value.message) ?? defaultFallback;
+  return fromUnknown(value) ?? defaultFallback;
 }
 
-/** Read an error body from a failed Response safely. */
+export const toVietnameseError = toLocalizedError;
+
+/** Read an error body from a failed Response safely using localized error codes. */
 export async function readApiError(res: Response, fallback?: string): Promise<string> {
+  const dict = getActiveTranslations().common.errors;
   let body: unknown = null;
-  try { body = await res.clone().json(); } catch { /* non-JSON body */ }
+  try {
+    body = await res.clone().json();
+  } catch {
+    /* non-JSON body */
+  }
   const statusFallback =
     fallback ??
-    (res.status === 429 ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.'
-      : res.status >= 500 ? 'Máy chủ đang bận. Vui lòng thử lại sau.'
-      : 'Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin.');
-  return toVietnameseError(body, statusFallback);
+    (res.status === 429
+      ? dict.ERR_RATE_LIMITED
+      : res.status >= 500
+        ? dict.ERR_SERVER_BUSY
+        : dict.ERR_VALIDATION);
+  return toLocalizedError(body, statusFallback);
 }

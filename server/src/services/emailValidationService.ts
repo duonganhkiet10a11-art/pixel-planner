@@ -59,6 +59,7 @@ const DISPOSABLE_DOMAINS = new Set([
 
 export interface EmailDomainValidationResult {
   valid: boolean;
+  code?: 'ERR_EMAIL_INVALID' | 'ERR_DISPOSABLE_EMAIL' | 'ERR_INVALID_EMAIL_MX';
   reason?: string;
   mxFallback?: boolean;
 }
@@ -85,17 +86,18 @@ export async function validateDeliverableEmail(rawEmail: string): Promise<EmailD
   const email = rawEmail.trim().toLowerCase();
   const atIdx = email.lastIndexOf('@');
   if (atIdx <= 0 || atIdx === email.length - 1) {
-    return { valid: false, reason: 'Định dạng địa chỉ email không hợp lệ.' };
+    return { valid: false, code: 'ERR_EMAIL_INVALID', reason: 'Định dạng địa chỉ email không hợp lệ.' };
   }
 
   const domain = email.slice(atIdx + 1);
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) {
-    return { valid: false, reason: 'Tên miền email không hợp lệ.' };
+    return { valid: false, code: 'ERR_EMAIL_INVALID', reason: 'Tên miền email không hợp lệ.' };
   }
 
   if (DISPOSABLE_DOMAINS.has(domain)) {
     return {
       valid: false,
+      code: 'ERR_DISPOSABLE_EMAIL',
       reason: 'Không chấp nhận địa chỉ email rác dùng một lần (disposable email). Vui lòng dùng email chính thức.',
     };
   }
@@ -106,6 +108,7 @@ export async function validateDeliverableEmail(rawEmail: string): Promise<EmailD
     if (!hasValidHost) {
       return {
         valid: false,
+        code: 'ERR_INVALID_EMAIL_MX',
         reason: 'Tên miền email chưa cấu hình máy chủ nhận thư (MX). Vui lòng kiểm tra lại.',
       };
     }
@@ -115,6 +118,7 @@ export async function validateDeliverableEmail(rawEmail: string): Promise<EmailD
     if (code === 'ENOTFOUND' || code === 'ENODATA' || code === 'NXDOMAIN') {
       return {
         valid: false,
+        code: 'ERR_INVALID_EMAIL_MX',
         reason: `Tên miền "${domain}" không tồn tại hoặc không có bản ghi MX nhận thư.`,
       };
     }

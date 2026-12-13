@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, Download, Laptop, Smartphone, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { PRODUCTION_APP_URL } from '../../config/appLinks';
+import { useTranslation } from '../../i18n/I18nContext';
 import { AndroidPanel, IphonePanel, WindowsPanel } from './InstallPlatformPanels';
 
 export type InstallPlatformTab = 'windows' | 'iphone' | 'android';
@@ -13,10 +14,10 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const TABS: Record<InstallPlatformTab, { label: string; badge: string }> = {
-  windows: { label: 'Windows', badge: '.exe / Edge & Chrome PWA' },
-  iphone: { label: 'iPhone', badge: 'Safari · Thêm vào MH chính' },
-  android: { label: 'Android', badge: 'Chrome PWA / .apk' },
+const TABS: Record<InstallPlatformTab, { label: string }> = {
+  windows: { label: 'Windows' },
+  iphone: { label: 'iPhone' },
+  android: { label: 'Android' },
 };
 
 export function PlatformInstallModal({
@@ -28,6 +29,7 @@ export function PlatformInstallModal({
   initialTab: InstallPlatformTab;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState<InstallPlatformTab>(initialTab);
   const [copied, setCopied] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -77,23 +79,23 @@ export function PlatformInstallModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--surface-base,var(--surface-elevated))] shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-[#E6DFD5] bg-[#FAF8F5] text-[#1C1917] shadow-2xl"
       >
         <div className="flex shrink-0 items-start justify-between gap-3 p-4 pb-2 sm:p-5 sm:pb-2">
           <div className="flex items-center gap-3">
             <BrandLogo size="lg" />
             <div>
-              <h3 id="platform-install-title" className="font-editorial text-xl font-semibold text-[var(--text-primary)]">
-                Cài đặt Pixel Planner
+              <h3 id="platform-install-title" className="font-editorial text-xl font-semibold text-[#1C1917]">
+                {t.landing.download.modalTitle}
               </h3>
-              <p className="text-xs text-[var(--text-muted)]">{TABS[tab].badge}</p>
+              <p className="text-xs text-[#6E655F]">{t.landing.download.modalSubtitle}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng hướng dẫn cài đặt"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--accent-soft)]"
+            aria-label={t.common.close}
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#6E655F] hover:bg-[#F3EFEA]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -112,8 +114,8 @@ export function PlatformInstallModal({
                 onClick={() => setTab(key)}
                 className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
                   selected
-                    ? 'bg-[var(--accent-primary)] text-white shadow-xs'
-                    : 'border border-[var(--border-hairline)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[#D96B38] text-white shadow-xs'
+                    : 'border border-[#E6DFD5] bg-[#F3EFEA] text-[#5C544E] hover:text-[#1C1917]'
                 }`}
               >
                 {key === 'windows' ? <Laptop className="h-3.5 w-3.5" /> : <Smartphone className="h-3.5 w-3.5" />}
@@ -131,7 +133,7 @@ export function PlatformInstallModal({
               className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--accent-primary)] px-4 text-xs font-semibold text-[var(--accent-primary)]"
             >
               <Download className="h-4 w-4" />
-              Cài đặt ngay lên thiết bị này
+              {t.landing.download.modalTitle}
             </button>
           )}
 
@@ -144,7 +146,7 @@ export function PlatformInstallModal({
               <QRCodeSVG value={PRODUCTION_APP_URL} size={104} level="M" marginSize={0} />
             </div>
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-[11px] text-[var(--text-muted)]">Quét bằng camera điện thoại để mở trực tiếp:</p>
+              <p className="text-[11px] text-[var(--text-muted)]">{t.landing.download.qrHeading}</p>
               <div
                 data-testid="install-url"
                 className="font-mono-num break-all rounded-lg border border-[var(--border-hairline)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)]"
@@ -158,7 +160,7 @@ export function PlatformInstallModal({
                 className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--text-primary)]"
               >
                 {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
-                {copied ? 'Đã chép' : 'Copy link'}
+                {copied ? t.common.copied : t.common.copy}
               </button>
             </div>
           </div>

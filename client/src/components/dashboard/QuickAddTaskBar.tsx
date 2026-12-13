@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Plus, Star } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import type { Profession, RepeatType, TaskCategory, TaskPriority } from '../../types/models';
 import { getProfessionOption, type QuickTaskTemplate } from '../../utils/professionPrompts';
 import {
-  TASK_CATEGORY_OPTIONS,
-  TASK_PRIORITY_OPTIONS,
-  TASK_REPEAT_OPTIONS,
+  getTaskCategoryOptions,
+  getTaskPriorityOptions,
+  getTaskRepeatOptions,
 } from '../../utils/taskSelectOptions';
 import { LuxuryButton, LuxurySelect } from '../ui';
 
@@ -34,7 +36,9 @@ export function QuickAddTaskBar({
   onTypingChange,
   onCreate,
 }: QuickAddTaskBarProps) {
-  const professionMeta = getProfessionOption(profession, customRoleTitle);
+  const { lang, t } = useTranslation();
+  const tk = getStudioCopy(lang).task;
+  const professionMeta = getProfessionOption(profession, customRoleTitle, lang);
   const [title, setTitle] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [dueTime, setDueTime] = useState('');
@@ -122,14 +126,14 @@ export function QuickAddTaskBar({
           value={title}
           onFocus={() => setExpanded(true)}
           onChange={(e) => handleTitleChange(e.target.value)}
-          placeholder="Thêm việc mới..."
+          placeholder={fmtCopy(tk.quickPh, { date: defaultDate })}
           className="min-h-[44px] min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none sm:min-h-0"
         />
         <LuxuryButton
           variant="ghost"
           size="icon"
           onClick={() => setExpanded((prev) => !prev)}
-          aria-label="Mở rộng tùy chọn công việc"
+          aria-label={tk.workHour}
           aria-expanded={expanded}
         >
           <ChevronDown
@@ -145,14 +149,14 @@ export function QuickAddTaskBar({
           disabled={!title.trim() || submitting}
           leftIcon={<Plus className="h-4 w-4" />}
         >
-          Thêm
+          {t.workspace.schedule.addTask}
         </LuxuryButton>
       </div>
 
       {/* Profession Quick Task Templates */}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <span className="shrink-0 text-[11px] font-medium text-[var(--text-muted)]">
-          Mẫu nhanh:
+          {tk.quickTemplates}
         </span>
         {professionMeta.quickTemplates.map((tpl) => (
           <button
@@ -178,7 +182,7 @@ export function QuickAddTaskBar({
             <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-5">
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-                  Giờ làm
+                  {tk.workHour}
                 </label>
                 <input
                   type="time"
@@ -190,40 +194,40 @@ export function QuickAddTaskBar({
 
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-                  Ưu tiên
+                  {tk.prioLabel}
                 </label>
                 <LuxurySelect
                   size="sm"
-                  label="Ưu tiên"
+                  label={tk.prioLabel}
                   value={priority}
                   onChange={setPriority}
-                  options={TASK_PRIORITY_OPTIONS}
+                  options={getTaskPriorityOptions(lang)}
                 />
               </div>
 
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-                  Danh mục
+                  {tk.catLabel}
                 </label>
                 <LuxurySelect
                   size="sm"
-                  label="Danh mục"
+                  label={tk.catLabel}
                   value={category}
                   onChange={setCategory}
-                  options={TASK_CATEGORY_OPTIONS}
+                  options={getTaskCategoryOptions(lang)}
                 />
               </div>
 
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase text-[var(--text-muted)]">
-                  Lặp lại
+                  {tk.repeatLabel}
                 </label>
                 <LuxurySelect
                   size="sm"
-                  label="Chu kỳ lặp"
+                  label={tk.repeatLabel}
                   value={repeatType}
                   onChange={setRepeatType}
-                  options={TASK_REPEAT_OPTIONS}
+                  options={getTaskRepeatOptions(lang)}
                 />
               </div>
 
@@ -243,7 +247,7 @@ export function QuickAddTaskBar({
                       isImportantDay ? 'fill-amber-400 text-amber-500' : ''
                     }`}
                   />
-                  <span>Quan trọng</span>
+                  <span>{tk.importantShort}</span>
                 </button>
               </div>
             </div>

@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Mail, User, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { mapFirebaseAuthError, useAuth } from '../../contexts/AuthContext';
+import { useTranslation } from '../../i18n/I18nContext';
 import { apiFetch } from '../../lib/api';
 import { readApiError } from '../../lib/apiErrors';
 import { ShimmerButton } from '../ui';
@@ -37,6 +39,7 @@ function GoogleMark() {
 }
 
 export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) {
+  const { t, lang } = useTranslation();
   const { isConfigured, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } =
     useAuth();
   const [tab, setTab] = useState<AuthTab>('login');
@@ -94,12 +97,12 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
     setInfoMsg(null);
 
     if (!turnstileToken) {
-      setErrorMsg('Vui lòng hoàn tất xác thực bảo mật Cloudflare Turnstile trước khi tiếp tục.');
+      setErrorMsg(t.common.errors.ERR_TURNSTILE_REQUIRED);
       return;
     }
 
     if (tab === 'register' && fullName.trim().length < 2) {
-      setErrorMsg('Vui lòng nhập họ và tên tối thiểu 2 ký tự.');
+      setErrorMsg(t.auth.nameMinError);
       return;
     }
 
@@ -115,11 +118,11 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
         if (!preRes.ok) {
           if (preData.requiresOtp) {
             setOtpState({ purpose: 'register', email: email.trim(), password });
-            setInfoMsg('Tài khoản chưa kích hoạt OTP qua Email. Vui lòng nhập mã OTP 6 số.');
+            setInfoMsg(t.auth.otpRequiredLogin);
             return;
           }
           setTurnstileReset((v) => v + 1);
-          throw new Error(await readApiError(preRes, preData.error || 'Chưa qua bước kiểm tra bảo mật.'));
+          throw new Error(await readApiError(preRes, preData.error));
         }
         await signInWithEmail(email, password);
         onClose();
@@ -131,13 +134,14 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
             fullName: fullName.trim(),
             email: email.trim(),
             password,
+            language: lang,
             turnstileToken,
           }),
         });
         const regData = (await regRes.json().catch(() => ({}))) as { email?: string; error?: string };
         if (!regRes.ok) {
           setTurnstileReset((v) => v + 1);
-          throw new Error(await readApiError(regRes, regData.error || 'Không thể đăng ký với email này.'));
+          throw new Error(await readApiError(regRes, regData.error));
         }
         setOtpState({
           purpose: 'register',
@@ -145,20 +149,20 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           fullName: fullName.trim(),
           password,
         });
-        setInfoMsg('Đã gửi mã OTP 6 số tới hộp thư của bạn (hết hạn sau 10 phút).');
+        setInfoMsg(t.auth.otpSentInfo);
       } else {
         const forgotRes = await apiFetch('/api/auth/forgot-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), turnstileToken }),
+          body: JSON.stringify({ email: email.trim(), language: lang, turnstileToken }),
         });
         const forgotData = (await forgotRes.json().catch(() => ({}))) as { email?: string; error?: string };
         if (!forgotRes.ok) {
           setTurnstileReset((v) => v + 1);
-          throw new Error(await readApiError(forgotRes, forgotData.error || 'Không thể gửi mã OTP khôi phục.'));
+          throw new Error(await readApiError(forgotRes, forgotData.error));
         }
         setOtpState({ purpose: 'reset', email: forgotData.email || email.trim() });
-        setInfoMsg('Đã gửi mã OTP 6 số khôi phục mật khẩu tới hộp thư của bạn.');
+        setInfoMsg(t.auth.resetOtpSentInfo);
       }
     } catch (err) {
       setErrorMsg(mapFirebaseAuthError(err));
@@ -214,7 +218,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           setOtpState(null);
           setOtpSuccess(false);
           setTab('login');
-          setInfoMsg('Đã đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.');
+          setInfoMsg(t.auth.passwordUpdatedLogin);
         }, 1200);
       }
     } catch (err) {
@@ -232,13 +236,13 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
       const res = await apiFetch('/api/auth/resend-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: otpState.email, purpose: otpState.purpose }),
+        body: JSON.stringify({ email: otpState.email, purpose: otpState.purpose, language: lang }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(await readApiError(res, data.error || 'Không thể gửi lại mã OTP.'));
+        throw new Error(await readApiError(res, data.error));
       }
-      setInfoMsg('Đã gửi lại mã OTP 6 số mới tới email của bạn.');
+      setInfoMsg(t.auth.otpSentInfo);
     } catch (err) {
       setErrorMsg(mapFirebaseAuthError(err));
     } finally {
@@ -263,24 +267,27 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           onClick={(e) => e.stopPropagation()}
           className="luxury-glass w-full max-w-md space-y-4 rounded-3xl p-5 shadow-2xl sm:p-6"
         >
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
               <BrandLogo size="lg" />
-              <div>
+              <div className="min-w-0">
                 <h2 id="auth-modal-title" className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  Đồng bộ Pixel Planner
+                  Pixel Planner
                 </h2>
-                <p className="text-xs text-[var(--text-muted)]">Lưu &amp; đồng bộ tức thì giữa PC và iPhone qua Cloud</p>
+                <p className="text-[11px] text-[var(--text-muted)] line-clamp-2">{t.auth.subtitle}</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Đóng hộp thoại đăng nhập"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <X className="h-4 w-4" strokeWidth={1.6} />
-            </button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <LanguageSwitcher compact />
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t.common.close}
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-elevated)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.6} />
+              </button>
+            </div>
           </div>
           {!isConfigured && (
             <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700">
@@ -311,16 +318,17 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                 type="button"
                 disabled={busy || !isConfigured}
                 onClick={() => void handleGoogle()}
-                className="ceramic-surface flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-all hover:border-[var(--border-strong)] hover:shadow-sm disabled:opacity-50"
+                data-attr="auth-google-btn"
+                className="ceramic-surface flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-semibold text-[var(--text-primary)] transition-all hover:border-[var(--border-strong)] hover:shadow-sm disabled:opacity-50"
               >
                 <GoogleMark />
-                <span>Tiếp tục với Google</span>
+                <span>{t.auth.googleBtn}</span>
               </button>
 
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />
                 <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-                  hoặc dùng Email
+                  {t.auth.orDivider}
                 </span>
                 <span className="h-px flex-1 bg-[var(--border-hairline)]" />
               </div>
@@ -328,9 +336,9 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
               <div className="ceramic-surface relative grid grid-cols-3 rounded-full p-1">
                 {(
                   [
-                    { id: 'login', label: 'Đăng nhập' },
-                    { id: 'register', label: 'Đăng ký' },
-                    { id: 'forgot', label: 'Quên MK' },
+                    { id: 'login', label: t.auth.tabLogin },
+                    { id: 'register', label: t.auth.tabRegister },
+                    { id: 'forgot', label: t.auth.tabForgot },
                   ] as const
                 ).map((item) => {
                   const active = tab === item.id;
@@ -362,7 +370,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
               <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
                 {tab === 'register' && (
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Họ tên</label>
+                    <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{t.auth.fullNamePlaceholder}</label>
                     <div className="relative">
                       <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" strokeWidth={1.6} />
                       <input
@@ -370,7 +378,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                         required
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Nguyễn Văn A"
+                        placeholder={t.auth.fullNamePlaceholder}
                         className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
                     </div>
@@ -378,7 +386,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                 )}
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Email thật (nhận OTP)</label>
+                  <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">{t.auth.emailPlaceholder}</label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" strokeWidth={1.6} />
                     <input
@@ -386,7 +394,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
+                      placeholder={t.auth.emailPlaceholder}
                       data-attr="auth-email-input"
                       className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2.5 pl-10 pr-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
                     />
@@ -396,15 +404,15 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                 {tab !== 'forgot' && (
                   <div>
                     <div className="mb-1 flex items-center justify-between">
-                      <label className="text-xs font-medium text-[var(--text-secondary)]">Mật khẩu</label>
+                      <label className="text-xs font-medium text-[var(--text-secondary)]">{t.auth.passwordPlaceholder}</label>
                       {tab === 'login' && (
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => switchTab('forgot')}
-                          className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline disabled:opacity-50"
+                          className="cursor-pointer text-[11px] font-medium text-[var(--accent-primary)] hover:underline disabled:opacity-50"
                         >
-                          Quên mật khẩu?
+                          {t.auth.tabForgot}?
                         </button>
                       )}
                     </div>
@@ -416,13 +424,13 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                         minLength={6}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Tối thiểu 6 ký tự"
+                        placeholder={t.auth.passwordPlaceholder}
                         className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] py-2.5 pl-10 pr-11 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                         className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" strokeWidth={1.6} /> : <Eye className="h-4 w-4" strokeWidth={1.6} />}
@@ -438,12 +446,12 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
 
                 <ShimmerButton type="submit" disabled={busy || !turnstileToken} data-attr="auth-submit-btn" className="mt-1 min-h-[44px] w-full text-sm font-semibold">
                   {busy
-                    ? 'Đang xử lý...'
+                    ? t.common.saving
                     : tab === 'login'
-                      ? 'Đăng nhập'
+                      ? t.auth.loginSubmit
                       : tab === 'register'
-                        ? 'Đăng ký & Gửi mã OTP'
-                        : 'Gửi mã OTP khôi phục'}
+                        ? t.auth.registerSubmit
+                        : t.auth.forgotSubmit}
                 </ShimmerButton>
 
                 {onContinueAsGuest && (
@@ -453,9 +461,9 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                       onContinueAsGuest();
                       onClose();
                     }}
-                    className="ceramic-surface flex min-h-[40px] w-full items-center justify-center rounded-2xl px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                    className="ceramic-surface flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-2xl px-4 py-2 text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                   >
-                    Dùng thử ngay (Chế độ Khách cục bộ)
+                    {t.auth.continueGuest}
                   </button>
                 )}
               </form>

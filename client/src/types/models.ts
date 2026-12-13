@@ -109,6 +109,7 @@ export interface UserSetting {
   dailyFocusGoal: number;
   onboardingCompleted: boolean;
   theme: PastelTheme;
+  language?: 'vi' | 'en' | 'ja';
   morningBriefTime: string;
   eveningReviewTime: string;
   updatedAt?: string;

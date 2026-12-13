@@ -46,6 +46,8 @@ export interface AgentRunOptions {
   fastLocalModel?: string;
   deepLocalModel?: string;
   localOnlyLock?: boolean;
+  language?: 'vi' | 'en' | 'ja';
+  voiceMode?: boolean;
   attachmentContext?: string;
   attachmentName?: string;
   ownerUid?: string;
@@ -81,7 +83,9 @@ function buildAgentInstruction(
   attachmentName?: string,
   webSources: WebSourceDoc[] = [],
   ragSection = '',
-  userMessage = ''
+  userMessage = '',
+  language: 'vi' | 'en' | 'ja' = 'vi',
+  voiceMode = false
 ): string {
   const pruned = [...tasks.filter((t) => !t.isCompleted), ...tasks.filter((t) => t.isCompleted)].slice(0, 28);
   const taskLines = pruned.length === 0
@@ -104,16 +108,26 @@ function buildAgentInstruction(
             '5) Cuối phản hồi, BẮT BUỘC gắn đúng 1 khối JSON sau để UI hiển thị nút Áp dụng lịch (TUYỆT ĐỐI không giới hạn 4 việc/ngày):\n<proposed_tasks>\n[{"title":"Tên việc ngắn gọn","scheduledTime":"HH:mm","durationMinutes":50,"priority":"HIGH","category":"WORK","fixed":false,"action":"create"}]\n</proposed_tasks>',
           ].join('\n');
 
-  const isPureKnowledge = intent === 'general_chat' && !/\b(việc|lịch|task|hôm nay|tiến độ|deadline|ưu tiên)\b/i.test(userMessage ?? '');
+  const langDirective =
+    language === 'ja'
+      ? 'LANGUAGE: Always reply in polite Japanese (Desu/Masu form, natural scheduling/AI terms).'
+      : language === 'en'
+        ? 'LANGUAGE: Always reply in natural, concise international English.'
+        : 'NGÔN NGỮ: luôn trả lời bằng tiếng Việt tự nhiên, thân thiện như người thật; không chèn từ khóa/tên công cụ tiếng Anh vào câu trả lời.';
+  const voiceDirective = voiceMode
+    ? 'VOICE MODE (STRICT): Reply directly in 1–2 short spoken sentences (under 35 words total). No markdown bullets, no long explanations.'
+    : '';
+  const isPureKnowledge = intent === 'general_chat' && !/\b(việc|lịch|task|hôm nay|tiến độ|deadline|ưu tiên|schedule|plan|予定|タスク)\b/i.test(userMessage ?? '');
   const sections = [
     UNTRUSTED_DATA_SYSTEM_RULE,
     buildDynamicSystemPrompt(vibe, profile),
     intentRule,
-    'Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking) hay mở đầu tiếng Anh.',
-    'NGÔN NGỮ: luôn trả lời bằng tiếng Việt tự nhiên, thân thiện như người thật; không chèn từ khóa/tên công cụ tiếng Anh (create_tasks, reschedule, schedule_action...) vào câu trả lời; chỉ giữ nguyên tên riêng hoặc thuật ngữ người dùng tự gõ bằng tiếng Anh.',
+    'Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking).',
+    langDirective,
+    ...(voiceDirective ? [voiceDirective] : []),
     isPureKnowledge
-      ? `Hôm nay: ${today}. Ngữ cảnh: Câu hỏi kiến thức/ngoài luồng — trả lời trực diện, không tự ý nhồi lịch trình hay đoán mò sang PM.`
-      : `Hôm nay: ${today} (Ngày mai: ${getTomorrowDate(today)}). Hiện có ${tasks.length} việc hôm nay:\n${taskLines}`,
+      ? `Today: ${today}. Context: Knowledge/general question — answer directly without stuffing sample schedules.`
+      : `Today: ${today} (Tomorrow: ${getTomorrowDate(today)}). Current tasks (${tasks.length}):\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {
     const safeName = (attachmentName || 'tài liệu đính kèm').replace(/["<>]/g, '_').slice(0, 120);
@@ -255,7 +269,20 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   const chain = buildProviderChain(opts.aiProvider, localUrl, localModel, opts.userMessage, hasRichContext, {
     fastLocalModel: opts.fastLocalModel, deepLocalModel: opts.deepLocalModel, localOnlyLock: opts.localOnlyLock,
   });
-  const systemPrompt = buildAgentInstruction(opts.vibe, opts.profile, opts.todayTasks, intent, subType, opts.attachmentContext, opts.attachmentName, webSources, ragRes.contextSection, opts.userMessage);
+  const systemPrompt = buildAgentInstruction(
+    opts.vibe,
+    opts.profile,
+    opts.todayTasks,
+    intent,
+    subType,
+    opts.attachmentContext,
+    opts.attachmentName,
+    webSources,
+    ragRes.contextSection,
+    opts.userMessage,
+    opts.language ?? 'vi',
+    Boolean(opts.voiceMode)
+  );
   const attachmentInfo = hasRichContext ? { fileName: opts.attachmentName, context: opts.attachmentContext, webSources } : undefined;
 
   for (const attempt of chain) {

@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Calendar, Clock, GripVertical, MoreHorizontal, Pencil, Play, Repeat, Star, Trash2 } from 'lucide-react';
+import { Calendar, Clock, GripVertical, Pencil, Play, Repeat, Star, Trash2 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { Task } from '../../types/models';
 import { AnimatedCheckbox } from '../ui';
+import { SwipeableTaskShell } from './SwipeableTaskShell';
 
 interface SortableTaskRowProps {
   task: Task;
@@ -20,11 +22,11 @@ interface SortableTaskRowProps {
   onFocusTask?: (task: Task) => void;
 }
 
-const CATEGORY_STYLES: Record<Task['category'], { label: string; badgeClass: string }> = {
-  WORK: { label: 'Công việc', badgeClass: 'bg-sky-500/8 text-sky-700 border-sky-500/20' },
-  STUDY: { label: 'Học tập', badgeClass: 'bg-violet-500/8 text-violet-700 border-violet-500/20' },
-  HEALTH: { label: 'Sức khỏe', badgeClass: 'bg-emerald-500/8 text-emerald-700 border-emerald-500/20' },
-  PERSONAL: { label: 'Cá nhân', badgeClass: 'bg-rose-500/8 text-rose-700 border-rose-500/20' },
+const CATEGORY_BADGES: Record<Task['category'], string> = {
+  WORK: 'bg-sky-500/8 text-sky-700 border-sky-500/20',
+  STUDY: 'bg-violet-500/8 text-violet-700 border-violet-500/20',
+  HEALTH: 'bg-emerald-500/8 text-emerald-700 border-emerald-500/20',
+  PERSONAL: 'bg-rose-500/8 text-rose-700 border-rose-500/20',
 };
 
 const PRIORITY_DOT: Record<Task['priority'], string> = {
@@ -47,7 +49,7 @@ export function SortableTaskRow({
   onDelete,
   onFocusTask,
 }: SortableTaskRowProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const {
     attributes,
@@ -63,7 +65,8 @@ export function SortableTaskRow({
     transition,
   };
 
-  const cat = CATEGORY_STYLES[task.category];
+  const catLabel = t.common.categories[task.category];
+  const catBadgeClass = CATEGORY_BADGES[task.category];
   const isCompact = density === 'compact';
   const showDate = !isCompact || (todayDate ? task.dueDate !== todayDate : true) || expanded;
 
@@ -99,8 +102,8 @@ export function SortableTaskRow({
   chips.push({
     key: 'cat',
     node: (
-      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${cat.badgeClass}`}>
-        {cat.label}
+      <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${catBadgeClass}`}>
+        {catLabel}
       </span>
     ),
   });
@@ -130,7 +133,7 @@ export function SortableTaskRow({
       ))}
     </div>
   );
-  return (
+  const rowInner = (
     <div
       ref={setNodeRef}
       style={style}
@@ -141,7 +144,7 @@ export function SortableTaskRow({
           ? 'relative z-20 bg-[var(--surface-elevated)] shadow-md ring-1 ring-[var(--accent-primary)]/40'
           : task.isCompleted
             ? 'bg-[var(--surface-elevated)]/40 opacity-60'
-            : 'hover:bg-[var(--surface-elevated)]'
+            : 'bg-[var(--bg-surface)] hover:bg-[var(--surface-elevated)]'
       }`}
     >
       <div className="shrink-0 sm:pt-0.5">
@@ -207,53 +210,37 @@ export function SortableTaskRow({
             {isCompact && metaItems}
           </div>
 
-          {/* Mobile: compact MoreHorizontal dropdown; Desktop: hover-reveal 3-button toolbar */}
-          <div className="relative flex shrink-0 items-center">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={`Tùy chọn cho ${task.title}`}
-              aria-expanded={mobileMenuOpen}
-              className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] md:hidden"
-            >
-              <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} />
-            </button>
+          {/* Mobile: 1-tap Focus + Swipe; Desktop: hover-reveal 4-button toolbar */}
+          <div className="relative flex shrink-0 items-center gap-1">
+            {onFocusTask && !task.isCompleted && (
+              <button
+                type="button"
+                onClick={() => onFocusTask(task)}
+                aria-label={`${t.workspace.schedule.focusBtn} ${task.title}`}
+                className="tactile-btn tactile-btn-ghost flex h-9 w-9 items-center justify-center rounded-xl text-[var(--accent-primary)] md:hidden"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" strokeWidth={1.7} />
+              </button>
+            )}
 
-            <div
-              className={`${
-                mobileMenuOpen
-                  ? 'absolute right-0 top-11 z-20 flex rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-strong)] p-1 shadow-lg backdrop-blur-xl'
-                  : 'hidden'
-              } items-center gap-1 transition-all duration-200 md:static md:z-auto md:flex md:translate-x-1 md:border-0 md:bg-transparent md:p-0 md:opacity-0 md:shadow-none md:backdrop-blur-none md:group-hover:translate-x-0 md:group-hover:opacity-100 md:focus-within:translate-x-0 md:focus-within:opacity-100`}
-            >
+            <div className="hidden items-center gap-1 transition-all duration-200 md:flex md:translate-x-1 md:opacity-0 md:group-hover:translate-x-0 md:group-hover:opacity-100 md:focus-within:translate-x-0 md:focus-within:opacity-100">
               {onFocusTask && !task.isCompleted && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onFocusTask(task);
-                  }}
-                  aria-label={`Tập trung ${task.title}`}
-                  title="Tập trung (Timer)"
+                  onClick={() => onFocusTask(task)}
+                  aria-label={`${t.workspace.schedule.focusBtn} ${task.title}`}
+                  title={t.workspace.schedule.focusBtn}
                   data-attr="taskrow-focus-open"
-                  className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl text-[var(--accent-primary)] active:scale-[0.98] sm:h-8 sm:w-8"
+                  className="tactile-btn tactile-btn-ghost flex h-8 w-8 items-center justify-center rounded-xl text-[var(--accent-primary)] active:scale-[0.98]"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" strokeWidth={1.7} />
                 </button>
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onToggleImportant(task);
-                }}
-                aria-label={
-                  task.isImportantDay
-                    ? `Bỏ ghim ngày quan trọng ${task.title}`
-                    : `Ghim ngày quan trọng ${task.title}`
-                }
-                title={task.isImportantDay ? 'Bỏ ghim quan trọng' : 'Ghim ngày quan trọng'}
-                className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] sm:h-8 sm:w-8"
+                onClick={() => onToggleImportant(task)}
+                aria-label={task.title}
+                className="tactile-btn tactile-btn-ghost flex h-8 w-8 items-center justify-center rounded-xl active:scale-[0.98]"
               >
                 <Star
                   className={`h-3.5 w-3.5 ${
@@ -264,23 +251,17 @@ export function SortableTaskRow({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onEdit(task);
-                }}
-                aria-label={`Sửa ${task.title}`}
-                className="tactile-btn tactile-btn-ghost flex h-11 w-11 items-center justify-center rounded-xl hover:text-[var(--accent-primary)] active:scale-[0.98] sm:h-8 sm:w-8"
+                onClick={() => onEdit(task)}
+                aria-label={`${t.common.edit} ${task.title}`}
+                className="tactile-btn tactile-btn-ghost flex h-8 w-8 items-center justify-center rounded-xl hover:text-[var(--accent-primary)] active:scale-[0.98]"
               >
                 <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onDelete(task.id);
-                }}
-                aria-label={`Xóa ${task.title}`}
-                className="tactile-btn tactile-btn-danger flex h-11 w-11 items-center justify-center rounded-xl active:scale-[0.98] sm:h-8 sm:w-8"
+                onClick={() => onDelete(task.id)}
+                aria-label={`${t.common.delete} ${task.title}`}
+                className="tactile-btn tactile-btn-danger flex h-8 w-8 items-center justify-center rounded-xl active:scale-[0.98]"
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
               </button>
@@ -310,5 +291,15 @@ export function SortableTaskRow({
         {!isCompact && metaItems}
       </div>
     </div>
+  );
+
+  return (
+    <SwipeableTaskShell
+      isCompleted={task.isCompleted}
+      onSwipeFocus={() => (onFocusTask && !task.isCompleted ? onFocusTask(task) : onToggle(task))}
+      onSwipeDelete={() => onDelete(task.id)}
+    >
+      {rowInner}
+    </SwipeableTaskShell>
   );
 }

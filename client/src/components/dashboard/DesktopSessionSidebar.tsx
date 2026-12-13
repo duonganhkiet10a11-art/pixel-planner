@@ -9,6 +9,8 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
 import type { ChatSession } from '../../types/models';
 
 interface DesktopSessionSidebarProps {
@@ -48,6 +50,8 @@ export function DesktopSessionSidebar({
   onOpenCalendar,
   onToggleSettingsPopover,
 }: DesktopSessionSidebarProps) {
+  const { lang } = useTranslation();
+  const sCopy = getPanelsCopy(lang).sidebar;
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -66,21 +70,21 @@ export function DesktopSessionSidebar({
 
   return (
     <aside
-      aria-label="Lịch sử phiên làm việc"
+      aria-label={sCopy.ariaLabel}
       data-testid="desktop-session-sidebar"
       className="hidden w-[256px] shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 backdrop-blur-md transition-all duration-200 lg:flex"
     >
       {/* Compact Header + Collapse */}
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-3 py-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-          Phiên làm việc
+          {sCopy.sessionsTitle}
         </span>
 
         <button
           type="button"
           onClick={onCollapse}
-          title="Thu gọn cột lịch sử"
-          aria-label="Thu gọn cột lịch sử"
+          title={sCopy.collapse}
+          aria-label={sCopy.collapse}
           className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"
         >
           <PanelLeftClose className="h-4 w-4" />
@@ -98,7 +102,7 @@ export function DesktopSessionSidebar({
         >
           <span className="inline-flex items-center gap-1.5">
             <MessageSquarePlus className="h-3.5 w-3.5" />
-            <span>Phiên mới</span>
+            <span>{sCopy.newSession}</span>
           </span>
           <kbd className="rounded-md bg-black/10 px-1.5 py-0.5 font-mono-num text-[10px]">Ctrl+N</kbd>
         </button>
@@ -109,7 +113,7 @@ export function DesktopSessionSidebar({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm phiên hội thoại..."
+            placeholder={sCopy.searchPlaceholder}
             className="min-h-[34px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
@@ -119,7 +123,7 @@ export function DesktopSessionSidebar({
       <div data-lenis-prevent className="custom-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-2">
         {filtered.length === 0 ? (
           <div className="py-8 text-center text-[11px] text-[var(--text-muted)]">
-            Chưa có phiên phù hợp.
+            {sCopy.empty}
           </div>
         ) : (
           filtered.map((s) => {
@@ -149,7 +153,7 @@ export function DesktopSessionSidebar({
                     <button
                       type="button"
                       onClick={() => void commitRename(s.id)}
-                      aria-label="Lưu tên phiên"
+                      aria-label={sCopy.saveTitle}
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-emerald-600 hover:bg-emerald-500/10"
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -167,14 +171,14 @@ export function DesktopSessionSidebar({
                         {s.title}
                       </div>
                       <div className="truncate text-[10px] text-[var(--text-muted)]">
-                        {s.messageCount ?? 0} tin nhắn
+                        {fmtCopy(sCopy.msgUnit, { count: s.messageCount ?? 0 })}
                       </div>
                     </button>
 
                     <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                       <button
                         type="button"
-                        aria-label="Đổi tên phiên"
+                        aria-label={sCopy.renameTitle}
                         onClick={() => { setEditingId(s.id); setDraftTitle(s.title); }}
                         className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
@@ -182,7 +186,7 @@ export function DesktopSessionSidebar({
                       </button>
                       <button
                         type="button"
-                        aria-label="Xóa phiên"
+                        aria-label={sCopy.deleteTitle}
                         onClick={() => void onDeleteSession(s.id)}
                         className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:text-rose-500"
                       >
@@ -206,10 +210,10 @@ export function DesktopSessionSidebar({
         >
           <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
             <CalendarDays className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            <span>Lịch tháng</span>
+            <span>{sCopy.calendarTitle}</span>
           </span>
           <span className="font-mono-num text-[11px] font-semibold text-[var(--text-muted)]">
-            {completedCount}/{completedCount + pendingCount} việc
+            {fmtCopy(sCopy.tasksCount, { done: completedCount, total: completedCount + pendingCount })}
           </span>
         </button>
 
@@ -235,8 +239,8 @@ export function DesktopSessionSidebar({
             type="button"
             data-attr="sidebar-settings-popover-btn"
             onClick={onToggleSettingsPopover}
-            aria-label="Mở menu cài đặt nhanh"
-            title="Cài đặt & Bảo mật"
+            aria-label={sCopy.settingsAria}
+            title={sCopy.settingsAria}
             className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
           >
             <Settings className="h-4 w-4" strokeWidth={1.8} />

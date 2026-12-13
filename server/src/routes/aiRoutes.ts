@@ -33,7 +33,7 @@ aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction
       return;
     }
     if (!(await canAccessChatSession(requestedSessionId, req.verifiedUid))) {
-      res.status(403).json({ error: 'Forbidden: you do not own this chat session' });
+      res.status(403).json({ code: 'ERR_SESSION_FORBIDDEN', error: 'Forbidden: you do not own this chat session' });
       return;
     }
     const messages = await prisma.chatMessage.findMany({ where: { sessionId: requestedSessionId }, orderBy: { createdAt: 'asc' }, take: limit });
@@ -111,6 +111,8 @@ async function executeChatTurn(
     fastLocalModel: parsed.fastLocalModel ?? setting.fastLocalModel,
     deepLocalModel: parsed.deepLocalModel ?? setting.deepLocalModel,
     localOnlyLock: parsed.localOnlyLock ?? Boolean(setting.localOnlyLock),
+    language: parsed.language ?? 'vi',
+    voiceMode: Boolean(parsed.voiceMode),
     attachmentContext: parsed.attachmentContext,
     attachmentName: parsed.attachmentMeta?.fileName,
     ownerUid,
@@ -262,7 +264,7 @@ aiRouter.patch('/messages/:id/apply-plan', async (req: Request, res: Response, n
     const msg = await prisma.chatMessage.findUnique({ where: { id } });
     if (!msg) { res.status(404).json({ error: 'Message not found' }); return; }
     if (!msg.sessionId || !(await canAccessChatSession(msg.sessionId, req.verifiedUid))) {
-      res.status(403).json({ error: 'Forbidden: you do not own this message' });
+      res.status(403).json({ code: 'ERR_SESSION_FORBIDDEN', error: 'Forbidden: you do not own this message' });
       return;
     }
     let parsed: Record<string, unknown> = {};
@@ -307,15 +309,15 @@ aiRouter.post('/web-audit', async (req: Request, res: Response, next: NextFuncti
   try {
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
     if (!rawUrl) {
-      res.status(400).json({ error: 'Vui lòng cung cấp URL hợp lệ để kiểm tra.' });
+      res.status(400).json({ code: 'ERR_INVALID_URL', error: 'Please provide a valid public URL.' });
       return;
     }
     const report = await auditPublicUrl(rawUrl);
     res.json(report);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Không thể kiểm tra URL này.';
+    const msg = err instanceof Error ? err.message : 'Unable to inspect this URL.';
     if (msg.startsWith('SSRF_BLOCKED:')) {
-      res.status(400).json({ error: msg });
+      res.status(400).json({ code: 'ERR_SSRF_BLOCKED', error: msg });
       return;
     }
     next(err);
@@ -328,7 +330,7 @@ aiRouter.delete('/messages', async (req: Request, res: Response, next: NextFunct
     const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId.trim() : '';
     if (sessionId) {
       if (!(await canAccessChatSession(sessionId, req.verifiedUid))) {
-        res.status(403).json({ error: 'Forbidden: you do not own this chat session' });
+        res.status(403).json({ code: 'ERR_SESSION_FORBIDDEN', error: 'Forbidden: you do not own this chat session' });
         return;
       }
       const result = await prisma.chatMessage.deleteMany({ where: { sessionId } });

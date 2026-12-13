@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import { validateDeliverableEmail } from './emailValidationService';
-import { buildOtpEmailHtml } from './emailTemplates';
+import { buildOtpEmailHtml, getOtpEmailSubject, type EmailLanguage } from './emailTemplates';
 import { sendEmailSafely } from './mailerService';
 
 export type OtpPurpose = 'register' | 'reset';
@@ -48,7 +48,7 @@ function generateSixDigitOtp(): string {
   return String(crypto.randomInt(100000, 1_000_000));
 }
 
-async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurpose) {
+async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurpose, language: EmailLanguage = 'vi') {
   const latest = await prisma.emailOtpCode.findFirst({
     where: { email, purpose },
     orderBy: { createdAt: 'desc' },
@@ -57,7 +57,7 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
     const elapsedMs = Date.now() - latest.createdAt.getTime();
     if (elapsedMs < RESEND_COOLDOWN_MS) {
       const waitSec = Math.ceil((RESEND_COOLDOWN_MS - elapsedMs) / 1000);
-      throw new AuthOtpError(429, 'OTP_COOLDOWN', `Vui lòng đợi ${waitSec} giây trước khi gửi lại mã OTP.`, waitSec);
+      throw new AuthOtpError(429, 'ERR_OTP_COOLDOWN', `Vui lòng đợi ${waitSec} giây trước khi gửi lại mã OTP.`, waitSec);
     }
   }
 
@@ -78,34 +78,32 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
     },
   });
 
-  const html = buildOtpEmailHtml({ fullName, email, otpCode, purpose, expiresMinutes: 10 });
-  const subject =
-    purpose === 'reset'
-      ? `[Pixel Planner] Mã OTP đặt lại mật khẩu: ${otpCode}`
-      : `[Pixel Planner] Mã OTP kích hoạt tài khoản: ${otpCode}`;
+  const html = buildOtpEmailHtml({ fullName, email, otpCode, purpose, expiresMinutes: 10, language });
+  const subject = getOtpEmailSubject(purpose, otpCode, language);
 
   const mailResult = await sendEmailSafely({
     to: email,
     subject,
     html,
-    text: `Ma OTP cua ban la ${otpCode} (hieu luc 10 phut).`,
+    text: `OTP: ${otpCode} (10m).`,
   });
 
   return { expiresInSeconds: 600, cooldownSeconds: 60, mailMode: mailResult.mode };
 }
 
-export async function registerEmailAccount(params: { fullName: string; email: string; password: string }) {
+export async function registerEmailAccount(params: { fullName: string; email: string; password: string; language?: EmailLanguage }) {
   const email = params.email.trim().toLowerCase();
   const fullName = params.fullName.trim();
+  const language: EmailLanguage = params.language ?? 'vi';
 
   const domainCheck = await validateDeliverableEmail(email);
   if (!domainCheck.valid) {
-    throw new AuthOtpError(400, 'INVALID_EMAIL_DOMAIN', domainCheck.reason || 'Email không hợp lệ hoặc không có bản ghi MX.');
+    throw new AuthOtpError(400, domainCheck.code || 'ERR_INVALID_EMAIL_MX', domainCheck.reason || 'Email không hợp lệ hoặc không có bản ghi MX.');
   }
 
   const existing = await prisma.emailAuthAccount.findUnique({ where: { email } });
   if (existing && existing.isVerified) {
-    throw new AuthOtpError(409, 'EMAIL_ALREADY_EXISTS', 'Email này đã được đăng ký và kích hoạt trước đó.');
+    throw new AuthOtpError(409, 'ERR_EMAIL_EXISTS', 'Email này đã được đăng ký và kích hoạt trước đó.');
   }
 
   const passwordHash = hashPassword(params.password);
@@ -115,7 +113,7 @@ export async function registerEmailAccount(params: { fullName: string; email: st
     create: { email, fullName, passwordHash, isVerified: false },
   });
 
-  const sent = await issueAndSendOtp(email, fullName, 'register');
+  const sent = await issueAndSendOtp(email, fullName, 'register', language);
   return { requiresOtp: true, email, fullName, ...sent };
 }
 
@@ -152,18 +150,18 @@ export async function verifyAccountOtp(params: { email: string; code: string }) 
   return { verified: true, email: account.email, fullName: account.fullName };
 }
 
-export async function resendEmailOtp(params: { email: string; purpose: OtpPurpose }) {
+export async function resendEmailOtp(params: { email: string; purpose: OtpPurpose; language?: EmailLanguage }) {
   const email = params.email.trim().toLowerCase();
   const domainCheck = await validateDeliverableEmail(email);
   if (!domainCheck.valid) {
-    throw new AuthOtpError(400, 'INVALID_EMAIL_DOMAIN', domainCheck.reason || 'Tên miền email không hợp lệ.');
+    throw new AuthOtpError(400, domainCheck.code || 'ERR_INVALID_EMAIL_MX', domainCheck.reason || 'Tên miền email không hợp lệ.');
   }
 
   const account = await prisma.emailAuthAccount.findUnique({ where: { email } });
   if (!account) {
     throw new AuthOtpError(404, 'ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản với email này.');
   }
-  const sent = await issueAndSendOtp(email, account.fullName, params.purpose);
+  const sent = await issueAndSendOtp(email, account.fullName, params.purpose, params.language ?? 'vi');
   return { sent: true, email, ...sent };
 }
 
@@ -176,11 +174,11 @@ export async function precheckEmailLogin(params: { email: string }) {
   return { eligible: true };
 }
 
-export async function requestPasswordResetOtp(params: { email: string }) {
+export async function requestPasswordResetOtp(params: { email: string; language?: EmailLanguage }) {
   const email = params.email.trim().toLowerCase();
   const domainCheck = await validateDeliverableEmail(email);
   if (!domainCheck.valid) {
-    throw new AuthOtpError(400, 'INVALID_EMAIL_DOMAIN', domainCheck.reason || 'Email không hợp lệ.');
+    throw new AuthOtpError(400, domainCheck.code || 'ERR_INVALID_EMAIL_MX', domainCheck.reason || 'Email không hợp lệ.');
   }
 
   const account = await prisma.emailAuthAccount.findUnique({ where: { email } });
@@ -195,7 +193,7 @@ export async function requestPasswordResetOtp(params: { email: string }) {
     });
   }
   const displayName = account?.fullName || email.split('@')[0] || 'Bạn';
-  const sent = await issueAndSendOtp(email, displayName, 'reset');
+  const sent = await issueAndSendOtp(email, displayName, 'reset', params.language ?? 'vi');
   return { sent: true, email, ...sent };
 }
 

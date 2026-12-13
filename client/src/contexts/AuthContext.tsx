@@ -20,6 +20,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider, isFirebaseConfigured } from '../config/firebase';
+import { getActiveTranslations } from '../i18n/I18nContext';
 import { apiFetch } from '../lib/api';
 import { reconnectAuthenticatedSocket } from '../lib/socket';
 import { readApiError } from '../lib/apiErrors';
@@ -45,30 +46,16 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const ERROR_MESSAGES: Record<string, string> = {
-  'auth/invalid-credential': 'Email hoặc mật khẩu chưa chính xác.',
-  'auth/wrong-password': 'Mật khẩu không đúng. Vui lòng thử lại.',
-  'auth/user-not-found': 'Không tìm thấy tài khoản với email này.',
-  'auth/email-already-in-use': 'Email này đã được đăng ký trước đó.',
-  'auth/weak-password': 'Mật khẩu quá yếu (tối thiểu 6 ký tự).',
-  'auth/invalid-email': 'Định dạng email không hợp lệ.',
-  'auth/too-many-requests': 'Thử lại quá nhiều lần. Vui lòng đợi ít phút.',
-  'auth/popup-closed-by-user': 'Bạn đã đóng cửa sổ đăng nhập Google.',
-  'auth/popup-blocked': 'Trình duyệt đang chặn cửa sổ bật lên (popup).',
-  'auth/operation-not-allowed':
-    'Phương thức đăng nhập này chưa được bật trong Firebase Console.',
-  'auth/network-request-failed': 'Lỗi kết nối mạng. Vui lòng kiểm tra Internet.',
-};
-
 export function mapFirebaseAuthError(err: unknown): string {
+  const dict = getActiveTranslations().auth.firebaseErrors;
   if (typeof err === 'object' && err !== null && 'code' in err) {
-    const code = String((err as { code?: unknown }).code ?? '');
-    if (ERROR_MESSAGES[code]) return ERROR_MESSAGES[code];
+    const code = String((err as { code?: unknown }).code ?? '') as keyof typeof dict;
+    if (dict[code]) return dict[code];
   }
   if (err instanceof Error && err.message) {
     return err.message;
   }
-  return 'Đã xảy ra lỗi xác thực. Vui lòng thử lại.';
+  return dict.default;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -138,7 +125,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('GoogleAuthProvider chưa sẵn sàng.');
     }
     await setPersistence(instance, browserLocalPersistence);
-    await signInWithPopup(instance, googleProvider);
+    const cred = await signInWithPopup(instance, googleProvider);
+    // Google OAuth is intrinsically verified — bypass Email OTP 100%
+    if (cred.user?.providerData?.some((p) => p.providerId === 'google.com')) {
+      setUser(cred.user);
+    }
   }, [requireAuth]);
 
   const signInWithEmail = useCallback(

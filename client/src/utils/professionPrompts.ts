@@ -1,3 +1,5 @@
+import { getActiveLanguage } from '../i18n/I18nContext';
+import { EN_PROFESSIONS, JA_PROFESSIONS } from '../i18n/professionLocales';
 import type {
   Profession,
   TaskCategory,
@@ -190,18 +192,42 @@ export const PROFESSION_OPTIONS: Record<Profession, ClientProfessionOption> = {
 
 export function getProfessionOption(
   profession?: Profession | null,
-  customRoleTitle?: string | null
+  customRoleTitle?: string | null,
+  lang = getActiveLanguage()
 ): ClientProfessionOption {
   const key: Profession =
     profession && profession in PROFESSION_OPTIONS ? profession : 'IT_DEV';
-  const base = PROFESSION_OPTIONS[key];
+  const viBase = PROFESSION_OPTIONS[key];
+  const loc = lang === 'en' ? EN_PROFESSIONS[key] : lang === 'ja' ? JA_PROFESSIONS[key] : null;
+  const base: ClientProfessionOption = loc
+    ? {
+        ...viBase,
+        label: loc.shortLabel,
+        shortLabel: loc.shortLabel,
+        description: loc.description,
+        greeting: loc.greeting,
+        promptChips: loc.promptChips,
+        quickTemplates: [
+          loc.quickTemplates[0] ?? viBase.quickTemplates[0],
+          loc.quickTemplates[1] ?? viBase.quickTemplates[1],
+          loc.quickTemplates[2] ?? viBase.quickTemplates[2],
+        ],
+      }
+    : viBase;
+
   if (key === 'CUSTOM' && customRoleTitle?.trim()) {
     const clean = customRoleTitle.trim();
+    const customGreeting =
+      lang === 'en'
+        ? `Welcome ${clean}! Let's plan focused blocks for your top goals today.`
+        : lang === 'ja'
+          ? `${clean}様、おかえりなさい！重要目標の集中スケジュールを組みましょう。`
+          : `Chào ${clean}! Cùng chia khung giờ hợp lý cho các mục tiêu quan trọng hôm nay.`;
     return {
       ...base,
       label: clean,
       shortLabel: clean,
-      greeting: `Chào ${clean}! Cùng chia khung giờ hợp lý cho các mục tiêu quan trọng hôm nay.`,
+      greeting: customGreeting,
     };
   }
   return base;

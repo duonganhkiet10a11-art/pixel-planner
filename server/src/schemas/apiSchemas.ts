@@ -103,6 +103,8 @@ export const chatRequestSchema = z
     fastLocalModel: z.string().trim().min(1).max(120).optional(),
     deepLocalModel: z.string().trim().min(1).max(120).optional(),
     localOnlyLock: z.boolean().optional(),
+    language: z.enum(['vi', 'en', 'ja']).optional(),
+    voiceMode: z.boolean().optional(),
     requestId: z.string().trim().max(80).optional(),
     sessionId: z.string().trim().max(80).optional(),
     regenerate: z.boolean().optional(),

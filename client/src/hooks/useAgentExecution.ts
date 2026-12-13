@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getActiveLanguage } from '../i18n/I18nContext';
 import { apiFetch } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
 import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
@@ -115,7 +116,7 @@ export function useAgentExecution({
     async (
       message: string,
       includeTasks = false,
-      opts?: { regenerate?: boolean; replaceMessageId?: string; replaceFromMessageId?: string; attachment?: ParsedAttachment | null }
+      opts?: { regenerate?: boolean; replaceMessageId?: string; replaceFromMessageId?: string; attachment?: ParsedAttachment | null; voiceMode?: boolean }
     ) => {
       const freshAttachment = opts?.attachment ?? null;
       const shouldReuseFile = !freshAttachment && /\b(file|tài liệu|bảng tính|excel|word)\b/i.test(message) && lastAttachmentRef.current;
@@ -141,8 +142,9 @@ export function useAgentExecution({
           vibe: activeSettings.aiVibe, triggerType: 'CHAT', createdAt: new Date().toISOString(),
         }]);
       }
+      const activeLang = getActiveLanguage();
       const executeOfflineTurn = (reqId: string) => {
-        const fb = runLocalFallbackAi({ message, tasks: activeTasks, settings: activeSettings, attachment: freshAttachment });
+        const fb = runLocalFallbackAi({ message, tasks: activeTasks, settings: activeSettings, attachment: freshAttachment, language: activeLang, voiceMode: Boolean(opts?.voiceMode) });
         if (fb.mutatedTasks?.length) {
           for (const m of fb.mutatedTasks) {
             if (m.type === 'clear_completed') {
@@ -219,6 +221,8 @@ export function useAgentExecution({
               message, requestId, sessionId: activeSessionId ?? undefined,
               regenerate: opts?.regenerate, replaceMessageId: opts?.replaceMessageId, replaceFromMessageId: opts?.replaceFromMessageId,
               attachmentContext, attachmentMeta, ...pickAiProfile(activeSettings),
+              language: activeLang,
+              voiceMode: Boolean(opts?.voiceMode),
               ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
             }),
           });
@@ -413,7 +417,8 @@ export function useAgentExecution({
     setLatestReceipt,
     providerStatus,
     refreshProviderStatus,
-    handleSendMessage: (msg: string, attachment?: ParsedAttachment | null) => handleSendMessage(msg, activeTasks.length > 0, { attachment }),
+    handleSendMessage: (msg: string, attachment?: ParsedAttachment | null, extraOpts?: { voiceMode?: boolean }) =>
+      handleSendMessage(msg, activeTasks.length > 0, { attachment, ...extraOpts }),
     handleRegenerateMessage,
     handleEditAndResend,
     handleAiScheduleToday,

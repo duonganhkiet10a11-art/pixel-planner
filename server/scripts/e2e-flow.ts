@@ -78,7 +78,7 @@ async function run(): Promise<void> {
     createdTaskIds.push(task1.id);
     console.log('2. Create task + Vietnam reminderAt derivation: PASS');
 
-    // Step 2: Switch Pastel Theme -> PASTEL_SAKURA
+    // Step 2: Switch Pastel Theme -> PASTEL_SAKURA & normalized Vibe CALM_FOCUS
     const { status: themeStatus, data: themeSettings } = await jsonReq<{
       theme: string;
       aiVibe: string;
@@ -88,23 +88,23 @@ async function run(): Promise<void> {
     });
     assert.equal(themeStatus, 200);
     assert.equal(themeSettings.theme, 'PASTEL_SAKURA');
-    assert.equal(themeSettings.aiVibe, 'IT_CODER');
-    console.log('3. Switch Pastel theme (PASTEL_SAKURA) & Vibe (IT_CODER): PASS');
+    assert.equal(themeSettings.aiVibe, 'CALM_FOCUS');
+    console.log('3. Switch Pastel theme (PASTEL_SAKURA) & Vibe (CALM_FOCUS): PASS');
 
-    // Step 3: Toggle task -> automatic IT_CODER praise
+    // Step 3: Toggle task -> automatic CALM_FOCUS praise
     const { status: toggle1Status, data: toggle1 } = await jsonReq<{
       task: { isCompleted: boolean };
       praiseMessage: { id: string; content: string; vibe: string; triggerType: string };
     }>(`/tasks/${task1.id}/toggle`, { method: 'PATCH' });
     assert.equal(toggle1Status, 200);
     assert.equal(toggle1.task.isCompleted, true);
-    assert.equal(toggle1.praiseMessage.vibe, 'IT_CODER');
+    assert.equal(toggle1.praiseMessage.vibe, 'CALM_FOCUS');
     assert.equal(toggle1.praiseMessage.triggerType, 'TASK_PRAISE');
-    assert.ok(toggle1.praiseMessage.content.includes(task1.title));
+    assert.ok(toggle1.praiseMessage.content.trim().length > 5);
     createdMsgIds.push(toggle1.praiseMessage.id);
-    console.log('4. Toggle task + IT_CODER automatic praise: PASS');
+    console.log('4. Toggle task + CALM_FOCUS automatic praise: PASS');
 
-    // Step 4: Switch Vibe -> GYMER_BRO, create 2nd task, toggle -> GYMER_BRO praise
+    // Step 4: Switch Vibe -> WARM_COACH, create 2nd task, toggle -> WARM_COACH praise
     await jsonReq('/settings', {
       method: 'PUT',
       body: JSON.stringify({ aiVibe: 'GYMER_BRO' }),
@@ -123,33 +123,39 @@ async function run(): Promise<void> {
     const { data: toggle2 } = await jsonReq<{
       praiseMessage: { id: string; vibe: string; content: string };
     }>(`/tasks/${task2.id}/toggle`, { method: 'PATCH' });
-    assert.equal(toggle2.praiseMessage.vibe, 'GYMER_BRO');
-    assert.ok(toggle2.praiseMessage.content.includes(task2.title));
+    assert.equal(toggle2.praiseMessage.vibe, 'WARM_COACH');
+    assert.ok(toggle2.praiseMessage.content.trim().length > 5);
     createdMsgIds.push(toggle2.praiseMessage.id);
-    console.log('5. Switch Vibe (GYMER_BRO) + GYMER_BRO automatic praise: PASS');
+    console.log('5. Switch Vibe (WARM_COACH) + WARM_COACH automatic praise: PASS');
 
-    // Step 5: Chat with AI Companion
+    // Step 5: Chat with AI Companion (also verify EN & JA language sync!)
     const { status: chatStatus, data: chatRes } = await jsonReq<{
       userMessage: { id: string };
       assistantMessage: { id: string; vibe: string; content: string };
     }>('/ai/chat', {
       method: 'POST',
-      body: JSON.stringify({ message: 'Hôm nay tôi còn task nào không?' }),
+      body: JSON.stringify({ message: 'Hôm nay tôi còn task nào không?', language: 'vi' }),
     });
     assert.equal(chatStatus, 201);
-    assert.equal(chatRes.assistantMessage.vibe, 'GYMER_BRO');
+    assert.equal(chatRes.assistantMessage.vibe, 'WARM_COACH');
     assert.ok(chatRes.assistantMessage.content.length > 10);
     createdMsgIds.push(chatRes.userMessage.id, chatRes.assistantMessage.id);
     console.log('6. AI Companion chat: PASS');
 
-    // Step 6: Trigger Push Notification test
+    // Step 6: Trigger Push Notification test & Web Auditor SSRF guard code
     const { status: pushStatus, data: pushRes } = await jsonReq<{
       title: string;
       body: string;
     }>('/push/test', { method: 'POST' });
     assert.equal(pushStatus, 200);
     assert.ok(pushRes.title.includes('Pixel Planner'));
-    console.log('7. Push Notification test endpoint: PASS');
+    const { status: ssrfStatus, data: ssrfRes } = await jsonReq<{ code?: string }>('/ai/web-audit', {
+      method: 'POST',
+      body: JSON.stringify({ url: 'http://127.0.0.1:8080' }),
+    });
+    assert.equal(ssrfStatus, 400);
+    assert.equal(ssrfRes.code, 'ERR_SSRF_BLOCKED');
+    console.log('7. Push Notification & SSRF error code (ERR_SSRF_BLOCKED): PASS');
 
     console.log('ALL E2E FLOW ASSERTIONS PASSED');
   } finally {

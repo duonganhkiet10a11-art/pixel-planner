@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, MoonStar, Plus } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getPanelsCopy } from '../../i18n/panelsCopy';
 import type { Task, TaskCategory } from '../../types/models';
 import {
   addDaysToDate,
@@ -48,6 +50,8 @@ export function WeeklyPlannerView({
   onFocusTask,
   onQuickCreateDate,
 }: WeeklyPlannerViewProps) {
+  const { lang, t } = useTranslation();
+  const w = getPanelsCopy(lang).week;
   const [weekOffset, setWeekOffset] = useState(0);
   const hourSlots = useMemo(() => buildTimelineHourSlots(workStartHour, workEndHour), [workStartHour, workEndHour]);
   const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
@@ -62,17 +66,17 @@ export function WeeklyPlannerView({
     () =>
       Array.from({ length: 7 }, (_, i) => {
         const date = addDaysToDate(mondayDate, i);
-        const weekdayLabel = i === 6 ? 'Chủ nhật' : `Thứ ${i + 2}`;
+        const weekdayLabel = w.weekdays[i] ?? '';
         return { date, weekdayLabel, shortDay: fmtShortDay(date), isToday: date === todayDate };
       }),
-    [mondayDate, todayDate]
+    [mondayDate, todayDate, w.weekdays]
   );
 
   const rangeTitle = `${days[0].shortDay.split('/')[0]} – ${days[6].shortDay} (${days[0].date.slice(0, 4)})`;
 
   return (
     <section
-      aria-label="Lịch tuần toàn màn hình"
+      aria-label={w.ariaLabel}
       data-attr="weekly-planner-view"
       className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)] sm:p-6"
     >
@@ -80,8 +84,8 @@ export function WeeklyPlannerView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setWeekOffset((w) => w - 1)}
-            aria-label="Tuần trước"
+            onClick={() => setWeekOffset((prev) => prev - 1)}
+            aria-label={w.prevWeek}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -92,8 +96,8 @@ export function WeeklyPlannerView({
           </span>
           <button
             type="button"
-            onClick={() => setWeekOffset((w) => w + 1)}
-            aria-label="Tuần sau"
+            onClick={() => setWeekOffset((prev) => prev + 1)}
+            aria-label={w.nextWeek}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
             <ChevronRight className="h-4 w-4" />
@@ -106,7 +110,7 @@ export function WeeklyPlannerView({
             onClick={() => setWeekOffset(0)}
             className="min-h-[36px] cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
           >
-            Hôm nay
+            {w.todayBtn}
           </button>
           {onQuickCreateDate && (
             <button
@@ -115,7 +119,7 @@ export function WeeklyPlannerView({
               className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3.5 text-xs font-semibold text-[var(--accent-contrast)] hover:bg-[var(--accent-hover)]"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Thêm lịch</span>
+              <span>{w.addBtn}</span>
             </button>
           )}
         </div>
@@ -128,7 +132,7 @@ export function WeeklyPlannerView({
             style={{ gridTemplateColumns: '68px repeat(7, minmax(0, 1fr))' }}
           >
             <div className="flex items-center justify-center py-3 text-[11px] font-semibold text-[var(--text-muted)]">
-              Giờ
+              {w.hourCol}
             </div>
             {days.map((d) => (
               <div
@@ -154,7 +158,7 @@ export function WeeklyPlannerView({
                   {slot.isMidnightBoundary && (
                     <div className="flex items-center gap-2 border-y border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-1.5 text-[11px] font-bold text-[var(--accent-primary)]">
                       <MoonStar className="h-3.5 w-3.5 shrink-0" />
-                      <span className="font-mono-num">00:00 · Ngày kế tiếp</span>
+                      <span className="font-mono-num">{t.workspace.schedule.midnightDivider}</span>
                     </div>
                   )}
                   <div
@@ -182,7 +186,7 @@ export function WeeklyPlannerView({
                         >
                           {!crossMidnight && slot.hour === 12 && cellTasks.length === 0 ? (
                             <div className="rounded-lg bg-[var(--surface-subtle)] px-2 py-1 text-[10px] font-medium text-[var(--text-muted)]">
-                              12:00 – 13:00 Ăn trưa
+                              {w.lunchSlot}
                             </div>
                           ) : (
                             cellTasks.map((task) => (

@@ -24,7 +24,7 @@ import { guideRouter } from './routes/guideRoutes';
 import { chatSessionRouter } from './routes/chatSessionRoutes';
 import { fileParseRouter } from './routes/fileParseRoutes';
 import { localAiRouter } from './routes/localAiRoutes';
-import { feedbackRouter } from './routes/feedbackRoutes';
+import { feedbackRouter, supportRouter } from './routes/feedbackRoutes';
 import { accountSecurityRouter } from './routes/accountSecurityRoutes';
 import { authOtpRouter } from './routes/authOtpRoutes';
 import { adminBroadcastRouter } from './routes/adminBroadcastRoutes';
@@ -85,6 +85,7 @@ app.use(
   })
 );
 app.use(morgan('dev'));
+app.use('/api/support', express.json({ limit: '8mb' }));
 app.use(express.json({ limit: '2mb' }));
 
 const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 180 });
@@ -108,6 +109,7 @@ app.use('/api/guide', guideRouter);
 app.use('/api/chat', chatSessionRouter);
 app.use('/api/chat', uploadLimiter, fileParseRouter);
 app.use('/api/feedback', feedbackLimiter, feedbackRouter);
+app.use('/api/support', feedbackLimiter, supportRouter);
 app.use('/api/account', apiLimiter, accountSecurityRouter);
 app.use('/api/auth', authOtpRouter);
 app.use('/api/admin', apiLimiter, adminBroadcastRouter);
@@ -135,22 +137,23 @@ if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) {
     const { message, details } = zodErrorToVietnamese(err);
-    res.status(400).json({ error: message, details });
+    res.status(400).json({ error: message, code: 'ERR_VALIDATION', details });
     return;
   }
   const errType = (err as { type?: string } | null)?.type;
   if (errType === 'entity.parse.failed') {
-    res.status(400).json({ error: 'Dữ liệu gửi lên không hợp lệ. Vui lòng thử lại.' });
+    res.status(400).json({ error: 'Dữ liệu gửi lên không hợp lệ. Vui lòng thử lại.', code: 'ERR_VALIDATION' });
     return;
   }
   if (errType === 'entity.too.large') {
-    res.status(413).json({ error: 'Dữ liệu gửi lên quá lớn.' });
+    res.status(413).json({ error: 'Dữ liệu gửi lên quá lớn.', code: 'ERR_VALIDATION' });
     return;
   }
   console.error('[server error]', err);
   const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
   res.status(500).json({
     error: isProd ? 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.' : toUserMessage(err, 'Lỗi máy chủ.'),
+    code: 'ERR_SERVER_BUSY',
   });
 });
 

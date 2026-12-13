@@ -1,4 +1,6 @@
 import { Check, CheckCircle2, Palette, Volume2, VolumeX } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioCopy } from '../../i18n/studioCopy';
 import { applyThemeToDocument, PASTEL_THEMES } from '../../styles/themes';
 import type { PastelTheme, UserSetting } from '../../types/models';
 import { soundManager } from '../../utils/soundManager';
@@ -22,6 +24,8 @@ const PANTONE_SWATCHES: Record<
 };
 
 export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
+  const { lang, t } = useTranslation();
+  const sCopy = getStudioCopy(lang).settings;
   return (
     <BentoCard hoverable={false} className="space-y-6">
       <div className="flex items-center gap-3">
@@ -29,7 +33,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
         <div>
           <div className="editorial-label">Atelier Palette &amp; Acoustics</div>
           <h2 className="font-display mt-0.5 text-base font-bold text-[var(--text-primary)] sm:text-lg">
-            Bảng Mẫu Màu &amp; Âm Thanh
+            {sCopy.paletteHeader}
           </h2>
         </div>
       </div>
@@ -79,7 +83,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
                   {meta.code}
                 </div>
                 <div className="mt-0.5 text-xs font-bold text-[var(--text-primary)]">
-                  {meta.name}
+                  {key === 'OBSIDIAN_DARK' ? t.common.themes.dark : key === 'PASTEL_CREAM' ? t.common.themes.light : meta.name}
                 </div>
                 <div className="font-mono-num text-[10px] text-[var(--text-muted)]">
                   {def.swatches[2]}
@@ -107,10 +111,10 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
             )}
             <div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">
-                Âm báo hoàn thành công việc (SFX)
+                {sCopy.sfxTitle}
               </div>
               <div className="text-[11px] text-[var(--text-muted)]">
-                Chuông dịu nhẹ khi hoàn tất công việc (tắt mặc định)
+                {sCopy.sfxDesc}
               </div>
             </div>
           </div>
@@ -128,7 +132,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
                 ? 'bg-[var(--accent-primary)]'
                 : 'bg-[var(--border-strong)]'
             }`}
-            aria-label="Bật tắt SFX"
+            aria-label={sCopy.sfxTitle}
           >
             <span
               className={`block h-7 w-7 rounded-full bg-white shadow transition-transform sm:h-6 sm:w-6 ${
@@ -139,7 +143,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-xs text-[var(--text-muted)]">Độ lớn SFX</span>
+          <span className="text-xs text-[var(--text-muted)]">{sCopy.sfxVolume}</span>
           <input
             type="range"
             min={0}
@@ -169,7 +173,7 @@ export function ThemeSoundCard({ settings, onUpdate }: ThemeSoundCardProps) {
               className="h-3.5 w-3.5 text-[var(--accent-primary)]"
               strokeWidth={1.6}
             />
-            Nghe thử chuông hoàn thành
+            {sCopy.sfxTest}
           </button>
         </div>
       </div>

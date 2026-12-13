@@ -3,36 +3,37 @@ import { Capacitor } from '@capacitor/core';
 
 export interface VersionManifest {
   version: string;
+  buildId?: string;
   buildTime: string;
-  highlights?: string[];
+  releaseDate?: string;
+  highlights?: string[] | Record<'vi' | 'en' | 'ja', string[]>;
   source?: 'web' | 'desktop' | 'capacitor';
 }
 
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
-const JUST_UPDATED_KEY = 'pp_just_updated_version_v1';
-const SEEN_VERSION_KEY = 'pp_seen_app_version_v1';
+const JUST_UPDATED_KEY = 'pixel_planner_just_updated';
+const SEEN_VERSION_KEY = 'lastSeenAppVersion';
 const REMOTE_WEB_VERSION_URL = 'https://pixel-planner-153.web.app/version.json';
 
-function isUserIdle(): boolean {
-  if (typeof document === 'undefined') return true;
-  const active = document.activeElement;
-  const tag = active?.tagName;
-  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || (active as HTMLElement | null)?.isContentEditable === true;
-  const modalOpen = Boolean(document.querySelector('[role="dialog"]'));
-  return !typing && !modalOpen;
+interface DesktopBridgeOta {
+  isDesktop?: boolean;
+  installUpdate?: () => Promise<unknown>;
+  restartToUpdate?: () => Promise<unknown>;
+  onUpdateStatus?: (cb: (p: { status: string; version?: string }) => void) => () => void;
 }
 
-/** Multi-platform update watcher across Web/PWA, Capacitor mobile, and Electron desktop. */
+/** Multi-platform Zero-Reinstall OTA watcher across Web/PWA, Capacitor, and Electron Desktop. */
 export function useAppVersionCheck() {
   const [pendingUpdate, setPendingUpdate] = useState<VersionManifest | null>(null);
   const [justUpdatedVersion, setJustUpdatedVersion] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
-    const v = window.sessionStorage.getItem(JUST_UPDATED_KEY);
-    if (v) {
-      window.sessionStorage.removeItem(JUST_UPDATED_KEY);
-      return v;
-    }
     try {
+      const flagged = window.localStorage.getItem(JUST_UPDATED_KEY);
+      if (flagged) {
+        window.localStorage.removeItem(JUST_UPDATED_KEY);
+        window.localStorage.setItem(SEEN_VERSION_KEY, __APP_VERSION__);
+        return flagged;
+      }
       const seen = window.localStorage.getItem(SEEN_VERSION_KEY);
       if (seen !== __APP_VERSION__) {
         window.localStorage.setItem(SEEN_VERSION_KEY, __APP_VERSION__);
@@ -44,21 +45,51 @@ export function useAppVersionCheck() {
     return null;
   });
 
-  const applyUpdateNow = useCallback(() => {
-    const desktopApi = (window as unknown as { pixelDesktop?: { installUpdate?: () => void } }).pixelDesktop;
-    if (pendingUpdate?.source === 'desktop' && desktopApi?.installUpdate) {
-      desktopApi.installUpdate();
+  // Automatically open WhatsNewModal on boot right after an OTA update completes
+  useEffect(() => {
+    if (!justUpdatedVersion) return undefined;
+    const openTimer = window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent('pp:open-whats-new'));
+    }, 650);
+    const clearToastTimer = window.setTimeout(() => setJustUpdatedVersion(null), 8000);
+    return () => {
+      window.clearTimeout(openTimer);
+      window.clearTimeout(clearToastTimer);
+    };
+  }, [justUpdatedVersion]);
+
+  const applyUpdateNow = useCallback(async () => {
+    const targetVersion = pendingUpdate?.version || __APP_VERSION__;
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(JUST_UPDATED_KEY, targetVersion);
+      } catch { /* noop */ }
+
+      if ('caches' in window) {
+        try {
+          const keys = await window.caches.keys();
+          await Promise.all(keys.map((k) => window.caches.delete(k)));
+        } catch { /* noop */ }
+      }
+    }
+
+    const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
+    if (desktopApi?.isDesktop && desktopApi.restartToUpdate) {
+      await desktopApi.restartToUpdate();
       return;
     }
-    if (pendingUpdate?.version && typeof window !== 'undefined') {
-      window.sessionStorage.setItem(JUST_UPDATED_KEY, pendingUpdate.version);
+    if (pendingUpdate?.source === 'desktop' && desktopApi?.installUpdate) {
+      await desktopApi.installUpdate();
+      return;
     }
     window.location.reload();
   }, [pendingUpdate]);
 
   const checkForUpdate = useCallback(async () => {
     try {
-      const targetUrl = Capacitor.isNativePlatform()
+      const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
+      const useRemote = Capacitor.isNativePlatform() || Boolean(desktopApi?.isDesktop);
+      const targetUrl = useRemote
         ? `${REMOTE_WEB_VERSION_URL}?t=${Date.now()}`
         : `/version.json?t=${Date.now()}`;
       const res = await fetch(targetUrl, { cache: 'no-store' });
@@ -66,15 +97,15 @@ export function useAppVersionCheck() {
       const manifest = (await res.json()) as VersionManifest;
       if (!manifest?.version) return;
 
-      const isNewer = manifest.version !== __APP_VERSION__ || (Boolean(manifest.buildTime) && manifest.buildTime !== __BUILD_TIME__);
+      const incomingBuild = manifest.buildId || manifest.buildTime;
+      const isNewer = manifest.version !== __APP_VERSION__ || (Boolean(incomingBuild) && incomingBuild !== __BUILD_TIME__);
       if (!isNewer) return;
 
-      const source: VersionManifest['source'] = Capacitor.isNativePlatform() ? 'capacitor' : 'web';
-      if (source === 'web' && isUserIdle() && navigator.onLine) {
-        window.sessionStorage.setItem(JUST_UPDATED_KEY, manifest.version);
-        window.location.reload();
-        return;
-      }
+      const source: VersionManifest['source'] = desktopApi?.isDesktop
+        ? 'desktop'
+        : Capacitor.isNativePlatform()
+          ? 'capacitor'
+          : 'web';
       setPendingUpdate({ ...manifest, source });
     } catch {
       /* offline or unreachable; ignore quietly */
@@ -82,7 +113,7 @@ export function useAppVersionCheck() {
   }, []);
 
   useEffect(() => {
-    const bootTimer = window.setTimeout(() => void checkForUpdate(), 1200);
+    const bootTimer = window.setTimeout(() => void checkForUpdate(), 1500);
     const timer = window.setInterval(() => void checkForUpdate(), CHECK_INTERVAL_MS);
     const onVis = () => {
       if (document.visibilityState === 'visible') void checkForUpdate();
@@ -92,31 +123,22 @@ export function useAppVersionCheck() {
     window.addEventListener('focus', onFocus);
 
     const onSwController = () => {
-      if (isUserIdle()) {
-        window.sessionStorage.setItem(JUST_UPDATED_KEY, __APP_VERSION__);
-        window.location.reload();
-      } else {
-        setPendingUpdate({
-          version: __APP_VERSION__,
-          buildTime: new Date().toISOString(),
-          highlights: ['Đã tải xong bản nâng cấp mới trong nền'],
-          source: 'web',
-        });
-      }
+      setPendingUpdate({
+        version: __APP_VERSION__,
+        buildTime: new Date().toISOString(),
+        source: 'web',
+      });
     };
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('controllerchange', onSwController);
     }
 
-    const desktopApi = (window as unknown as {
-      pixelDesktop?: { onUpdateStatus?: (cb: (p: { status: string; version?: string }) => void) => () => void };
-    }).pixelDesktop;
+    const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
     const unsubDesktop = desktopApi?.onUpdateStatus?.((payload) => {
       if (payload.status === 'downloaded') {
         setPendingUpdate({
-          version: payload.version || 'mới',
+          version: payload.version || __APP_VERSION__,
           buildTime: new Date().toISOString(),
-          highlights: ['Bản cập nhật mới đã sẵn sàng — Khởi động lại để áp dụng'],
           source: 'desktop',
         });
       }
@@ -134,16 +156,10 @@ export function useAppVersionCheck() {
     };
   }, [checkForUpdate]);
 
-  useEffect(() => {
-    if (!justUpdatedVersion) return;
-    const t = window.setTimeout(() => setJustUpdatedVersion(null), 7000);
-    return () => window.clearTimeout(t);
-  }, [justUpdatedVersion]);
-
   return {
     pendingUpdate,
     justUpdatedVersion,
-    applyUpdateNow,
+    applyUpdateNow: () => void applyUpdateNow(),
     dismissUpdate: () => setPendingUpdate(null),
     dismissUpdatedToast: () => setJustUpdatedVersion(null),
     checkNow: checkForUpdate,

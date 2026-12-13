@@ -82,27 +82,41 @@ export async function pickAndScanDiskFolder(): Promise<DiskDryRunPlan> {
 
   const showPicker = (window as unknown as { showDirectoryPicker?: (opts: { mode: 'readwrite' }) => Promise<FsaDirHandle> }).showDirectoryPicker;
   if (!showPicker) {
-    throw new Error('Trình duyệt không hỗ trợ File System Access API. Hãy dùng Chrome/Edge hoặc thử chế độ Mô phỏng.');
+    throw new Error('ERR_DISK_UNSUPPORTED');
   }
 
-  const dirHandle = await showPicker({ mode: 'readwrite' });
-  if (isForbiddenFolderName(dirHandle.name)) {
-    throw new Error(`Đã chặn thư mục hệ thống "${dirHandle.name}". Chỉ chọn Downloads, Documents hoặc Desktop.`);
-  }
+  try {
+    const dirHandle = await showPicker({ mode: 'readwrite' });
+    if (isForbiddenFolderName(dirHandle.name)) {
+      throw new Error('ERR_DISK_PROTECTED');
+    }
 
-  const items: DiskOrganizeItem[] = [];
-  for await (const entry of dirHandle.values()) {
-    if (entry.kind !== 'file' || entry.name.startsWith('.')) continue;
-    const file = entry.getFile ? await entry.getFile() : null;
-    items.push({
-      name: entry.name,
-      sizeBytes: file?.size ?? 0,
-      categoryFolder: classifyFileCategory(entry.name),
-    });
-    if (items.length >= 200) break;
-  }
+    const items: DiskOrganizeItem[] = [];
+    for await (const entry of dirHandle.values()) {
+      if (entry.kind !== 'file' || entry.name.startsWith('.')) continue;
+      const file = entry.getFile ? await entry.getFile() : null;
+      items.push({
+        name: entry.name,
+        sizeBytes: file?.size ?? 0,
+        categoryFolder: classifyFileCategory(entry.name),
+      });
+      if (items.length >= 200) break;
+    }
 
-  return { mode: 'fsa', folderName: dirHandle.name, dirHandle, items };
+    return { mode: 'fsa', folderName: dirHandle.name, dirHandle, items };
+  } catch (err) {
+    const domName = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name) : '';
+    if (domName === 'AbortError' || (err instanceof Error && err.message === 'CANCELLED')) {
+      throw new Error('CANCELLED');
+    }
+    if (domName === 'SecurityError') {
+      throw new Error('ERR_DISK_PROTECTED');
+    }
+    if (domName === 'NotAllowedError') {
+      throw new Error('ERR_DISK_PERMISSION');
+    }
+    throw err;
+  }
 }
 
 export function buildSampleDryRunPlan(): DiskDryRunPlan {

@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import type { ChatMessage } from '../../types/models';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -42,6 +44,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onToggleSpeak?: (id: string, text: string) => void;
   receiptKey?: string;
 }) {
+  const { lang } = useTranslation();
+  const cCopy = getStudioCopy(lang).chat;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -94,10 +98,10 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             <Sparkles className="h-4 w-4" strokeWidth={1.6} />
           </span>
           <div className="font-display text-sm font-semibold text-[var(--text-primary)]">
-            {companionName} đang sẵn sàng lắng nghe
+            {fmtCopy(cCopy.readyMobile, { name: companionName })}
           </div>
           <p className="max-w-sm text-xs leading-[1.6] text-[var(--text-muted)]">
-            {greeting || 'Nhắn một việc bạn muốn sắp xếp hoặc chọn nhanh gợi ý bên dưới.'}
+            {greeting || cCopy.emptyGreeting}
           </p>
         </div>
       )}

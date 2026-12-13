@@ -11,6 +11,7 @@ import {
 import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { motion } from 'framer-motion';
 import { Sparkles, Star } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
 import type { BreakPreference, EnergyPeak, Profession, Task, UserSetting } from '../../types/models';
 import { areSamplesDismissed, buildSampleTasks, dismissSampleTasks } from '../../utils/sampleTasks';
 import { addDaysToDate, isCrossMidnightShift, parseMinutes } from '../../utils/timeScheduleUtils';
@@ -82,6 +83,7 @@ export const TaskListCard = memo(function TaskListCard({
   onDelete,
   onReorder,
 }: TaskListCardProps) {
+  const { t } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(defaultDate);
   const [filter, setFilter] = useState<TaskFilterTab>('ALL');
   const [density, setDensity] = useState<TaskViewDensity>('compact');
@@ -251,6 +253,12 @@ export const TaskListCard = memo(function TaskListCard({
               <div className="inline-flex items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1">
                 {FILTER_TABS.map((tab) => {
                   const active = filter === tab.id;
+                  const labelMap: Record<TaskFilterTab, string> = {
+                    ALL: t.workspace.schedule.filterAll,
+                    PENDING: t.workspace.schedule.filterPending,
+                    IMPORTANT: t.workspace.schedule.filterImportant,
+                    DONE: t.workspace.schedule.filterDone,
+                  };
                   return (
                     <button
                       key={tab.id}
@@ -270,7 +278,7 @@ export const TaskListCard = memo(function TaskListCard({
                       )}
                       <span className="relative z-10 inline-flex items-center gap-1">
                         {tab.hasStar && <Star className="h-3 w-3 shrink-0" />}
-                        <span>{tab.label}</span>
+                        <span>{labelMap[tab.id]}</span>
                       </span>
                     </button>
                   );
@@ -287,7 +295,7 @@ export const TaskListCard = memo(function TaskListCard({
                       density === d ? 'bg-[var(--bg-surface)] font-semibold text-[var(--text-primary)] shadow-2xs' : 'text-[var(--text-muted)]'
                     }`}
                   >
-                    {d === 'compact' ? 'Gọn' : 'Chi tiết'}
+                    {d === 'compact' ? t.workspace.schedule.densityCompact : t.workspace.schedule.densityComfort}
                   </button>
                 ))}
               </div>
@@ -296,8 +304,8 @@ export const TaskListCard = memo(function TaskListCard({
             {filteredTasks.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[var(--border-strong)] p-10 text-center">
                 <Sparkles className="mx-auto h-6 w-6 text-[var(--accent-primary)] opacity-80" />
-                <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">Chưa có công việc trong mục này</p>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">Nhấn &ldquo;+ Thêm việc&rdquo; hoặc nhờ AI sắp xếp hộ nhé.</p>
+                <p className="mt-2 text-sm font-semibold text-[var(--text-primary)]">{t.workspace.schedule.emptyTitle}</p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">{t.workspace.schedule.emptySubtitle}</p>
               </div>
             ) : (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
