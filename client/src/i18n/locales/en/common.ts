@@ -74,6 +74,8 @@ export const enCommon: TranslationSchema['common'] = {
     ERR_OTP_NOT_FOUND: 'No active OTP code found. Please request a new code.',
     ERR_OTP_LOCKED: 'Too many invalid OTP attempts. Please request a new OTP code.',
     ERR_OTP_COOLDOWN: 'Please wait a moment before requesting another OTP code.',
+    EMAIL_SERVICE_UNCONFIGURED: 'Email OTP delivery is not configured on the server yet (RESEND_API_KEY / BREVO_API_KEY / SMTP). You can sign in immediately with Google above.',
+    EMAIL_DELIVERY_FAILED: 'Failed to deliver the OTP email from the server. Please verify Render mail credentials or use Google sign-in above.',
     ERR_RATE_LIMITED: 'Too many requests. Please wait a minute and try again.',
     ERR_SSRF_BLOCKED: 'Blocked internal or unsafe URL (SSRF protection).',
     ERR_INVALID_URL: 'Invalid URL. Only public HTTP/HTTPS links are supported.',

@@ -7,7 +7,7 @@ import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { mapFirebaseAuthError, useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/I18nContext';
 import { apiFetch } from '../../lib/api';
-import { readApiError } from '../../lib/apiErrors';
+import { translateErrorCode } from '../../lib/apiErrors';
 import { ShimmerButton } from '../ui';
 import { TurnstileWidget } from './TurnstileWidget';
 import { VerifyOtpView } from './VerifyOtpView';
@@ -153,7 +153,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: email.trim(), password, turnstileToken: turnstileToken || undefined, turnstileBypassReason: bypass }),
         });
-        const preData = (await preRes.json().catch(() => ({}))) as { requiresOtp?: boolean; error?: string };
+        const preData = (await preRes.json().catch(() => ({}))) as { requiresOtp?: boolean; code?: string; error?: string };
         if (!preRes.ok) {
           if (preData.requiresOtp) {
             setOtpState({ purpose: 'register', email: email.trim(), password });
@@ -161,7 +161,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
             return;
           }
           setTurnstileReset((v) => v + 1);
-          throw new Error(await readApiError(preRes, preData.error));
+          throw new Error(translateErrorCode(preData.code, preData.error) || preData.error || 'Đăng nhập thất bại.');
         }
         await signInWithEmail(email, password, rememberMe);
         persistLoginEmailPreference(email);
@@ -179,10 +179,10 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
             turnstileBypassReason: !turnstileToken ? turnstileBypassReason ?? undefined : undefined,
           }),
         });
-        const regData = (await regRes.json().catch(() => ({}))) as { email?: string; error?: string };
+        const regData = (await regRes.json().catch(() => ({}))) as { email?: string; code?: string; error?: string };
         if (!regRes.ok) {
           setTurnstileReset((v) => v + 1);
-          throw new Error(await readApiError(regRes, regData.error));
+          throw new Error(translateErrorCode(regData.code, regData.error) || regData.error || 'Không thể gửi mã OTP.');
         }
         setOtpState({
           purpose: 'register',
@@ -202,10 +202,10 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
             turnstileBypassReason: !turnstileToken ? turnstileBypassReason ?? undefined : undefined,
           }),
         });
-        const forgotData = (await forgotRes.json().catch(() => ({}))) as { email?: string; error?: string };
+        const forgotData = (await forgotRes.json().catch(() => ({}))) as { email?: string; code?: string; error?: string };
         if (!forgotRes.ok) {
           setTurnstileReset((v) => v + 1);
-          throw new Error(await readApiError(forgotRes, forgotData.error));
+          throw new Error(translateErrorCode(forgotData.code, forgotData.error) || forgotData.error || 'Không thể gửi mã OTP.');
         }
         setOtpState({ purpose: 'reset', email: forgotData.email || email.trim() });
         setInfoMsg(t.auth.resetOtpSentInfo);
@@ -228,9 +228,9 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: otpState.email, code }),
         });
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
         if (!res.ok) {
-          throw new Error(await readApiError(res, data.error || 'Mã OTP không đúng.'));
+          throw new Error(translateErrorCode(data.code, data.error) || data.error || 'Mã OTP không đúng.');
         }
         if (isConfigured && otpState.password) {
           try {
@@ -252,9 +252,9 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: otpState.email, code, newPassword: nextPassword || '' }),
         });
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
         if (!res.ok) {
-          throw new Error(await readApiError(res, data.error || 'Không thể đặt lại mật khẩu.'));
+          throw new Error(translateErrorCode(data.code, data.error) || data.error || 'Không thể đặt lại mật khẩu.');
         }
         if (isConfigured) {
           await resetPassword(otpState.email).catch(() => {});
@@ -284,9 +284,9 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: otpState.email, purpose: otpState.purpose, language: lang }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
       if (!res.ok) {
-        throw new Error(await readApiError(res, data.error));
+        throw new Error(translateErrorCode(data.code, data.error) || data.error || 'Không thể gửi lại OTP.');
       }
       setInfoMsg(t.auth.otpSentInfo);
     } catch (err) {

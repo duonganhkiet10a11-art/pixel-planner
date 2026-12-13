@@ -74,6 +74,8 @@ export const viCommon = {
     ERR_OTP_NOT_FOUND: 'Không tìm thấy mã OTP đang hiệu lực. Vui lòng yêu cầu gửi lại mã.',
     ERR_OTP_LOCKED: 'Bạn đã nhập sai OTP quá 5 lần. Vui lòng yêu cầu mã OTP mới.',
     ERR_OTP_COOLDOWN: 'Vui lòng đợi giây lát trước khi gửi lại mã OTP.',
+    EMAIL_SERVICE_UNCONFIGURED: 'Máy chủ chưa cấu hình dịch vụ gửi Email OTP (RESEND_API_KEY / BREVO_API_KEY / SMTP trên Render). Bạn có thể dùng nút Đăng nhập với Google ngay phía trên.',
+    EMAIL_DELIVERY_FAILED: 'Gửi Email OTP thất bại từ máy chủ Render (lỗi SMTP / API thư). Vui lòng thử lại hoặc dùng nút Đăng nhập với Google.',
     ERR_RATE_LIMITED: 'Bạn thao tác quá nhanh. Vui lòng đợi ít phút rồi thử lại.',
     ERR_SSRF_BLOCKED: 'Đã chặn địa chỉ nội bộ hoặc URL không an toàn (SSRF protection).',
     ERR_INVALID_URL: 'URL không hợp lệ. Chỉ hỗ trợ đường dẫn HTTP/HTTPS công khai.',

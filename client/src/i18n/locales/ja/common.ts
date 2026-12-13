@@ -74,6 +74,8 @@ export const jaCommon: TranslationSchema['common'] = {
     ERR_OTP_NOT_FOUND: '有効な認証コードが見つかりません。コードを再送信してください。',
     ERR_OTP_LOCKED: '認証コードの入力ミスが上限を超えました。新しいコードを再送信してください。',
     ERR_OTP_COOLDOWN: '少し時間をおいてから認証コードを再送信してください。',
+    EMAIL_SERVICE_UNCONFIGURED: 'サーバーにOTPメール送信設定（RESEND_API_KEY / BREVO_API_KEY / SMTP）が未設定です。上のGoogleログインをご使用ください。',
+    EMAIL_DELIVERY_FAILED: 'OTPメールの送信に失敗しました。サーバーのメール設定を確認するか、上のGoogleログインをご使用ください。',
     ERR_RATE_LIMITED: '操作が集中しています。しばらく待ってから再度お試しください。',
     ERR_SSRF_BLOCKED: '内部アドレスまたは安全でないURLはブロックされました（SSRF保護）。',
     ERR_INVALID_URL: '無効なURLです。公開されているHTTP/HTTPSアドレスのみ対応しています。',

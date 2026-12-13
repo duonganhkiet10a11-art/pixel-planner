@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { timingSafeStringEqual } from '../lib/security';
 import { buildReleaseDigestEmailHtml } from '../services/emailTemplates';
-import { sendEmailSafely } from '../services/mailerService';
+import { sendEmailSafely, type SendMailResult } from '../services/mailerService';
 
 export const adminBroadcastRouter = Router();
 
@@ -80,7 +80,7 @@ adminBroadcastRouter.post('/broadcast-update', async (req: Request, res: Respons
     }
 
     let sentCount = 0;
-    let lastMode: 'smtp' | 'dev-fallback' = 'dev-fallback';
+    let lastMode: SendMailResult['mode'] = 'unconfigured';
     for (const sub of subscribers) {
       const html = buildReleaseDigestEmailHtml({
         version: parsed.version,
@@ -95,7 +95,7 @@ adminBroadcastRouter.post('/broadcast-update', async (req: Request, res: Respons
         text: `Pixel Planner v${parsed.version} da san sang tai ${parsed.releaseUrl}`,
       });
       lastMode = mail.mode;
-      sentCount += 1;
+      if (mail.sent) sentCount += 1;
     }
 
     res.json({ ok: true, sentCount, mode: lastMode, version: parsed.version });

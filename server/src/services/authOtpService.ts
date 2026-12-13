@@ -69,7 +69,7 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
   const otpCode = generateSixDigitOtp();
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
-  await prisma.emailOtpCode.create({
+  const createdOtp = await prisma.emailOtpCode.create({
     data: {
       email,
       purpose,
@@ -87,6 +87,22 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
     html,
     text: `OTP: ${otpCode} (10m).`,
   });
+
+  if (!mailResult.sent) {
+    await prisma.emailOtpCode.delete({ where: { id: createdOtp.id } }).catch(() => {});
+    if (mailResult.code === 'EMAIL_SERVICE_UNCONFIGURED') {
+      throw new AuthOtpError(
+        503,
+        'EMAIL_SERVICE_UNCONFIGURED',
+        'Máy chủ chưa cấu hình dịch vụ gửi Email OTP (RESEND_API_KEY / BREVO_API_KEY / SMTP_USER + SMTP_PASS trên Render). Bạn có thể đăng nhập nhanh bằng Google ở nút phía trên.'
+      );
+    }
+    throw new AuthOtpError(
+      502,
+      'EMAIL_DELIVERY_FAILED',
+      `Không thể gửi mã OTP tới email lúc này (${mailResult.error || 'Lỗi kết nối máy chủ thư'}). Vui lòng kiểm tra biến môi trường trên Render hoặc dùng nút Đăng nhập với Google.`
+    );
+  }
 
   return { expiresInSeconds: 600, cooldownSeconds: 60, mailMode: mailResult.mode };
 }
