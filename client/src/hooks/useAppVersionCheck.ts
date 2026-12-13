@@ -16,8 +16,9 @@ export interface VersionManifest {
   source?: 'web' | 'desktop' | 'capacitor';
 }
 
-const CHECK_INTERVAL_MS = 5 * 60 * 1000;
-const JUST_UPDATED_KEY = 'pixel_planner_just_updated';
+const CHECK_INTERVAL_MS = 60 * 1000;
+const JUST_UPDATED_KEY = 'pp_just_updated_version';
+const LEGACY_JUST_UPDATED_KEY = 'pixel_planner_just_updated';
 const SEEN_VERSION_KEY = 'lastSeenAppVersion';
 const REMOTE_WEB_VERSION_URL = 'https://pixel-planner-153.web.app/version.json';
 
@@ -25,18 +26,21 @@ interface DesktopBridgeOta {
   isDesktop?: boolean;
   installUpdate?: () => Promise<unknown>;
   restartToUpdate?: () => Promise<unknown>;
+  restartAndClearCache?: () => Promise<unknown>;
   onUpdateStatus?: (cb: (p: { status: string; version?: string }) => void) => () => void;
 }
 
 /** Zero-Reinstall OTA watcher strictly scoped to Windows Electron desktop (.exe). */
 export function useAppVersionCheck() {
   const [pendingUpdate, setPendingUpdate] = useState<VersionManifest | null>(null);
+  const [checkStatus, setCheckStatus] = useState<'idle' | 'checking' | 'latest' | 'available'>('idle');
   const [justUpdatedVersion, setJustUpdatedVersion] = useState<string | null>(() => {
     if (!isElectronApp || typeof window === 'undefined') return null;
     try {
-      const flagged = window.localStorage.getItem(JUST_UPDATED_KEY);
+      const flagged = window.localStorage.getItem(JUST_UPDATED_KEY) || window.localStorage.getItem(LEGACY_JUST_UPDATED_KEY);
       if (flagged) {
         window.localStorage.removeItem(JUST_UPDATED_KEY);
+        window.localStorage.removeItem(LEGACY_JUST_UPDATED_KEY);
         window.localStorage.setItem(SEEN_VERSION_KEY, __APP_VERSION__);
         return flagged;
       }
@@ -80,60 +84,84 @@ export function useAppVersionCheck() {
       }
     }
 
-    const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
-    if (desktopApi?.isDesktop && desktopApi.restartToUpdate) {
-      await desktopApi.restartToUpdate();
+    const winObj = window as unknown as {
+      electronAPI?: DesktopBridgeOta;
+      pixelDesktop?: DesktopBridgeOta;
+    };
+    const bridge = winObj.electronAPI || winObj.pixelDesktop;
+    if (bridge?.restartAndClearCache) {
+      await bridge.restartAndClearCache();
       return;
     }
-    if (pendingUpdate?.source === 'desktop' && desktopApi?.installUpdate) {
-      await desktopApi.installUpdate();
+    if (bridge?.isDesktop && bridge.restartToUpdate) {
+      await bridge.restartToUpdate();
+      return;
+    }
+    if (pendingUpdate?.source === 'desktop' && bridge?.installUpdate) {
+      await bridge.installUpdate();
       return;
     }
     window.location.reload();
   }, [pendingUpdate]);
 
-  const checkForUpdate = useCallback(async () => {
+  const checkForUpdate = useCallback(async (manual = false) => {
     if (!isElectronApp) return;
+    if (manual) setCheckStatus('checking');
     try {
-      const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
-      const useRemote = Capacitor.isNativePlatform() || Boolean(desktopApi?.isDesktop);
-      const targetUrl = useRemote
-        ? `${REMOTE_WEB_VERSION_URL}?t=${Date.now()}`
-        : `/version.json?t=${Date.now()}`;
-      const res = await fetch(targetUrl, { cache: 'no-store' });
-      if (!res.ok) return;
-      const manifest = (await res.json()) as VersionManifest;
-      if (!manifest?.version) return;
+      const candidates = [
+        `${REMOTE_WEB_VERSION_URL}?t=${Date.now()}`,
+        `/version.json?t=${Date.now()}`,
+      ];
+      let manifest: VersionManifest | null = null;
+      for (const candidateUrl of candidates) {
+        try {
+          const res = await fetch(candidateUrl, { cache: 'no-store' });
+          if (res.ok) {
+            manifest = (await res.json()) as VersionManifest;
+            if (manifest?.version) break;
+          }
+        } catch {
+          // try relative fallback
+        }
+      }
+      if (!manifest?.version) {
+        if (manual) setCheckStatus('idle');
+        return;
+      }
 
+      const currentBuildId = typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : __BUILD_TIME__;
       const incomingBuild = manifest.buildId || manifest.buildTime;
-      const isNewer = manifest.version !== __APP_VERSION__ || (Boolean(incomingBuild) && incomingBuild !== __BUILD_TIME__);
-      if (!isNewer) return;
+      const isNewer = manifest.version !== __APP_VERSION__ || (Boolean(incomingBuild) && incomingBuild !== currentBuildId);
+      if (!isNewer) {
+        if (manual) {
+          setCheckStatus('latest');
+          window.setTimeout(() => setCheckStatus((prev) => (prev === 'latest' ? 'idle' : prev)), 4000);
+        }
+        return;
+      }
 
-      const source: VersionManifest['source'] = desktopApi?.isDesktop
-        ? 'desktop'
-        : Capacitor.isNativePlatform()
-          ? 'capacitor'
-          : 'web';
-      setPendingUpdate({ ...manifest, source });
+      setCheckStatus('available');
+      setPendingUpdate({ ...manifest, source: Capacitor.isNativePlatform() ? 'capacitor' : 'desktop' });
     } catch {
-      /* offline or unreachable; ignore quietly */
+      if (manual) setCheckStatus('idle');
     }
   }, []);
 
   useEffect(() => {
     if (!isElectronApp) return undefined;
-    const bootTimer = window.setTimeout(() => void checkForUpdate(), 1500);
-    const timer = window.setInterval(() => void checkForUpdate(), CHECK_INTERVAL_MS);
+    const bootTimer = window.setTimeout(() => void checkForUpdate(false), 1500);
+    const timer = window.setInterval(() => void checkForUpdate(false), CHECK_INTERVAL_MS);
     const onVis = () => {
-      if (document.visibilityState === 'visible') void checkForUpdate();
+      if (document.visibilityState === 'visible') void checkForUpdate(false);
     };
-    const onFocus = () => void checkForUpdate();
+    const onFocus = () => void checkForUpdate(false);
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onFocus);
 
     const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
     const unsubDesktop = desktopApi?.onUpdateStatus?.((payload) => {
       if (payload.status === 'downloaded') {
+        setCheckStatus('available');
         setPendingUpdate({
           version: payload.version || __APP_VERSION__,
           buildTime: new Date().toISOString(),
@@ -154,11 +182,12 @@ export function useAppVersionCheck() {
   return {
     hasUpdate: isElectronApp && Boolean(pendingUpdate),
     isElectronApp,
+    checkStatus,
     pendingUpdate: isElectronApp ? pendingUpdate : null,
     justUpdatedVersion: isElectronApp ? justUpdatedVersion : null,
     applyUpdateNow: () => void applyUpdateNow(),
     dismissUpdate: () => setPendingUpdate(null),
     dismissUpdatedToast: () => setJustUpdatedVersion(null),
-    checkNow: checkForUpdate,
+    checkNow: () => checkForUpdate(true),
   };
 }

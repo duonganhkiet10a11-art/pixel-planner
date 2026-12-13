@@ -92,7 +92,7 @@ export function Dashboard() {
   const [landingAuthOpen, setLandingAuthOpen] = useState(false);
   const [hasFocusedOnce, setHasFocusedOnce] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
-  const { pendingUpdate, applyUpdateNow } = useAppVersionCheck();
+  const { pendingUpdate, checkStatus, applyUpdateNow, checkNow } = useAppVersionCheck();
 
   const showLanding = (!isAuthInitializing || viewMode !== 'auto') && (viewMode === 'landing' || (viewMode === 'auto' && !user && !hasEnteredWorkspace));
   const canReturnToWorkspace = Boolean(user) || hasEnteredWorkspace;
@@ -486,6 +486,8 @@ export function Dashboard() {
         networkStatus={networkStatus}
         activeTheme={activeSettings.theme}
         onToggleThemeMode={handleToggleLightDark}
+        otaCheckStatus={checkStatus}
+        onCheckForUpdate={() => void checkNow()}
       />
 
       <MobileNavDrawer

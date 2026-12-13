@@ -1,9 +1,26 @@
 {
   "version": "1.0.2",
-  "buildId": "2026-12-13T15:09:14.558Z",
-  "buildTime": "2026-12-13T15:09:14.558Z",
+  "buildId": "2026-12-13T15:15:33.290Z",
+  "buildTime": "2026-12-13T15:15:33.290Z",
   "releaseDate": "2026-12-13",
   "highlights": {
+    "vi": [
+      "Đa ngôn ngữ toàn diện Tiếng Việt · English · 日本語 cho mọi màn hình, mã lỗi API & J.A.R.V.I.S.",
+      "Optimistic UI 0ms, Mobile Swipe 60fps, Titlebar Windows 11 & OTA Restart to Update",
+      "Phiếu báo lỗi & DPO 1 chạm kèm ảnh chụp màn hình gửi thẳng tới kiet135555@gmail.com"
+    ],
+    "en": [
+      "Full VI · EN · JA localization across every view, API error codes, OTP emails & J.A.R.V.I.S. voice",
+      "0ms Optimistic UI, 60fps Mobile Swipe, Borderless Windows Titlebar & Restart to Update OTA",
+      "1-tap DPO & Bug Ticket with active page context and screenshots to kiet135555@gmail.com"
+    ],
+    "ja": [
+      "全画面・APIエラーコード・OTPメール・J.A.R.V.I.S.音声の日本語・英語・ベトナム語完全対応",
+      "0ms Optimistic UI、モバイル60fpsスワイプ、Windowsタイトルバー＆再起動更新OTA",
+      "画面コンテキストとスクリーンショット付きで kiet135555@gmail.com へ送れるDPO窓口"
+    ]
+  },
+  "changelog": {
     "vi": [
       "Đa ngôn ngữ toàn diện Tiếng Việt · English · 日本語 cho mọi màn hình, mã lỗi API & J.A.R.V.I.S.",
       "Optimistic UI 0ms, Mobile Swipe 60fps, Titlebar Windows 11 & OTA Restart to Update",

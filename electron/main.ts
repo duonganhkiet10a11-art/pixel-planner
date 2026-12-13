@@ -15,6 +15,7 @@ import { createAppTray, resolveResourcePath, type ElectronWindowBasic } from './
 import { initDesktopAutoUpdater, triggerDownloadedInstall } from './updaterHelper';
 
 const PRODUCTION_OTA_URL = 'https://pixel-planner-153.web.app/?view=workspace';
+const RENDER_BACKEND_HEALTH_URL = 'https://pixel-planner-m6uw.onrender.com/api/health';
 const ALLOWED_NAVIGATION_HOSTS = new Set([
   '127.0.0.1',
   'localhost',
@@ -49,6 +50,7 @@ interface ElectronModuleLike {
   session: {
     defaultSession: {
       clearCache: () => Promise<void>;
+      clearStorageData?: (opts: { storages?: string[] }) => Promise<void>;
       webRequest: {
         onBeforeRequest: (l: (d: { url: string }, cb: (r: { cancel: boolean }) => void) => void) => void;
       };
@@ -77,7 +79,7 @@ let mainWindow: InstanceType<ElectronModuleLike['BrowserWindow']> | null = null;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
 function isAllowedOfflineRequest(rawUrl: string): boolean {
-  if (rawUrl.startsWith('devtools://') || rawUrl.startsWith('file://') || rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) {
+  if (rawUrl.startsWith('devtools://') || rawUrl.startsWith('file://') || rawUrl.startsWith('app://') || rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) {
     return true;
   }
   try {
@@ -210,6 +212,9 @@ electron.ipcMain.handle('window:set-titlebar-theme', (_e, isDark) => {
 
 electron.ipcMain.handle('app:restart-to-update', async () => {
   await electron.session.defaultSession.clearCache().catch(() => {});
+  await electron.session.defaultSession
+    .clearStorageData?.({ storages: ['serviceworkers', 'cachestorage'] })
+    .catch(() => {});
   if (triggerDownloadedInstall()) {
     return { ok: true, mode: 'binary' };
   }
@@ -280,6 +285,9 @@ if (!electron.app.requestSingleInstanceLock()) {
     attachChromiumOfflineFirewall();
     createMainWindow();
     createAppTray(electron, () => mainWindow, () => { isQuitting = true; });
+    if (!offlineLockActive && typeof fetch === 'function') {
+      void fetch(RENDER_BACKEND_HEALTH_URL, { method: 'GET', signal: AbortSignal.timeout(15000) }).catch(() => {});
+    }
     initDesktopAutoUpdater(
       electron.app.isPackaged,
       () => offlineLockActive,

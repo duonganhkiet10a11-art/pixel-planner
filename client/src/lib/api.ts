@@ -1,9 +1,32 @@
 import { auth } from '../config/firebase';
 
-const rawApiUrl = import.meta.env.VITE_API_URL?.trim() || '';
+const DEFAULT_RENDER_API_URL = 'https://pixel-planner-m6uw.onrender.com';
 const DEVICE_SID_KEY = 'pp_device_sid_v1';
 
-export const API_BASE_URL = rawApiUrl.replace(/\/+$/, '');
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') || '';
+  if (typeof window !== 'undefined') {
+    const isDesktopProtocol =
+      window.location?.protocol === 'file:' ||
+      window.location?.protocol === 'app:' ||
+      Boolean((window as unknown as { electronAPI?: unknown }).electronAPI) ||
+      Boolean((window as unknown as { pixelDesktop?: { isDesktop?: boolean } }).pixelDesktop?.isDesktop);
+    if (isDesktopProtocol) {
+      // Packaged .exe MUST talk to remote Render backend unless user explicitly points elsewhere
+      if (!configured || /localhost|127\.0\.0\.1/i.test(configured)) {
+        return DEFAULT_RENDER_API_URL;
+      }
+      return configured;
+    }
+    const host = window.location?.hostname?.toLowerCase() || '';
+    if (host === 'pixel-planner-153.web.app' || host === 'pixel-planner-153.firebaseapp.com') {
+      return configured || DEFAULT_RENDER_API_URL;
+    }
+  }
+  return configured || DEFAULT_RENDER_API_URL;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export function getDeviceSessionId(): string {
   if (typeof window === 'undefined') return 'ssr-session';

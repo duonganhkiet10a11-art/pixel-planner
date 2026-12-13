@@ -8,13 +8,14 @@ const { contextBridge, ipcRenderer } = require('electron') as {
   };
 };
 
-/** Strictly minimal Zero-Trust bridge: zero Node.js primitives exposed to renderer. */
-contextBridge.exposeInMainWorld('pixelDesktop', {
+/** Zero-Trust bridges exposed safely to the renderer process (never exposing raw Node primitives). */
+const desktopBridge = {
   isDesktop: true,
   getOfflineLock: () => ipcRenderer.invoke('offline-lock:get'),
   setOfflineLock: (enabled: boolean) => ipcRenderer.invoke('offline-lock:set', Boolean(enabled)),
   setTitlebarTheme: (isDark: boolean) => ipcRenderer.invoke('window:set-titlebar-theme', Boolean(isDark)),
   restartToUpdate: () => ipcRenderer.invoke('app:restart-to-update'),
+  restartAndClearCache: () => ipcRenderer.invoke('app:restart-to-update'),
   diskPickFolder: () => ipcRenderer.invoke('disk:pick-folder'),
   diskApplyPlan: (folderPath: string, items: unknown[]) => ipcRenderer.invoke('disk:apply-plan', folderPath, items),
   diskUndoPlan: (undoLog: unknown[]) => ipcRenderer.invoke('disk:undo-plan', undoLog),
@@ -29,4 +30,7 @@ contextBridge.exposeInMainWorld('pixelDesktop', {
     ipcRenderer.on('pixel:tray-action', handler);
     return () => ipcRenderer.removeListener('pixel:tray-action', handler);
   },
-});
+};
+
+contextBridge.exposeInMainWorld('pixelDesktop', desktopBridge);
+contextBridge.exposeInMainWorld('electronAPI', desktopBridge);

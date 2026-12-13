@@ -14,7 +14,9 @@ export function isLocalhostOriginOrHost(host: string): boolean {
 }
 
 export function isAllowedOrigin(origin?: string): boolean {
-  if (!origin) return true;
+  if (!origin || origin === 'null' || origin.startsWith('file://') || origin.startsWith('app://')) {
+    return true;
+  }
   try {
     const url = new URL(origin);
     const host = url.hostname.toLowerCase();

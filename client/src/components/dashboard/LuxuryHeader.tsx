@@ -50,9 +50,7 @@ export function LuxuryHeader({
   const pCopy = getStudioExtensionCopy(lang).persona;
   const shiftLabel = isCrossMidnightShift(workStartHour, workEndHour) ? pCopy.nightShift : pCopy.dayShift;
   const personaSubtitle = professionLabel ? `${professionLabel} / ${shiftLabel}` : shiftLabel;
-  const isDesktopApp =
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as { pixelDesktop?: { isDesktop?: boolean } }).pixelDesktop?.isDesktop);
+  const isDesktopApp = isElectronApp;
 
   const isNight = isCrossMidnightShift(workStartHour, workEndHour);
   const shiftBadge =

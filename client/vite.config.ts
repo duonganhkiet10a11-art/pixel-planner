@@ -36,6 +36,7 @@ function emitVersionJsonPlugin(): Plugin {
       buildTime: BUILD_TIME,
       releaseDate: BUILD_TIME.slice(0, 10),
       highlights: RELEASE_HIGHLIGHTS,
+      changelog: RELEASE_HIGHLIGHTS,
     },
     null,
     2
@@ -58,6 +59,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+    __APP_BUILD_ID__: JSON.stringify(BUILD_TIME),
   },
   plugins: [
     react(),
