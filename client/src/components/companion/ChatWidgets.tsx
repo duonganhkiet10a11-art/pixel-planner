@@ -2,7 +2,9 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { ArrowDown, Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
+import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
 import type { ChatMessage, ExecutionStepItem } from '../../types/models';
+import { getOutboxSyncState, OUTBOX_CHANGE_EVENT, OUTBOX_SYNCED_EVENT } from '../../utils/offlineOutbox';
 import { AiThinkingTimeline } from './AiThinkingTimeline';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
 import { MarkdownMessage } from './MarkdownMessage';
@@ -62,11 +64,23 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
+  const offCopy = getStudioExtensionCopy(lang).offline;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [, setOutboxTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setOutboxTick((v) => v + 1);
+    window.addEventListener(OUTBOX_CHANGE_EVENT, bump);
+    window.addEventListener(OUTBOX_SYNCED_EVENT, bump);
+    return () => {
+      window.removeEventListener(OUTBOX_CHANGE_EVENT, bump);
+      window.removeEventListener(OUTBOX_SYNCED_EVENT, bump);
+    };
+  }, []);
 
   const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
     const el = scrollContainerRef.current;
@@ -221,18 +235,33 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               ? receiptMeta.proposedTasks
               : extractPlanTasksFromMarkdown(msg.content);
 
+        const outboxState = getOutboxSyncState(msg.id);
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
             {receiptMeta.executionSteps && receiptMeta.executionSteps.length > 0 && (
               <AiThinkingTimeline variant="summary" steps={receiptMeta.executionSteps} />
             )}
             {(receiptMeta.providerUsed === 'local-fallback' || receiptMeta.providerUsed === 'offline') && (
-              <span
-                data-testid="local-fallback-badge"
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]"
-              >
-                ⚡ Chế độ AI Nội Bộ
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  data-testid="local-fallback-badge"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+                >
+                  {offCopy.localFallbackBadge}
+                </span>
+                {outboxState && (
+                  <span
+                    data-testid="chat-outbox-status"
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                      outboxState === 'synced'
+                        ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                        : 'border-[#D96B38]/35 bg-[#D96B38]/12 text-[#D96B38]'
+                    }`}
+                  >
+                    {outboxState === 'synced' ? offCopy.outboxSynced : offCopy.outboxPending}
+                  </span>
+                )}
+              </div>
             )}
             <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
               <MarkdownMessage content={msg.content} />

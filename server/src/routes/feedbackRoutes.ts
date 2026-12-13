@@ -3,26 +3,30 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { requireTurnstile } from '../lib/verifyTurnstile';
 import { buildSupportTicketEmailHtml, escapeHtml } from '../services/emailTemplates';
-import { sendEmailSafely, type MailAttachmentPayload } from '../services/mailerService';
+import { resolveSupportInbox, sendEmailSafely, type MailAttachmentPayload } from '../services/mailerService';
 
 export const feedbackRouter = Router();
 export const supportRouter = Router();
 
-const SUPPORT_INBOX = 'kiet135555@gmail.com';
 const TELEMETRY_COOLDOWN_MS = 5 * 60_000;
 const telemetryDedup = new Map<string, number>();
-
-const createFeedbackSchema = z.object({
-  category: z.enum(['feedback', 'bug', 'feature']).default('feedback'),
-  contact: z.string().trim().max(120).optional(),
-  message: z.string().trim().min(5, 'Vui lòng nhập nội dung góp ý ít nhất 5 ký tự.').max(2000),
-  source: z.string().trim().max(40).default('web'),
-});
 
 const attachmentSchema = z.object({
   name: z.string().trim().min(1).max(120),
   mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
   dataUrl: z.string().min(20).max(2_900_000),
+});
+
+const createFeedbackSchema = z.object({
+  category: z.enum(['feedback', 'bug', 'feature']).default('feedback'),
+  contact: z.string().trim().max(160).optional(),
+  senderEmail: z.string().trim().max(160).optional(),
+  message: z.string().trim().min(5, 'Vui lòng nhập nội dung góp ý ít nhất 5 ký tự.').max(3000),
+  source: z.string().trim().max(40).default('web'),
+  pageContext: z.string().trim().max(180).default('Feedback Form'),
+  deviceInfo: z.string().trim().max(180).default('Web'),
+  language: z.enum(['vi', 'en', 'ja']).default('vi'),
+  attachments: z.array(attachmentSchema).max(3).default([]),
 });
 
 const supportTicketSchema = z.object({
@@ -67,19 +71,49 @@ feedbackRouter.get('/', async (_req: Request, res: Response, next: NextFunction)
   }
 });
 
-// POST /api/feedback
+// POST /api/feedback — Unified persistence + mail forwarding to admin inbox for all categories (feedback, bug, feature)
 feedbackRouter.post('/', requireTurnstile, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = createFeedbackSchema.parse(req.body ?? {});
+    const replyContact = parsed.senderEmail || parsed.contact || null;
+    const attachments = parseBase64Images(parsed.attachments);
     const created = await prisma.feedbackReport.create({
       data: {
         category: parsed.category,
-        contact: parsed.contact || null,
-        message: parsed.message,
+        contact: replyContact,
+        message: parsed.message.slice(0, 2000),
         source: parsed.source,
       },
     });
-    res.status(201).json({ ok: true, id: created.id, createdAt: created.createdAt });
+
+    const targetEmail = resolveSupportInbox();
+    const html = buildSupportTicketEmailHtml({
+      ticketId: created.id,
+      category: parsed.category,
+      senderEmail: replyContact || undefined,
+      message: parsed.message,
+      pageContext: parsed.pageContext,
+      deviceInfo: parsed.deviceInfo,
+      language: parsed.language,
+      attachmentCount: attachments.length,
+    });
+    const mail = await sendEmailSafely({
+      to: targetEmail,
+      replyTo: replyContact && replyContact.includes('@') ? replyContact : undefined,
+      subject: `[Pixel Planner · ${parsed.category.toUpperCase()}] #${created.id.slice(0, 8)} (${parsed.pageContext})`,
+      html,
+      text: `${parsed.category}: ${parsed.message}\nContact: ${replyContact || 'N/A'}\nSource: ${parsed.source}`,
+      attachments,
+    });
+
+    res.status(201).json({
+      ok: true,
+      id: created.id,
+      targetEmail,
+      mailMode: mail.mode,
+      attachmentCount: attachments.length,
+      createdAt: created.createdAt,
+    });
   } catch (err) {
     next(err);
   }
@@ -121,8 +155,9 @@ supportRouter.post('/ticket', requireTurnstile, async (req: Request, res: Respon
       attachmentCount: attachments.length,
     });
 
+    const targetEmail = resolveSupportInbox();
     const mail = await sendEmailSafely({
-      to: SUPPORT_INBOX,
+      to: targetEmail,
       replyTo: parsed.senderEmail && parsed.senderEmail.includes('@') ? parsed.senderEmail : undefined,
       subject: `[Pixel Planner · ${parsed.category.toUpperCase()}] #${created.id.slice(0, 8)} (${parsed.pageContext})`,
       html,
@@ -133,6 +168,7 @@ supportRouter.post('/ticket', requireTurnstile, async (req: Request, res: Respon
     res.status(201).json({
       ok: true,
       id: created.id,
+      targetEmail,
       mailMode: mail.mode,
       attachmentCount: attachments.length,
       createdAt: created.createdAt,
@@ -162,7 +198,7 @@ supportRouter.post('/telemetry', async (req: Request, res: Response, next: NextF
 
     console.warn(`[client-telemetry] (${parsed.pageContext} | ${parsed.deviceInfo}) ${parsed.message}`);
     await sendEmailSafely({
-      to: SUPPORT_INBOX,
+      to: resolveSupportInbox(),
       subject: `[Pixel Planner Telemetry] ${parsed.message.slice(0, 64)}`,
       html: `<div style="font-family:sans-serif;padding:16px"><h3>Client Error Telemetry</h3><p><b>Page:</b> ${escapeHtml(parsed.pageContext)}</p><p><b>Device:</b> ${escapeHtml(parsed.deviceInfo)} (${escapeHtml(parsed.language)})</p><pre style="background:#f5f2ed;padding:12px;border-radius:8px;white-space:pre-wrap">${escapeHtml(parsed.message)}\n\n${escapeHtml(parsed.stack || '')}</pre></div>`,
       text: `${parsed.pageContext} | ${parsed.deviceInfo}\n${parsed.message}\n${parsed.stack || ''}`,

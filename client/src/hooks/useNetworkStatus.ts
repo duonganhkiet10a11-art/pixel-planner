@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiUrl } from '../lib/api';
+import { flushOfflineOutbox } from '../utils/offlineOutbox';
 
 export type NetworkConnectionState = 'local_lock' | 'online' | 'waking' | 'offline';
 
@@ -54,7 +55,13 @@ export function useNetworkStatus({
         signal: ctrl.signal,
       });
       if (res.ok) {
-        setHealthOk(true);
+        setHealthOk((wasOk) => {
+          if (!wasOk && typeof window !== 'undefined') {
+            void flushOfflineOutbox();
+            window.dispatchEvent(new CustomEvent('pp:network-recovered'));
+          }
+          return true;
+        });
         retryIdxRef.current = 0;
         clearRetry();
         return;
@@ -90,7 +97,10 @@ export function useNetworkStatus({
     const onOnline = () => {
       setBrowserOnline(true);
       retryIdxRef.current = 0;
-      void pingHealth();
+      void pingHealth().then(() => {
+        void flushOfflineOutbox();
+        window.dispatchEvent(new CustomEvent('pp:network-recovered'));
+      });
     };
     const onOffline = () => {
       setBrowserOnline(false);

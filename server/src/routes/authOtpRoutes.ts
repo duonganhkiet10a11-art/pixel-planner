@@ -28,6 +28,7 @@ const registerSchema = z.object({
   password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự.').max(128),
   language: z.enum(['vi', 'en', 'ja']).optional(),
   turnstileToken: z.string().trim().optional(),
+  turnstileBypassReason: z.enum(['network_unreachable']).optional(),
 });
 
 const verifyOtpSchema = z.object({
@@ -45,12 +46,14 @@ const loginPrecheckSchema = z.object({
   email: z.string().trim().email('Email không hợp lệ.').max(160),
   password: z.string().min(1).max(128).optional(),
   turnstileToken: z.string().trim().optional(),
+  turnstileBypassReason: z.enum(['network_unreachable']).optional(),
 });
 
 const forgotSchema = z.object({
   email: z.string().trim().email('Email không hợp lệ.').max(160),
   language: z.enum(['vi', 'en', 'ja']).optional(),
   turnstileToken: z.string().trim().optional(),
+  turnstileBypassReason: z.enum(['network_unreachable']).optional(),
 });
 
 const resetSchema = z.object({

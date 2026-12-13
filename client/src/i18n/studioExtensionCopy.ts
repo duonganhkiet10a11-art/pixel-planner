@@ -50,6 +50,14 @@ interface ExtensionCopy {
     dayShift: string;
     roles: Record<Profession, string>;
   };
+  offline: {
+    localFallbackBadge: string;
+    localModeChip: string;
+    outboxPending: string;
+    outboxSynced: string;
+    turnstileNotice: string;
+    turnstileRetry: string;
+  };
 }
 
 const VI_EXT: ExtensionCopy = {
@@ -122,6 +130,14 @@ const VI_EXT: ExtensionCopy = {
       CUSTOM: 'Workspace Pro',
     },
   },
+  offline: {
+    localFallbackBadge: '⚡ Dự phòng Cục bộ (Mất kết nối máy chủ)',
+    localModeChip: 'Cục bộ',
+    outboxPending: '⏳ Đã lưu cục bộ · Tự động gửi khi có mạng',
+    outboxSynced: '✓ Đã đồng bộ đám mây',
+    turnstileNotice: 'Cloudflare Turnstile phản hồi chậm — đã mở khóa gửi an toàn dự phòng.',
+    turnstileRetry: 'Thử tải lại xác thực',
+  },
 };
 
 const EN_EXT: ExtensionCopy = {
@@ -186,6 +202,14 @@ const EN_EXT: ExtensionCopy = {
     dayShift: 'Day Shift',
     roles: VI_EXT.persona.roles,
   },
+  offline: {
+    localFallbackBadge: '⚡ Local Fallback (Server Unreachable)',
+    localModeChip: 'Local',
+    outboxPending: '⏳ Saved locally · Auto-syncs when online',
+    outboxSynced: '✓ Synced to cloud',
+    turnstileNotice: 'Cloudflare Turnstile timed out — safe fallback verification unlocked.',
+    turnstileRetry: 'Retry verification',
+  },
 };
 
 const JA_EXT: ExtensionCopy = {
@@ -249,6 +273,14 @@ const JA_EXT: ExtensionCopy = {
     nightShift: 'Night Shift',
     dayShift: 'Day Shift',
     roles: VI_EXT.persona.roles,
+  },
+  offline: {
+    localFallbackBadge: '⚡ ローカル予備エンジン（サーバー未接続）',
+    localModeChip: 'ローカル',
+    outboxPending: '⏳ ローカル保存済み · 接続復旧時に自動送信',
+    outboxSynced: '✓ クラウド同期完了',
+    turnstileNotice: 'Cloudflare認証がタイムアウトしたため、安全な予備検証を有効化しました。',
+    turnstileRetry: '認証を再読み込み',
   },
 };
 

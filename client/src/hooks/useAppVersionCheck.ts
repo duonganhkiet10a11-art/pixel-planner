@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 
+export const isElectronApp =
+  typeof window !== 'undefined' &&
+  (Boolean((window as unknown as { electronAPI?: unknown }).electronAPI) ||
+    Boolean((window as unknown as { pixelDesktop?: { isDesktop?: boolean } }).pixelDesktop?.isDesktop) ||
+    /Electron/i.test(navigator.userAgent));
+
 export interface VersionManifest {
   version: string;
   buildId?: string;
@@ -22,11 +28,11 @@ interface DesktopBridgeOta {
   onUpdateStatus?: (cb: (p: { status: string; version?: string }) => void) => () => void;
 }
 
-/** Multi-platform Zero-Reinstall OTA watcher across Web/PWA, Capacitor, and Electron Desktop. */
+/** Zero-Reinstall OTA watcher strictly scoped to Windows Electron desktop (.exe). */
 export function useAppVersionCheck() {
   const [pendingUpdate, setPendingUpdate] = useState<VersionManifest | null>(null);
   const [justUpdatedVersion, setJustUpdatedVersion] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
+    if (!isElectronApp || typeof window === 'undefined') return null;
     try {
       const flagged = window.localStorage.getItem(JUST_UPDATED_KEY);
       if (flagged) {
@@ -45,9 +51,9 @@ export function useAppVersionCheck() {
     return null;
   });
 
-  // Automatically open WhatsNewModal on boot right after an OTA update completes
+  // Automatically open WhatsNewModal on boot right after an Electron OTA update completes
   useEffect(() => {
-    if (!justUpdatedVersion) return undefined;
+    if (!isElectronApp || !justUpdatedVersion) return undefined;
     const openTimer = window.setTimeout(() => {
       window.dispatchEvent(new CustomEvent('pp:open-whats-new'));
     }, 650);
@@ -59,6 +65,7 @@ export function useAppVersionCheck() {
   }, [justUpdatedVersion]);
 
   const applyUpdateNow = useCallback(async () => {
+    if (!isElectronApp) return;
     const targetVersion = pendingUpdate?.version || __APP_VERSION__;
     if (typeof window !== 'undefined') {
       try {
@@ -86,6 +93,7 @@ export function useAppVersionCheck() {
   }, [pendingUpdate]);
 
   const checkForUpdate = useCallback(async () => {
+    if (!isElectronApp) return;
     try {
       const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
       const useRemote = Capacitor.isNativePlatform() || Boolean(desktopApi?.isDesktop);
@@ -113,6 +121,7 @@ export function useAppVersionCheck() {
   }, []);
 
   useEffect(() => {
+    if (!isElectronApp) return undefined;
     const bootTimer = window.setTimeout(() => void checkForUpdate(), 1500);
     const timer = window.setInterval(() => void checkForUpdate(), CHECK_INTERVAL_MS);
     const onVis = () => {
@@ -121,17 +130,6 @@ export function useAppVersionCheck() {
     const onFocus = () => void checkForUpdate();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onFocus);
-
-    const onSwController = () => {
-      setPendingUpdate({
-        version: __APP_VERSION__,
-        buildTime: new Date().toISOString(),
-        source: 'web',
-      });
-    };
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('controllerchange', onSwController);
-    }
 
     const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
     const unsubDesktop = desktopApi?.onUpdateStatus?.((payload) => {
@@ -149,16 +147,15 @@ export function useAppVersionCheck() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onFocus);
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('controllerchange', onSwController);
-      }
       unsubDesktop?.();
     };
   }, [checkForUpdate]);
 
   return {
-    pendingUpdate,
-    justUpdatedVersion,
+    hasUpdate: isElectronApp && Boolean(pendingUpdate),
+    isElectronApp,
+    pendingUpdate: isElectronApp ? pendingUpdate : null,
+    justUpdatedVersion: isElectronApp ? justUpdatedVersion : null,
     applyUpdateNow: () => void applyUpdateNow(),
     dismissUpdate: () => setPendingUpdate(null),
     dismissUpdatedToast: () => setJustUpdatedVersion(null),

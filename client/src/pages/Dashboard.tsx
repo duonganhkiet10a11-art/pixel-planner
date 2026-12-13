@@ -147,7 +147,7 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    isAgentExecuting, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
+    isAgentExecuting, localFallbackMode, setLocalFallbackMode, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
@@ -430,7 +430,7 @@ export function Dashboard() {
                       else if (cardId === 'audit') setToolModalTab('audit');
                     }}
                     onRunSlashAction={handleRunSlashAction}
-                    isAgentExecuting={isAgentExecuting} agentStage={agentStage} liveSteps={liveSteps} thinkingStartedAt={thinkingStartedAt}
+                    isAgentExecuting={isAgentExecuting} localFallbackMode={localFallbackMode} onToggleLocalMode={setLocalFallbackMode} agentStage={agentStage} liveSteps={liveSteps} thinkingStartedAt={thinkingStartedAt}
                     latestReceipt={latestReceipt} appliedPlanIds={appliedPlanIds}
                     onChangeProvider={(aiProvider) => handleUpdateSettings({ aiProvider })}
                     onSelectCompanion={(companionName) => void handleUpdateSettings({ companionName })}

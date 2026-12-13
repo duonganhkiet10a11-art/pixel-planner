@@ -1,10 +1,12 @@
 import { CheckCircle2, RefreshCw, Sparkles, X } from 'lucide-react';
-import { useAppVersionCheck } from '../../hooks/useAppVersionCheck';
+import { isElectronApp, useAppVersionCheck } from '../../hooks/useAppVersionCheck';
 import { useTranslation } from '../../i18n/I18nContext';
 
 export function UpdateToastBanner() {
   const { t, lang, fmt } = useTranslation();
   const { pendingUpdate, justUpdatedVersion, applyUpdateNow, dismissUpdate, dismissUpdatedToast } = useAppVersionCheck();
+
+  if (!isElectronApp) return null;
 
   const openWhatsNew = () => {
     dismissUpdatedToast();

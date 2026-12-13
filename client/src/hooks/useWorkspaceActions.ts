@@ -3,7 +3,8 @@ import { apiFetch } from '../lib/api';
 import { applyThemeToDocument } from '../styles/themes';
 import type { ChatMessage, Task, UserSetting } from '../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
-import { enqueueOfflineTaskOp, writeOfflineTasksCache } from '../utils/offlineTaskStore';
+import { enqueueOutboxItem } from '../utils/offlineOutbox';
+import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import { soundManager } from '../utils/soundManager';
 import { recordUserStyleSignal } from '../utils/userStyleLearning';
 import { useAgentExecution, type AgentStage } from './useAgentExecution';
@@ -144,7 +145,7 @@ export function useWorkspaceActions({
         return replaced;
       });
     } catch {
-      enqueueOfflineTaskOp({ type: 'create', tempId, payload });
+      enqueueOutboxItem({ id: tempId, kind: 'task_op', op: { type: 'create', tempId, payload }, createdAt: nowIso });
     }
   }, [activeSettings, activeTasks.length, cloud, setTasks]);
 
@@ -172,7 +173,7 @@ export function useWorkspaceActions({
         throw new Error('offline-fallback');
       }
     } catch {
-      enqueueOfflineTaskOp({ type: 'update', id, patch });
+      enqueueOutboxItem({ id: `upd-${id}-${Date.now()}`, kind: 'task_op', op: { type: 'update', id, patch }, createdAt: new Date().toISOString() });
     }
   }, [activeTasks, cloud, setTasks]);
 
@@ -203,7 +204,7 @@ export function useWorkspaceActions({
         throw new Error('offline-fallback');
       }
     } catch {
-      enqueueOfflineTaskOp({ type: 'toggle', id: task.id });
+      enqueueOutboxItem({ id: `tgl-${task.id}-${Date.now()}`, kind: 'task_op', op: { type: 'toggle', id: task.id }, createdAt: new Date().toISOString() });
     }
   }, [activeSettings, activeTasks, cloud, setTasks, triggerSuccessSound]);
 
@@ -232,7 +233,7 @@ export function useWorkspaceActions({
         throw new Error('offline-fallback');
       }
     } catch {
-      enqueueOfflineTaskOp({ type: 'delete', id });
+      enqueueOutboxItem({ id: `del-${id}-${Date.now()}`, kind: 'task_op', op: { type: 'delete', id }, createdAt: new Date().toISOString() });
     }
   }, [activeTasks, cloud, setTasks]);
 

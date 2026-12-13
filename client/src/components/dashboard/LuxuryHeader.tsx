@@ -1,4 +1,5 @@
 import { MoonStar, RefreshCw } from 'lucide-react';
+import { isElectronApp } from '../../hooks/useAppVersionCheck';
 import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
 import { useTranslation } from '../../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
@@ -125,7 +126,7 @@ export function LuxuryHeader({
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
           className="flex shrink-0 items-center gap-2"
         >
-          {hasPendingUpdate && onApplyUpdate && (
+          {isElectronApp && hasPendingUpdate && onApplyUpdate && (
             <button
               type="button"
               onClick={onApplyUpdate}

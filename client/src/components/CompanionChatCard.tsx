@@ -5,7 +5,7 @@ import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
-import type { SlashCommandDef } from '../i18n/studioExtensionCopy';
+import { getStudioExtensionCopy, type SlashCommandDef } from '../i18n/studioExtensionCopy';
 import type {
   AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, Profession,
 } from '../types/models';
@@ -24,6 +24,7 @@ interface CompanionChatCardProps {
   expandSignal?: number; messages: ChatMessage[]; streamingText?: string; followUpChips?: string[];
   sessions: ChatSession[]; activeSessionId: string | null; celebrateTrigger: number; externalTyping?: boolean;
   isAgentExecuting: boolean; agentStage: AgentStage; liveSteps?: ExecutionStepItem[]; thinkingStartedAt?: number | null;
+  localFallbackMode?: boolean; onToggleLocalMode?: (enabled: boolean) => void;
   latestReceipt: AgentReceipt | null;
   appliedPlanIds?: Record<string, boolean>;
   hideDesktopHistory?: boolean;
@@ -49,6 +50,7 @@ export function CompanionChatCard({
   profession, customRoleTitle, aiProvider, providerStatus, messages,
   streamingText = '', followUpChips = [], sessions, activeSessionId, celebrateTrigger,
   externalTyping = false, isAgentExecuting, liveSteps = [], thinkingStartedAt = null,
+  localFallbackMode = false, onToggleLocalMode,
   latestReceipt, appliedPlanIds = {},
   hideDesktopHistory = false,
   onOpenLiveVoice, onTriggerStudioCard, onRunSlashAction,
@@ -58,6 +60,7 @@ export function CompanionChatCard({
 }: CompanionChatCardProps) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
+  const offCopy = getStudioExtensionCopy(lang).offline;
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [showChipsOverride, setShowChipsOverride] = useState(false);
   const [historyDesktopOpen, setHistoryDesktopOpen] = useState(false);
@@ -232,6 +235,22 @@ export function CompanionChatCard({
                   </button>
                 );
               })}
+              {onToggleLocalMode && (
+                <button
+                  type="button"
+                  disabled={isAgentExecuting}
+                  data-attr="companion-local-mode-btn"
+                  aria-pressed={localFallbackMode}
+                  onClick={() => onToggleLocalMode(!localFallbackMode)}
+                  className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors ${
+                    localFallbackMode
+                      ? 'bg-[#D96B38] text-white shadow-xs'
+                      : 'border border-[#E6DFD5] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D96B38] hover:text-[#D96B38] [[data-theme="OBSIDIAN_DARK"]_&]:border-[#2E2823]'
+                  }`}
+                >
+                  <span>{offCopy.localModeChip}</span>
+                </button>
+              )}
             </div>
 
             <div className="lg:hidden">

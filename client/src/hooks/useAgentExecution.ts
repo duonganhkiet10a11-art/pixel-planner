@@ -6,8 +6,11 @@ import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, Ex
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { runLocalFallbackAi } from '../utils/localFallbackAi';
-import { enqueueOfflineTaskOp, writeOfflineTasksCache } from '../utils/offlineTaskStore';
+import { enqueueOutboxItem } from '../utils/offlineOutbox';
+import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
+
+const AI_REQUEST_TIMEOUT_MS = 8500;
 
 export type AgentStage = 0 | 1 | 2 | 3;
 
@@ -40,6 +43,7 @@ export function useAgentExecution({
   onSessionActivity,
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
+  const [localFallbackMode, setLocalFallbackMode] = useState(false);
   const [agentStage, setAgentStage] = useState<AgentStage>(0);
   const [liveSteps, setLiveSteps] = useState<ExecutionStepItem[]>([]);
   const [thinkingStartedAt, setThinkingStartedAt] = useState<number | null>(null);
@@ -75,6 +79,12 @@ export function useAgentExecution({
   useEffect(() => {
     void refreshProviderStatus();
   }, [activeSettings.aiProvider, activeSettings.localAiUrl, refreshProviderStatus]);
+
+  useEffect(() => {
+    const onRecovered = () => setLocalFallbackMode(false);
+    window.addEventListener('pp:network-recovered', onRecovered);
+    return () => window.removeEventListener('pp:network-recovered', onRecovered);
+  }, []);
 
   const runLockedAgent = useCallback(async (fn: (reqId: string, signal: AbortSignal) => Promise<void>) => {
     if (isAgentExecuting) return;
@@ -189,6 +199,51 @@ export function useAgentExecution({
           }
         }
         const assistantMsgId = `local-ai-${Date.now()}`;
+        const nowIso = new Date().toISOString();
+        let autoAppliedOffline = false;
+        const createdOfflineTasks: Task[] = [];
+        if (fb.intent === 'schedule_action' && fb.proposedTasks.length > 0) {
+          fb.proposedTasks.forEach((pt, idx) => {
+            const tempId = `local-${Date.now()}-${idx}`;
+            const payload = {
+              title: pt.title,
+              description: pt.durationMinutes ? `[${pt.durationMinutes}p]` : null,
+              category: pt.category ?? ('WORK' as const),
+              priority: pt.priority ?? ('MEDIUM' as const),
+              dueDate: today,
+              dueTime: pt.scheduledTime ?? null,
+            };
+            enqueueOutboxItem({ id: tempId, kind: 'task_op', op: { type: 'create', tempId, payload }, createdAt: nowIso });
+            createdOfflineTasks.push({
+              id: tempId,
+              ...payload,
+              reminderAt: null,
+              isNotified: false,
+              isCompleted: false,
+              completedAt: null,
+              isImportantDay: false,
+              repeatType: 'NONE',
+              orderIndex: activeTasks.length + idx,
+              createdAt: nowIso,
+              updatedAt: nowIso,
+            });
+          });
+          setTasks((prev) => {
+            const next = [...prev, ...createdOfflineTasks];
+            writeOfflineTasksCache(next);
+            return next;
+          });
+          autoAppliedOffline = true;
+        }
+        enqueueOutboxItem({
+          id: assistantMsgId,
+          kind: 'chat_note',
+          localId: assistantMsgId,
+          sessionId: activeSessionId ?? null,
+          message,
+          createdAt: nowIso,
+        });
+        setLocalFallbackMode(true);
         const localExecutionSteps: ExecutionStepItem[] = [
           { key: 'intent_analysis', status: 'done', durationMs: 42 },
           { key: 'schedule_context', status: 'done', durationMs: 68, detail: `${activeSettings.workStartHour}–${activeSettings.workEndHour}` },
@@ -197,8 +252,8 @@ export function useAgentExecution({
         const receiptJson = JSON.stringify({
           id: reqId,
           intent: fb.intent,
-          proposedTasks: fb.proposedTasks,
-          isApplied: false,
+          proposedTasks: autoAppliedOffline ? [] : fb.proposedTasks,
+          isApplied: autoAppliedOffline,
           executionSteps: localExecutionSteps,
           providerUsed: fb.providerUsed,
           modelUsed: fb.modelUsed,
@@ -213,22 +268,43 @@ export function useAgentExecution({
             actionReceiptJson: receiptJson,
             vibe: activeSettings.aiVibe,
             triggerType: 'CHAT',
-            createdAt: new Date().toISOString(),
+            createdAt: nowIso,
           },
         ]);
-        setPendingSchedule(fb.intent === 'schedule_action' && fb.proposedTasks.length > 0 ? { messageId: assistantMsgId, tasks: fb.proposedTasks } : null);
-        recordReceipt(reqId, [], [{ step: 1, phase: 'fallback', detail: '⚡ Chế độ AI Nội Bộ (100% Offline)' }], null, fb.providerUsed, fb.modelUsed);
+        setPendingSchedule(!autoAppliedOffline && fb.intent === 'schedule_action' && fb.proposedTasks.length > 0 ? { messageId: assistantMsgId, tasks: fb.proposedTasks } : null);
+        recordReceipt(
+          reqId,
+          createdOfflineTasks.length > 0
+            ? [{ tool: 'create_tasks', summary: `⚡ Dự phòng Cục bộ: +${createdOfflineTasks.length} đầu việc`, affectedTaskIds: createdOfflineTasks.map((t) => t.id) }]
+            : [],
+          [{ step: 1, phase: 'fallback', detail: '⚡ Dự phòng Cục bộ (Mất kết nối máy chủ)' }],
+          null,
+          fb.providerUsed,
+          fb.modelUsed
+        );
       };
 
       await runLockedAgent(async (requestId, signal) => {
-        if ((typeof navigator !== 'undefined' && !navigator.onLine) || (activeSettings.localOnlyLock && activeSettings.aiProvider !== 'ollama')) {
+        if (
+          (typeof navigator !== 'undefined' && !navigator.onLine) ||
+          localFallbackMode ||
+          (activeSettings.localOnlyLock && activeSettings.aiProvider !== 'ollama')
+        ) {
           executeOfflineTurn(requestId);
           return;
         }
         let res: Response;
+        let timedOut = false;
+        const timeoutCtrl = new AbortController();
+        const timeoutTimer = window.setTimeout(() => {
+          timedOut = true;
+          timeoutCtrl.abort();
+        }, AI_REQUEST_TIMEOUT_MS);
+        const onParentAbort = () => timeoutCtrl.abort();
+        signal.addEventListener('abort', onParentAbort, { once: true });
         try {
           res = await apiFetch('/api/ai/chat/stream', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: timeoutCtrl.signal,
             body: JSON.stringify({
               message, requestId, sessionId: activeSessionId ?? undefined,
               regenerate: opts?.regenerate, replaceMessageId: opts?.replaceMessageId, replaceFromMessageId: opts?.replaceFromMessageId,
@@ -240,10 +316,14 @@ export function useAgentExecution({
             }),
           });
         } catch (err) {
-          if ((err as Error).name === 'AbortError') throw err;
+          window.clearTimeout(timeoutTimer);
+          signal.removeEventListener('abort', onParentAbort);
+          if ((err as Error).name === 'AbortError' && signal.aborted && !timedOut) throw err;
           executeOfflineTurn(requestId);
           return;
         }
+        window.clearTimeout(timeoutTimer);
+        signal.removeEventListener('abort', onParentAbort);
 
         if (!res.ok) {
           if (res.status >= 500 || res.status === 404) {
@@ -280,7 +360,7 @@ export function useAgentExecution({
         onSessionActivity?.(returnedSessionId);
       });
     },
-    [activeSessionId, activeSettings, activeTasks, onSessionActivity, recordReceipt, runLockedAgent, setMessages, syncNow, today]
+    [activeSessionId, activeSettings, activeTasks, localFallbackMode, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
   );
 
   const handleAiScheduleToday = useCallback(async () => {
@@ -397,7 +477,7 @@ export function useAgentExecution({
             dueTime: pt.scheduledTime ?? null,
           };
           if (!isStrictOffline) {
-            enqueueOfflineTaskOp({ type: 'create', tempId, payload });
+            enqueueOutboxItem({ id: tempId, kind: 'task_op', op: { type: 'create', tempId, payload }, createdAt: nowIso });
           }
           return {
             id: tempId,
@@ -431,6 +511,8 @@ export function useAgentExecution({
 
   return {
     isAgentExecuting,
+    localFallbackMode,
+    setLocalFallbackMode,
     agentStage,
     liveSteps,
     thinkingStartedAt,

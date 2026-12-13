@@ -22,6 +22,14 @@ export interface SendMailResult {
   error?: string;
 }
 
+export function resolveSupportInbox(): string {
+  return (
+    String(process.env.DPO_EMAIL || '').trim() ||
+    String(process.env.SMTP_USER || '').trim() ||
+    'kiet135555@gmail.com'
+  );
+}
+
 function getSmtpConfig() {
   const host = String(process.env.SMTP_HOST || '').trim();
   const port = Number(process.env.SMTP_PORT || 587);

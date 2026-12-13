@@ -62,6 +62,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileBypassReason, setTurnstileBypassReason] = useState<'network_unreachable' | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [otpState, setOtpState] = useState<PendingOtpState | null>(null);
   const [otpSuccess, setOtpSuccess] = useState(false);
@@ -107,6 +108,8 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
     setOtpSuccess(false);
     setErrorMsg(null);
     setInfoMsg(null);
+    setTurnstileToken(null);
+    setTurnstileBypassReason(null);
     setTurnstileReset((v) => v + 1);
   };
 
@@ -131,7 +134,7 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
     setErrorMsg(null);
     setInfoMsg(null);
 
-    if (!turnstileToken) {
+    if (!turnstileToken && !turnstileBypassReason) {
       setErrorMsg(t.common.errors.ERR_TURNSTILE_REQUIRED);
       return;
     }
@@ -143,11 +146,12 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
 
     setBusy(true);
     try {
+      const bypass = !turnstileToken ? turnstileBypassReason ?? undefined : undefined;
       if (tab === 'login') {
         const preRes = await apiFetch('/api/auth/login-precheck', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), password, turnstileToken }),
+          body: JSON.stringify({ email: email.trim(), password, turnstileToken: turnstileToken || undefined, turnstileBypassReason: bypass }),
         });
         const preData = (await preRes.json().catch(() => ({}))) as { requiresOtp?: boolean; error?: string };
         if (!preRes.ok) {
@@ -171,7 +175,8 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
             email: email.trim(),
             password,
             language: lang,
-            turnstileToken,
+            turnstileToken: turnstileToken || undefined,
+            turnstileBypassReason: !turnstileToken ? turnstileBypassReason ?? undefined : undefined,
           }),
         });
         const regData = (await regRes.json().catch(() => ({}))) as { email?: string; error?: string };
@@ -190,7 +195,12 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
         const forgotRes = await apiFetch('/api/auth/forgot-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim(), language: lang, turnstileToken }),
+          body: JSON.stringify({
+            email: email.trim(),
+            language: lang,
+            turnstileToken: turnstileToken || undefined,
+            turnstileBypassReason: !turnstileToken ? turnstileBypassReason ?? undefined : undefined,
+          }),
         });
         const forgotData = (await forgotRes.json().catch(() => ({}))) as { email?: string; error?: string };
         if (!forgotRes.ok) {
@@ -490,12 +500,16 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
                   </label>
                 )}
 
-                <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} />
+                <TurnstileWidget
+                  onTokenChange={setTurnstileToken}
+                  onBypassAvailable={setTurnstileBypassReason}
+                  resetSignal={turnstileReset}
+                />
 
                 {errorMsg && <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500">{errorMsg}</div>}
                 {infoMsg && <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-600 dark:text-emerald-400">{infoMsg}</div>}
 
-                <ShimmerButton type="submit" disabled={busy || !turnstileToken} data-attr="auth-submit-btn" className="mt-1 min-h-[44px] w-full text-sm font-semibold">
+                <ShimmerButton type="submit" disabled={busy || (!turnstileToken && !turnstileBypassReason)} data-attr="auth-submit-btn" className="mt-1 min-h-[44px] w-full text-sm font-semibold">
                   {busy
                     ? t.common.saving
                     : tab === 'login'

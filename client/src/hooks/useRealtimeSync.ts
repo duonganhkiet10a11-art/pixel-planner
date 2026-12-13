@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { getSocket } from '../lib/socket';
+import { flushOfflineOutbox } from '../utils/offlineOutbox';
 import {
-  clearOfflineTaskQueue,
-  readOfflineTaskQueue,
   readOfflineTasksCache,
   writeOfflineTasksCache,
 } from '../utils/offlineTaskStore';
@@ -106,20 +105,8 @@ export function useRealtimeSync(
     if (isSyncingRef.current) return;
     isSyncingRef.current = true;
     try {
-      const q = readOfflineTaskQueue();
-      if (q.length > 0 && navigator.onLine) {
-        for (const op of q) {
-          if (op.type === 'create') {
-            await apiFetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(op.payload) });
-          } else if (op.type === 'update' && !op.id.startsWith('local-')) {
-            await apiFetch(`/api/tasks/${op.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(op.patch) });
-          } else if (op.type === 'toggle' && !op.id.startsWith('local-')) {
-            await apiFetch(`/api/tasks/${op.id}/toggle`, { method: 'PATCH' });
-          } else if (op.type === 'delete' && !op.id.startsWith('local-')) {
-            await apiFetch(`/api/tasks/${op.id}`, { method: 'DELETE' });
-          }
-        }
-        clearOfflineTaskQueue();
+      if (navigator.onLine) {
+        await flushOfflineOutbox();
       }
       if (autoFetch) {
         const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
@@ -141,7 +128,18 @@ export function useRealtimeSync(
         if (importantRes.ok)
           setImportantTasks((await importantRes.json()) as Task[]);
         if (settingsRes.ok) setSettings((await settingsRes.json()) as UserSetting);
-        if (messagesRes.ok) setMessages((await messagesRes.json()) as ChatMessage[]);
+        if (messagesRes.ok) {
+          const serverMsgs = (await messagesRes.json()) as ChatMessage[];
+          setMessages((prev) => {
+            const localKept = prev.filter(
+              (m) =>
+                (m.id.startsWith('local-ai-') || m.id.startsWith('optimistic-')) &&
+                (!sid || !m.sessionId || m.sessionId === sid) &&
+                !serverMsgs.some((s) => s.role === m.role && s.content === m.content)
+            );
+            return localKept.length > 0 ? [...serverMsgs, ...localKept] : serverMsgs;
+          });
+        }
       }
 
       await optionsRef.current.onResyncAll?.();
@@ -243,6 +241,11 @@ export function useRealtimeSync(
       }
     };
 
+    const handleNetworkRecovered = () => {
+      if (!socket.connected) socket.connect();
+      void flushOfflineOutbox().then(() => syncNow());
+    };
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.io.on('reconnect', handleReconnect);
@@ -255,7 +258,8 @@ export function useRealtimeSync(
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pageshow', handleWakeEvent);
-    window.addEventListener('online', handleWakeEvent);
+    window.addEventListener('online', handleNetworkRecovered);
+    window.addEventListener('pp:network-recovered', handleNetworkRecovered);
 
     return () => {
       if (taskDebounceRef.current) window.clearTimeout(taskDebounceRef.current);
@@ -272,7 +276,8 @@ export function useRealtimeSync(
 
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pageshow', handleWakeEvent);
-      window.removeEventListener('online', handleWakeEvent);
+      window.removeEventListener('online', handleNetworkRecovered);
+      window.removeEventListener('pp:network-recovered', handleNetworkRecovered);
     };
   }, [autoFetch, scheduleFetchTasks, syncNow]);
 

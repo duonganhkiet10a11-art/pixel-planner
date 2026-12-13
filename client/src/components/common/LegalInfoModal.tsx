@@ -3,9 +3,11 @@ import {
   Check, CheckCircle2, Copy, Download, ExternalLink, FileText, ImagePlus, Mail, Send, ShieldCheck, Trash2,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
+import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
 import { apiFetch } from '../../lib/api';
 import { readApiError } from '../../lib/apiErrors';
 import { resolveCurrentPageContext } from '../../utils/clientTelemetry';
+import { enqueueOutboxItem, getOutboxSyncState, OUTBOX_SYNCED_EVENT } from '../../utils/offlineOutbox';
 import { BottomSheetModal } from '../ui';
 import { TurnstileWidget } from '../auth/TurnstileWidget';
 import {
@@ -48,13 +50,15 @@ async function compressImageFile(file: File): Promise<ScreenshotAttachment | nul
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const outMime: 'image/webp' | 'image/jpeg' = 'image/webp';
-    let dataUrl = canvas.toDataURL(outMime, 0.82);
-    if (!dataUrl.startsWith('data:image/webp')) {
-      dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-    }
-    const finalMime = dataUrl.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
-    return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name: file.name || 'screenshot.webp', mimeType: finalMime, dataUrl };
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+    if (dataUrl.length > 520_000) dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+    if (dataUrl.length > 520_000) dataUrl = canvas.toDataURL('image/jpeg', 0.5);
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: (file.name || 'screenshot.jpg').replace(/\.\w+$/, '.jpg'),
+      mimeType: 'image/jpeg',
+      dataUrl,
+    };
   } catch {
     return null;
   } finally {
@@ -74,6 +78,7 @@ export function LegalInfoModal({
   onClose: () => void;
 }) {
   const { t, lang, fmt } = useTranslation();
+  const offCopy = getStudioExtensionCopy(lang).offline;
   const currentTab = normalizeTab(activeTab);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [category, setCategory] = useState<'feedback' | 'bug' | 'feature'>('bug');
@@ -83,9 +88,18 @@ export function LegalInfoModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+  const [queuedOutboxId, setQueuedOutboxId] = useState<string | null>(null);
+  const [outboxSyncedTick, setOutboxSyncedTick] = useState(0);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileBypassReason, setTurnstileBypassReason] = useState<'network_unreachable' | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [pageContext, setPageContext] = useState('Landing / Workspace');
+
+  useEffect(() => {
+    const onSynced = () => setOutboxSyncedTick((v) => v + 1);
+    window.addEventListener(OUTBOX_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(OUTBOX_SYNCED_EVENT, onSynced);
+  }, []);
 
   const isDark = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'OBSIDIAN_DARK';
   const cardSurface = isDark ? 'bg-[#211D1A] border-[#322B26] text-[#F5F5F4]' : 'bg-[#F3EFEA] border-[#E6DFD5] text-[#1C1917]';
@@ -143,36 +157,69 @@ export function LegalInfoModal({
     e.preventDefault();
     const clean = message.trim();
     if (clean.length < 5) { setErrorMsg(t.landing.legal.msgMinError); return; }
-    if (!turnstileToken) { setErrorMsg(t.common.errors.ERR_TURNSTILE_REQUIRED); return; }
+    if (!turnstileToken && !turnstileBypassReason && navigator.onLine) {
+      setErrorMsg(t.common.errors.ERR_TURNSTILE_REQUIRED);
+      return;
+    }
+    const ticketPayload = {
+      category,
+      senderEmail: contact.trim() || undefined,
+      message: clean,
+      pageContext,
+      deviceInfo: deviceSummary,
+      language: lang,
+      attachments: attachments.map(({ name, mimeType, dataUrl }) => ({ name, mimeType, dataUrl })),
+      turnstileToken: turnstileToken || undefined,
+      turnstileBypassReason: !turnstileToken ? (turnstileBypassReason ?? (navigator.onLine ? undefined : 'network_unreachable')) : undefined,
+    };
+
+    const queueTicketLocally = () => {
+      const localId = `ticket-${Date.now()}`;
+      enqueueOutboxItem({
+        id: localId,
+        kind: 'support_ticket',
+        payload: ticketPayload,
+        createdAt: new Date().toISOString(),
+      });
+      setQueuedOutboxId(localId);
+      setSubmittedId(null);
+      setMessage('');
+      setAttachments([]);
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      queueTicketLocally();
+      return;
+    }
+
     setSubmitting(true);
     setErrorMsg(null);
+    setQueuedOutboxId(null);
     try {
       const res = await apiFetch('/api/support/ticket', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          category,
-          senderEmail: contact.trim() || undefined,
-          message: clean,
-          pageContext,
-          deviceInfo: deviceSummary,
-          language: lang,
-          attachments: attachments.map(({ name, mimeType, dataUrl }) => ({ name, mimeType, dataUrl })),
-          turnstileToken,
-        }),
+        body: JSON.stringify(ticketPayload),
       });
-      const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
       if (!res.ok) {
+        if (res.status >= 500) {
+          queueTicketLocally();
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
         setTurnstileReset((v) => v + 1);
+        setTurnstileBypassReason(null);
         setErrorMsg(await readApiError(res, data.error));
         return;
       }
+      const data = (await res.json().catch(() => ({}))) as { id?: string };
       setSubmittedId(data.id || 'ok');
       setMessage('');
       setAttachments([]);
+      setTurnstileBypassReason(null);
       setTurnstileReset((v) => v + 1);
     } catch {
-      setErrorMsg(t.common.errors.ERR_NETWORK_WAKEUP);
+      queueTicketLocally();
     } finally {
       setSubmitting(false);
     }
@@ -394,8 +441,30 @@ export function LegalInfoModal({
                   )}
                 </div>
 
-                <TurnstileWidget onTokenChange={setTurnstileToken} resetSignal={turnstileReset} />
+                <TurnstileWidget
+                  onTokenChange={setTurnstileToken}
+                  onBypassAvailable={setTurnstileBypassReason}
+                  resetSignal={turnstileReset}
+                />
                 {errorMsg && <p className="text-xs font-medium text-rose-500">{errorMsg}</p>}
+                {queuedOutboxId && (() => {
+                  void outboxSyncedTick;
+                  const state = getOutboxSyncState(queuedOutboxId);
+                  const synced = state === 'synced';
+                  return (
+                    <div
+                      data-testid="outbox-queued-banner"
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                        synced
+                          ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'border-[#D96B38]/40 bg-[#D96B38]/12 text-[#D96B38]'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>{synced ? offCopy.outboxSynced : offCopy.outboxPending}</span>
+                    </div>
+                  );
+                })()}
                 {submittedId && (
                   <div className="flex items-center gap-2 rounded-xl border border-[#D96B38]/40 bg-[#D96B38]/12 px-3 py-2 text-xs font-medium text-[#D96B38]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />

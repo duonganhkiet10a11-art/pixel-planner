@@ -220,27 +220,38 @@ export function runLocalFallbackAi(params: {
     };
   }
 
-  // 4. Schedule / Brain Dump creation & Day/Night Shift allocation
-  const isKnowledgeIntro = /^(?:chia\s+sẻ(?:\s+về)?|nhắc\s+lại)\b/i.test(lower);
+  // 4. Schedule / Brain Dump creation & Day/Night Shift allocation (VI · EN · JA)
+  const isKnowledgeIntro = /^(?:chia\s+sẻ(?:\s+về)?|nhắc\s+lại|explain|what\s+is)\b/i.test(lower);
   const isScheduleAsk =
-    (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|chèn|nhắc)\b/i.test(lower)) ||
-    /\b(?:xếp\s+lịch|chia\s+khung\s+giờ|tạo\s+việc|thêm\s+việc|time-?block)\b/i.test(lower);
+    (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|chèn|nhắc|plan|schedule|add|create|organize)\b/i.test(lower)) ||
+    /\b(?:xếp\s+lịch|chia\s+khung\s+giờ|tạo\s+việc|thêm\s+việc|time-?block|night\s*shift|day\s*shift|ca\s*đêm|ca\s*ngày)\b/i.test(lower) ||
+    /(?:スケジュール|予定|夜勤|日勤|タスク.*作成|時間割)/.test(trimmed);
 
   if (isScheduleAsk) {
     const stripped = trimmed
-      .replace(/^(?:hãy|giúp\s+mình|nhờ\s+bạn)?\s*(?:tạo|thêm|lên\s+lịch|xếp\s+lịch|sắp\s*xếp|chia\s+giờ)\s*(?:việc|task|công\s+việc)?[:\s]*/i, '')
-      .replace(/^(?:hôm nay|tối nay|đêm nay|ngày mai)\s+/i, '')
+      .replace(/^(?:hãy|giúp\s+mình|nhờ\s+bạn|please)?\s*(?:tạo|thêm|lên\s+lịch|xếp\s+lịch|sắp\s*xếp|chia\s+giờ|plan|schedule|create|organize)\s*(?:my|today'?s|việc|task|công\s+việc)?[:\s]*/i, '')
+      .replace(/^(?:hôm nay|tối nay|đêm nay|ngày mai|today|tonight|本日の|今日の)\s+/i, '')
       .trim();
     const candidates = parseBrainDumpText(stripped || trimmed, tasks, settings);
     if (candidates.length > 0) {
-      const shiftType = isCrossMidnightShift(settings.workStartHour, settings.workEndHour)
-        ? `Ca Đêm (${settings.workStartHour}–${settings.workEndHour})`
-        : `Ca Ngày (${settings.workStartHour}–${settings.workEndHour})`;
+      const isNight = isCrossMidnightShift(settings.workStartHour, settings.workEndHour);
+      const shiftType =
+        language === 'ja'
+          ? `${isNight ? '夜勤シフト' : '日勤シフト'} (${settings.workStartHour}–${settings.workEndHour})`
+          : language === 'en'
+            ? `${isNight ? 'Night Shift' : 'Day Shift'} (${settings.workStartHour}–${settings.workEndHour})`
+            : `${isNight ? 'Ca Đêm' : 'Ca Ngày'} (${settings.workStartHour}–${settings.workEndHour})`;
       const bullets = candidates.map(
         (c) => `- **${c.scheduledTime}${c.isNextDay ? ' (+1d)' : ''}** — ${c.title} (${c.durationMinutes}p · ${c.priority})`
       );
+      const headerLine =
+        language === 'ja'
+          ? `${companion} が端末内で ${shiftType} に ${candidates.length} 件の予定を配置しました：`
+          : language === 'en'
+            ? `${companion} locally scheduled ${candidates.length} task(s) on your ${shiftType}:`
+            : `${companion} đã phân bổ ${candidates.length} đầu việc theo ${shiftType} ngay trên thiết bị:`;
       return {
-        reply: `${companion} đã phân bổ ${candidates.length} đầu việc theo ${shiftType} ngay trên thiết bị:\n${bullets.join('\n')}`,
+        reply: `${headerLine}\n${bullets.join('\n')}`,
         intent: 'schedule_action',
         proposedTasks: candidates.map((c) => ({
           title: c.title,

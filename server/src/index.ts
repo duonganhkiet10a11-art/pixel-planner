@@ -86,7 +86,7 @@ app.use(
 );
 app.use(morgan('dev'));
 app.use('/api/support', express.json({ limit: '8mb' }));
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 180 });
 const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 40, message: 'Bạn gửi yêu cầu AI hơi nhanh, vui lòng đợi vài giây.' });
