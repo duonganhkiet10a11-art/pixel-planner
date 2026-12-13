@@ -114,10 +114,78 @@ export function buildSmartFollowUps(
   todayTasks: Task[],
   profile: UserProfileContext,
   executedActions: ExecutedAction[],
-  hasAttachment = false
+  hasAttachment = false,
+  language: 'vi' | 'en' | 'ja' = 'vi'
 ): [string, string] {
   const pending = todayTasks.filter((t) => !t.isCompleted);
-  const peakHint = profile.energyPeak === 'EVENING' || profile.energyPeak === 'NIGHT_OWL' ? 'buổi tối' : 'giờ vàng sáng';
+  const isNightPeak = profile.energyPeak === 'EVENING' || profile.energyPeak === 'NIGHT_OWL';
+  const hasScheduleMutation = executedActions.some(
+    (a) => a.tool === 'create_tasks' || a.tool === 'reschedule_tasks'
+  );
+
+  if (language === 'en') {
+    const peakEn = isNightPeak ? 'evening focus window' : 'morning peak window';
+    if (hasAttachment) {
+      return hasScheduleMutation
+        ? [
+            'Check if the schedule after importing this file looks overloaded',
+            'Extract the top 3 highest-priority tasks from the attached doc',
+          ]
+        : [
+            'Automatically schedule all action items from this file',
+            'Filter out the top 3 highest-impact tasks from the doc',
+          ];
+    }
+    if (hasScheduleMutation) {
+      return [
+        'Check if any time blocks today are overlapping or overloaded',
+        `Suggest 1 top priority to start during my ${peakEn}`,
+      ];
+    }
+    if (pending.length >= 3) {
+      return [
+        'Rebalance my schedule to prevent afternoon overload',
+        'Batch quick tasks under 15 minutes into one clean block',
+      ];
+    }
+    return [
+      'Help me add 1 key focus task today',
+      'Lock in my Top 3 lightest wins for today',
+    ];
+  }
+
+  if (language === 'ja') {
+    const peakJa = isNightPeak ? '夜の集中時間帯' : '午前のゴールデンタイム';
+    if (hasAttachment) {
+      return hasScheduleMutation
+        ? [
+            'ファイル追加後のスケジュールに過密な時間帯がないか確認する',
+            '添付資料から最優先タスクを3件だけ抽出する',
+          ]
+        : [
+            'このファイル内のタスクを自動でスケジュールに配置する',
+            '資料から最優先アクション3件を絞り込む',
+          ];
+    }
+    if (hasScheduleMutation) {
+      return [
+        'スケジュールに負荷過多や重複した時間帯がないか確認する',
+        `${peakJa}に最優先で着手すべき1件を提案する`,
+      ];
+    }
+    if (pending.length >= 3) {
+      return [
+        '午後の過密を避けるため時間枠を再調整する',
+        '15分以内の小タスクを1つの集中枠にまとめる',
+      ];
+    }
+    return [
+      '今日の重要タスクを1件追加してもらう',
+      '今日無理なく達成できるトップ3の目標を確定する',
+    ];
+  }
+
+  const peakHint = isNightPeak ? 'buổi tối' : 'giờ vàng sáng';
   if (hasAttachment) {
     if (executedActions.some((a) => a.tool === 'create_tasks' || a.tool === 'reschedule_tasks')) {
       return [

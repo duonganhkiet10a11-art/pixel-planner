@@ -30,9 +30,6 @@ export function detectInitialLanguage(): AppLanguage {
   } catch {
     // ignore storage errors
   }
-  const browserLang = (window.navigator?.language || 'vi').toLowerCase();
-  if (browserLang.startsWith('ja')) return 'ja';
-  if (browserLang.startsWith('en')) return 'en';
   return 'vi';
 }
 

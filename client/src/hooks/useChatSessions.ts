@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import type { AgentReceipt, ChatMessage, ChatSession } from '../types/models';
+import { clearGuestChatSnapshot, readGuestChatSnapshot, type GuestChatSnapshot } from '../utils/guestChatSnapshot';
 import { chatSyncGuard, mergeChatMessagesSafely } from './useRealtimeSync';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'pp_active_session_v3_2';
@@ -78,7 +79,16 @@ export function useChatSessions({
       setSessionsLoading(true);
       try {
         const res = await apiFetch('/api/chat/sessions');
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (loadMessagesForResolved && scopeKey === 'guest') {
+            const snap = readGuestChatSnapshot();
+            if (snap && snap.messages.length > 0) {
+              setMessages((prev) => (prev.length > 0 ? prev : snap.messages));
+              restoreRef.current(extractReceiptFromMessages(snap.messages));
+            }
+          }
+          return;
+        }
         const data = (await res.json()) as {
           sessions: ChatSession[];
           activeSessionId: string | null;
@@ -94,6 +104,14 @@ export function useChatSessions({
             const detailRes = await apiFetch(`/api/chat/sessions/${encodeURIComponent(resolvedId)}`);
             if (detailRes.ok && !chatSyncGuard.isLocked()) {
               const detail = (await detailRes.json()) as { messages: ChatMessage[] };
+              if (detail.messages.length === 0 && scopeKey === 'guest') {
+                const snap = readGuestChatSnapshot();
+                if (snap && snap.messages.length > 0) {
+                  setMessages((prev) => (prev.length > 0 ? prev : snap.messages));
+                  restoreRef.current(extractReceiptFromMessages(snap.messages));
+                  return;
+                }
+              }
               setMessages((prev) => mergeChatMessagesSafely(prev, detail.messages, resolvedId));
               restoreRef.current(extractReceiptFromMessages(detail.messages));
             }
@@ -103,7 +121,7 @@ export function useChatSessions({
         setSessionsLoading(false);
       }
     },
-    [persistActiveId, setMessages]
+    [persistActiveId, scopeKey, setMessages]
   );
 
   useEffect(() => {
@@ -156,6 +174,39 @@ export function useChatSessions({
     [activeSessionId, refreshSessions, selectSession]
   );
 
+  const importGuestChat = useCallback(
+    async (snapshot: GuestChatSnapshot): Promise<{ session: ChatSession; pendingPrompt?: string } | null> => {
+      if (!snapshot.messages || snapshot.messages.length === 0) return null;
+      const firstUser = snapshot.messages.find((m) => String(m.role).toLowerCase() === 'user');
+      const title = snapshot.title || firstUser?.content.trim().slice(0, 48) || undefined;
+      const res = await apiFetch('/api/chat-sessions/import-guest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          messages: snapshot.messages.map((m) => ({
+            role: m.role,
+            content: m.content,
+            actionReceiptJson: m.actionReceiptJson ?? null,
+            attachmentMetaJson: m.attachmentMetaJson ?? null,
+            vibe: m.vibe,
+            triggerType: m.triggerType,
+            createdAt: m.createdAt,
+          })),
+        }),
+      }).catch(() => null);
+      if (!res?.ok) return null;
+      const data = (await res.json()) as { session: ChatSession; messages: ChatMessage[] };
+      clearGuestChatSnapshot();
+      setSessions((prev) => [data.session, ...prev.filter((s) => s.id !== data.session.id)]);
+      persistActiveId(data.session.id);
+      setMessages(data.messages);
+      restoreRef.current(extractReceiptFromMessages(data.messages));
+      return { session: data.session, pendingPrompt: snapshot.pendingPrompt };
+    },
+    [persistActiveId, setMessages]
+  );
+
   return {
     sessions,
     sessionsLoading,
@@ -164,5 +215,6 @@ export function useChatSessions({
     createSession,
     renameSession,
     deleteSession,
+    importGuestChat,
   };
 }

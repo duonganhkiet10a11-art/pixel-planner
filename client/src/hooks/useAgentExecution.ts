@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getActiveLanguage } from '../i18n/I18nContext';
+import { getActiveLanguage, type AppLanguage } from '../i18n/I18nContext';
+import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { apiFetch } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
 import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
+import {
+  countGuestUserTurns,
+  GUEST_FREE_TURN_LIMIT,
+  isGuestAuthBlockedResponse,
+  readGuestChatSnapshot,
+  writeGuestChatSnapshot,
+} from '../utils/guestChatSnapshot';
 import { runLocalFallbackAi } from '../utils/localFallbackAi';
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
 import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
@@ -16,6 +24,8 @@ const AI_REQUEST_TIMEOUT_MS = 8500;
 export type AgentStage = 0 | 1 | 2 | 3;
 
 interface UseAgentExecutionParams {
+  isAuthenticated?: boolean;
+  messages?: ChatMessage[];
   activeSettings: UserSetting;
   activeTasks: Task[];
   activeSessionId?: string | null;
@@ -31,6 +41,8 @@ interface UseAgentExecutionParams {
 }
 
 export function useAgentExecution({
+  isAuthenticated = false,
+  messages = [],
   activeSettings,
   activeTasks,
   activeSessionId,
@@ -45,6 +57,9 @@ export function useAgentExecution({
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const [localFallbackMode, setLocalFallbackMode] = useState(false);
+  const [guestLimitReached, setGuestLimitReached] = useState<boolean>(() => !isAuthenticated && Boolean(readGuestChatSnapshot()?.limitReached));
+  const [prefillDraft, setPrefillDraft] = useState<string | null>(null);
+  const [prefillSeq, setPrefillSeq] = useState(0);
   const [agentStage, setAgentStage] = useState<AgentStage>(0);
   const [liveSteps, setLiveSteps] = useState<ExecutionStepItem[]>([]);
   const [thinkingStartedAt, setThinkingStartedAt] = useState<number | null>(null);
@@ -61,7 +76,43 @@ export function useAgentExecution({
   const abortCtrlRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef<string | null>(null);
   const liveStepsRef = useRef<ExecutionStepItem[]>([]);
+  const messagesRef = useRef<ChatMessage[]>(messages);
+  messagesRef.current = messages;
   const lastAttachmentRef = useRef<{ sessionId: string | null; extractedContext: string; fileName: string } | null>(null);
+
+  const requestPrefillDraft = useCallback((text: string) => {
+    setPrefillDraft(text);
+    setPrefillSeq((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      setGuestLimitReached(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated && messages.length > 0) {
+      const prev = readGuestChatSnapshot();
+      writeGuestChatSnapshot({
+        messages,
+        pendingPrompt: prev?.pendingPrompt,
+        limitReached: guestLimitReached || Boolean(prev?.limitReached),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }, [guestLimitReached, isAuthenticated, messages]);
+
+  useEffect(() => {
+    const onLangChange = (ev: Event) => {
+      const nextLang = (ev as CustomEvent<AppLanguage>).detail ?? getActiveLanguage();
+      setFollowUpChips((prev) =>
+        prev.length > 0 ? [...getStudioExtensionCopy(nextLang).defaultFollowUps] : prev
+      );
+    };
+    window.addEventListener('pp:lang-change', onLangChange);
+    return () => window.removeEventListener('pp:lang-change', onLangChange);
+  }, []);
 
   useEffect(() => {
     if (lastAttachmentRef.current && lastAttachmentRef.current.sessionId !== (activeSessionId ?? null)) {
@@ -157,8 +208,22 @@ export function useAgentExecution({
       if (hasUrl || freshAttachment) {
         trackEvent(ANALYTICS_EVENTS.URL_OR_DOC_RESEARCHED, { has_url: hasUrl, attachment_type: freshAttachment?.fileType ?? null });
       }
+      if (!isAuthenticated && !opts?.regenerate && !opts?.replaceFromMessageId) {
+        const currentGuestTurns = countGuestUserTurns(messagesRef.current);
+        if (currentGuestTurns >= GUEST_FREE_TURN_LIMIT) {
+          writeGuestChatSnapshot({
+            messages: messagesRef.current,
+            pendingPrompt: message,
+            limitReached: true,
+            updatedAt: new Date().toISOString(),
+          });
+          setGuestLimitReached(true);
+          return;
+        }
+      }
       // Optimistic UI: show the user's bubble immediately, before the AI answers.
       const optimisticId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const preSendMessages = messagesRef.current;
       if (setMessages && !opts?.regenerate && !opts?.replaceFromMessageId) {
         setMessages((prev) => [...prev, {
           id: optimisticId, sessionId: activeSessionId ?? null, role: 'user', content: message,
@@ -319,6 +384,7 @@ export function useAgentExecution({
               language: activeLang,
               voiceMode: Boolean(opts?.voiceMode),
               streamSteps: true,
+              ...(isAuthenticated ? {} : { guestTurnsCount: countGuestUserTurns(preSendMessages) }),
               ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
             }),
           });
@@ -333,12 +399,32 @@ export function useAgentExecution({
         signal.removeEventListener('abort', onParentAbort);
 
         if (!res.ok) {
+          let errCode: string | null = null;
+          let parsedErrText = '';
+          try {
+            const clone = res.clone();
+            const errJson = (await clone.json()) as { code?: string; error?: string };
+            errCode = typeof errJson?.code === 'string' ? errJson.code : null;
+            parsedErrText = typeof errJson?.error === 'string' ? errJson.error : '';
+          } catch { /* non-json error */ }
+
+          if (!isAuthenticated && isGuestAuthBlockedResponse(res.status, errCode)) {
+            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+            writeGuestChatSnapshot({
+              messages: preSendMessages,
+              pendingPrompt: message,
+              limitReached: true,
+              updatedAt: new Date().toISOString(),
+            });
+            setGuestLimitReached(true);
+            return;
+          }
           if (res.status >= 500 || res.status === 404) {
             executeOfflineTurn(requestId);
             return;
           }
           setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
-          throw new Error(await readApiError(res, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
+          throw new Error(parsedErrText || await readApiError(res, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
         }
         let returnedSessionId = activeSessionId;
         let streamedAccumulator = '';
@@ -440,7 +526,7 @@ export function useAgentExecution({
         await syncNow();
       });
     },
-    [activeSessionId, activeSettings, activeTasks, localFallbackMode, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
+    [activeSessionId, activeSettings, activeTasks, isAuthenticated, localFallbackMode, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
   );
 
   const handleAiScheduleToday = useCallback(async () => {
@@ -593,6 +679,11 @@ export function useAgentExecution({
     isAgentExecuting,
     localFallbackMode,
     setLocalFallbackMode,
+    guestLimitReached,
+    setGuestLimitReached,
+    prefillDraft,
+    prefillSeq,
+    requestPrefillDraft,
     agentStage,
     liveSteps,
     thinkingStartedAt,

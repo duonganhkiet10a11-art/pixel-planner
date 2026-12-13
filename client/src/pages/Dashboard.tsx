@@ -23,6 +23,7 @@ import { buildShiftBriefing } from '../utils/shiftBriefingUtils';
 import { isCrossMidnightShift, SHIFT_PRESETS } from '../utils/timeScheduleUtils';
 import { soundManager } from '../utils/soundManager';
 import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
+import { readGuestChatSnapshot } from '../utils/guestChatSnapshot';
 import { unlockSpeechAndAudio } from '../utils/voiceSpeechUtils';
 import { persistViewState, readGuestEntered, readInitialViewMode, type WorkspaceViewMode } from '../utils/workspaceViewState';
 import { AuthModal } from '../components/auth/AuthModal';
@@ -95,6 +96,7 @@ export function Dashboard() {
   const [landingAuthOpen, setLandingAuthOpen] = useState(false);
   const [hasFocusedOnce, setHasFocusedOnce] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
+  const importingGuestUidRef = useRef<string | null>(null);
   const { pendingUpdate, checkStatus, applyUpdateNow, checkNow } = useAppVersionCheck();
 
   const showLanding = (!isAuthInitializing || viewMode !== 'auto') && (viewMode === 'landing' || (viewMode === 'auto' && !user && !hasEnteredWorkspace));
@@ -150,17 +152,35 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
-    isAgentExecuting, localFallbackMode, setLocalFallbackMode, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
+    isAgentExecuting, localFallbackMode, setLocalFallbackMode, guestLimitReached, setGuestLimitReached, prefillDraft, prefillSeq, requestPrefillDraft, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
   } = useWorkspaceActions({
-    cloud, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, setSettings, setMessages, syncNow, highlightTasks,
+    cloud, isAuthenticated: Boolean(user), messages, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, setSettings, setMessages, syncNow, highlightTasks,
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
     onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
     onSessionActivity: (sid) => { if (sid && sid !== activeSessionId) setActiveSessionId(sid); void chatSessions.refreshSessions(false); },
   });
   receiptRestoreRef.current = setLatestReceipt;
+
+  useEffect(() => {
+    if (isAuthInitializing || !user?.uid) return;
+    const snap = readGuestChatSnapshot();
+    if (!snap || snap.messages.length === 0 || importingGuestUidRef.current === user.uid) return;
+    importingGuestUidRef.current = user.uid;
+    void chatSessions.importGuestChat(snap).then((res) => {
+      if (res) {
+        setGuestLimitReached(false);
+        setActiveTab('today');
+        setDesktopView('ai');
+        setMobileDockTab('ai');
+        if (res.pendingPrompt?.trim()) requestPrefillDraft(res.pendingPrompt);
+      } else {
+        importingGuestUidRef.current = null;
+      }
+    });
+  }, [chatSessions, isAuthInitializing, requestPrefillDraft, setGuestLimitReached, user?.uid]);
 
   const { nudge, triggerNudge, dismissNudge } = useWorkReminderNudge(activeTasks, activeSettings, today, showLanding || Boolean(focusTask));
 
@@ -421,6 +441,10 @@ export function Dashboard() {
                     expandSignal={expandChatSignal} messages={messages} streamingText={streamingText} followUpChips={followUpChips}
                     sessions={chatSessions.sessions} activeSessionId={activeSessionId}
                     celebrateTrigger={celebrateTrigger} externalTyping={false} hideDesktopHistory
+                    guestLimitReached={guestLimitReached}
+                    prefillDraft={prefillDraft}
+                    prefillSeq={prefillSeq}
+                    onOpenAuthForLimit={() => window.dispatchEvent(new CustomEvent('pp:open-auth-modal'))}
                     onOpenLiveVoice={() => { unlockSpeechAndAudio(); setLiveVoiceOpen(true); }}
                     onTriggerStudioCard={(cardId) => {
                       if (cardId === 'disk') setToolModalTab('disk');

@@ -15,6 +15,24 @@ const renameSessionSchema = z.object({
   title: z.string().trim().min(1).max(120),
 });
 
+const importGuestSchema = z.object({
+  title: z.string().trim().min(1).max(120).optional(),
+  messages: z
+    .array(
+      z.object({
+        role: z.string().trim().min(1).max(24),
+        content: z.string().max(32000),
+        actionReceiptJson: z.string().max(64000).nullable().optional(),
+        attachmentMetaJson: z.string().max(16000).nullable().optional(),
+        vibe: z.string().trim().max(40).optional(),
+        triggerType: z.string().trim().max(40).optional(),
+        createdAt: z.string().optional(),
+      })
+    )
+    .min(1)
+    .max(50),
+});
+
 // GET /api/chat/sessions
 chatSessionRouter.get('/sessions', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -135,3 +153,59 @@ chatSessionRouter.delete('/sessions/:id', async (req: Request, res: Response, ne
     next(err);
   }
 });
+
+// POST /api/chat-sessions/import-guest (and alias /api/chat/sessions/import-guest)
+const handleImportGuestSession = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.verifiedUid) {
+      res.status(401).json({ code: 'ERR_AUTH_REQUIRED', error: 'Authentication required to import guest chat.' });
+      return;
+    }
+    const parsed = importGuestSchema.parse(req.body ?? {});
+    const firstUserMsg = parsed.messages.find((m) => m.role.toLowerCase() === 'user');
+    const derivedTitle =
+      parsed.title ||
+      (firstUserMsg?.content.trim().slice(0, 48) || 'Phiên trò chuyện đã đồng bộ');
+
+    const baseTime = Date.now() - parsed.messages.length * 1000;
+    const result = await prisma.$transaction(async (tx) => {
+      const session = await tx.chatSession.create({
+        data: { title: derivedTitle, userId: req.verifiedUid! },
+      });
+      const createdMessages = [];
+      for (let i = 0; i < parsed.messages.length; i += 1) {
+        const m = parsed.messages[i];
+        const parsedDate = m.createdAt ? new Date(m.createdAt) : new Date(baseTime + i * 1000);
+        const safeDate = Number.isNaN(parsedDate.getTime()) ? new Date(baseTime + i * 1000) : parsedDate;
+        const row = await tx.chatMessage.create({
+          data: {
+            sessionId: session.id,
+            role: m.role.toLowerCase() === 'user' ? 'user' : 'assistant',
+            content: m.content,
+            actionReceiptJson: m.actionReceiptJson ?? null,
+            attachmentMetaJson: m.attachmentMetaJson ?? null,
+            vibe: m.vibe || 'CALM_FOCUS',
+            triggerType: m.triggerType || 'CHAT',
+            createdAt: safeDate,
+          },
+        });
+        createdMessages.push(row);
+      }
+      return {
+        session: {
+          ...session,
+          messageCount: createdMessages.length,
+          lastMessagePreview: createdMessages[createdMessages.length - 1]?.content.slice(0, 80) ?? '',
+        },
+        messages: createdMessages,
+      };
+    });
+
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+chatSessionRouter.post('/import-guest', handleImportGuestSession);
+chatSessionRouter.post('/sessions/import-guest', handleImportGuestSession);

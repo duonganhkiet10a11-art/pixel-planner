@@ -30,6 +30,8 @@ export function ChatInputForm({
   onTypingChange,
   onSubmitText,
   autoFocusSignal = 0,
+  prefillDraft = null,
+  prefillSeq = 0,
 }: {
   companionName: string;
   disabled: boolean;
@@ -48,6 +50,8 @@ export function ChatInputForm({
   onTypingChange: (typing: boolean) => void;
   onSubmitText: (text: string) => Promise<void>;
   autoFocusSignal?: number;
+  prefillDraft?: string | null;
+  prefillSeq?: number;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -150,6 +154,16 @@ export function ChatInputForm({
       }
     });
   };
+
+  useEffect(() => {
+    if (prefillSeq > 0 && prefillDraft && prefillDraft.trim()) {
+      setDraft(prefillDraft);
+      window.requestAnimationFrame(() => {
+        resizeTextarea();
+        textareaRef.current?.focus();
+      });
+    }
+  }, [prefillSeq, prefillDraft]);
 
   useEffect(() => {
     if (autoFocusSignal > 0 && !disabled && !submitting) {

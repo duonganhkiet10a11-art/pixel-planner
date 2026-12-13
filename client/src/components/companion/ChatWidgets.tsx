@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCircle2, Copy, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, Check, CheckCircle2, Copy, Lock, LogIn, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
@@ -39,6 +39,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   speakingId = null,
   onToggleSpeak,
   receiptKey = '',
+  guestLimitReached = false,
+  onOpenAuthForLimit,
 }: {
   messages: ChatMessage[];
   streamingText?: string;
@@ -61,10 +63,14 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   speakingId?: string | null;
   onToggleSpeak?: (id: string, text: string) => void;
   receiptKey?: string;
+  guestLimitReached?: boolean;
+  onOpenAuthForLimit?: () => void;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
-  const offCopy = getStudioExtensionCopy(lang).offline;
+  const extCopy = getStudioExtensionCopy(lang);
+  const offCopy = extCopy.offline;
+  const guestCopy = extCopy.guestLimit;
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -352,7 +358,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
         </div>
       )}
 
-      {showFollowUps && onQuickPrompt && (
+      {showFollowUps && onQuickPrompt && !guestLimitReached && (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {followUpChips.map((chip) => (
             <button
@@ -365,6 +371,36 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               <span className="break-words">{chip}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {guestLimitReached && (
+        <div
+          data-testid="guest-limit-banner"
+          className="mt-2 rounded-2xl border border-[#D96B38]/40 bg-[#D96B38]/[0.08] p-4 shadow-xs"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#D96B38]/15 px-2.5 py-0.5 text-[10px] font-semibold text-[#D96B38]">
+                <Lock className="h-3 w-3" />
+                <span>{guestCopy.badge}</span>
+              </div>
+              <div className="text-sm font-semibold text-[var(--text-primary)]">{guestCopy.title}</div>
+              <p className="text-xs leading-[1.6] text-[var(--text-muted)]">{guestCopy.description}</p>
+            </div>
+            <button
+              type="button"
+              data-testid="guest-limit-login-btn"
+              onClick={() => {
+                if (onOpenAuthForLimit) onOpenAuthForLimit();
+                else window.dispatchEvent(new CustomEvent('pp:open-auth-modal'));
+              }}
+              className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D96B38] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#C25928] active:scale-[0.985]"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>{guestCopy.loginCta}</span>
+            </button>
+          </div>
         </div>
       )}
       </div>

@@ -28,6 +28,10 @@ interface CompanionChatCardProps {
   latestReceipt: AgentReceipt | null;
   appliedPlanIds?: Record<string, boolean>;
   hideDesktopHistory?: boolean;
+  guestLimitReached?: boolean;
+  prefillDraft?: string | null;
+  prefillSeq?: number;
+  onOpenAuthForLimit?: () => void;
   onOpenLiveVoice?: () => void;
   onTriggerStudioCard?: (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => void;
   onChangeProvider: (provider: AIProvider) => Promise<void>; onSelectCompanion?: (name: string) => void;
@@ -52,6 +56,10 @@ export function CompanionChatCard({
   localFallbackMode = false, onToggleLocalMode,
   latestReceipt, appliedPlanIds = {},
   hideDesktopHistory = false,
+  guestLimitReached = false,
+  prefillDraft = null,
+  prefillSeq = 0,
+  onOpenAuthForLimit,
   onOpenLiveVoice, onTriggerStudioCard,
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
@@ -153,6 +161,8 @@ export function CompanionChatCard({
     onNewSession: () => void onCreateSession(),
     onTypingChange: setIsChatTyping,
     onSubmitText: sendText,
+    prefillDraft,
+    prefillSeq,
   };
 
   const handleStudioCardClick = (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => {
@@ -346,6 +356,8 @@ export function CompanionChatCard({
                   onBatchAddTasks={handleBatchApply}
                   speakingId={speakingId}
                   onToggleSpeak={(id, text) => speak(text, id)}
+                  guestLimitReached={guestLimitReached}
+                  onOpenAuthForLimit={onOpenAuthForLimit}
                 />
               </div>
             </>
@@ -372,6 +384,8 @@ export function CompanionChatCard({
               onBatchAddTasks={handleBatchApply}
               speakingId={speakingId}
               onToggleSpeak={(id, text) => speak(text, id)}
+              guestLimitReached={guestLimitReached}
+              onOpenAuthForLimit={onOpenAuthForLimit}
             />
           )}
 

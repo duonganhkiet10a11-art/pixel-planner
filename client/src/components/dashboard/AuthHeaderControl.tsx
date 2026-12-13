@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/I18nContext';
@@ -18,6 +18,12 @@ export function AuthHeaderControl({
   const { lang } = useTranslation();
   const [modalOpen, setModalOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpenAuth = () => setModalOpen(true);
+    window.addEventListener('pp:open-auth-modal', onOpenAuth);
+    return () => window.removeEventListener('pp:open-auth-modal', onOpenAuth);
+  }, []);
 
   const logoutLabel = lang === 'ja' ? 'ログアウト' : lang === 'en' ? 'Sign out' : 'Đăng xuất';
   const loginLabel = lang === 'ja' ? 'ログイン' : lang === 'en' ? 'Sign in' : 'Đăng nhập';

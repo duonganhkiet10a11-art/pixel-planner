@@ -348,7 +348,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
         undoSnapshotId: ctx.snapshotId,
         providerUsed: attempt.provider,
         modelUsed: out.modelUsed,
-        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext, opts.language ?? 'vi'),
         sources: sourceMetas,
       };
     } catch (err) {
@@ -372,7 +372,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
     undoSnapshotId: ctx.snapshotId,
     providerUsed: 'offline',
     modelUsed: 'connectivity-notice',
-    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext),
+    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext, opts.language ?? 'vi'),
     sources: sourceMetas,
   };
 }

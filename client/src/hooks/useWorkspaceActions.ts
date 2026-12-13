@@ -25,6 +25,8 @@ interface CloudController {
 
 interface WorkspaceActionsParams {
   cloud: CloudController;
+  isAuthenticated?: boolean;
+  messages?: ChatMessage[];
   activeSettings: UserSetting;
   activeTasks: Task[];
   activeSessionId?: string | null;
@@ -42,6 +44,8 @@ interface WorkspaceActionsParams {
 
 export function useWorkspaceActions({
   cloud,
+  isAuthenticated = false,
+  messages = [],
   activeSettings,
   activeTasks,
   activeSessionId,
@@ -57,6 +61,8 @@ export function useWorkspaceActions({
   onSessionActivity,
 }: WorkspaceActionsParams) {
   const agent = useAgentExecution({
+    isAuthenticated,
+    messages,
     activeSettings,
     activeTasks,
     activeSessionId,

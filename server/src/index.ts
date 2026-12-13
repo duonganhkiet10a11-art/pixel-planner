@@ -107,6 +107,7 @@ app.use('/api/push', pushRouter);
 app.use('/api/backup', uploadLimiter, backupRouter);
 app.use('/api/guide', guideRouter);
 app.use('/api/chat', chatSessionRouter);
+app.use('/api/chat-sessions', chatSessionRouter);
 app.use('/api/chat', uploadLimiter, fileParseRouter);
 app.use('/api/feedback', feedbackLimiter, feedbackRouter);
 app.use('/api/support', feedbackLimiter, supportRouter);

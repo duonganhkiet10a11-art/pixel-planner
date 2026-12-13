@@ -11,6 +11,15 @@ import { auditPublicUrl } from '../services/webAuditorService';
 
 export const aiRouter = Router();
 const activeControllers = new Map<string, AbortController>();
+const GUEST_FREE_TURN_LIMIT = 3;
+
+class GuestLimitError extends Error {
+  readonly code = 'GUEST_LIMIT_REACHED';
+  readonly status = 403;
+  constructor(message = 'Bạn đã dùng hết 3 lượt trò chuyện miễn phí. Vui lòng đăng nhập để tiếp tục.') {
+    super(message);
+  }
+}
 
 function normalizeProvider(val?: string | null): AiProvider {
   if (val === 'gemini' || val === 'ollama' || val === 'freellmapi') return val;
@@ -93,6 +102,21 @@ async function executeChatTurn(
     prisma.task.findMany({ where: { ownerUid, dueDate: today }, orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }] }),
     prisma.chatMessage.count({ where: { sessionId: session.id, role: 'user' } }),
   ]);
+
+  const isGuestOwner = ownerUid === 'local-guest';
+  const clientGuestTurns =
+    typeof (rawBody as { guestTurnsCount?: unknown })?.guestTurnsCount === 'number'
+      ? Number((rawBody as { guestTurnsCount?: number }).guestTurnsCount)
+      : 0;
+  if (
+    isGuestOwner &&
+    !parsed.regenerate &&
+    !parsed.replaceFromMessageId &&
+    (clientGuestTurns >= GUEST_FREE_TURN_LIMIT ||
+      (userMsgCount >= GUEST_FREE_TURN_LIMIT && (Boolean(parsed.sessionId) || process.env.RENDER === 'true')))
+  ) {
+    throw new GuestLimitError();
+  }
 
   const userMessage = parsed.regenerate
     ? null
@@ -186,14 +210,17 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
   const onClose = () => { if (!res.writableEnded) controller.abort(); };
   res.on('close', onClose);
 
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.flushHeaders?.();
+  let streamHeadersFlushed = false;
   const sendEvent = (event: string, data: unknown) => {
+    if (!streamHeadersFlushed) {
+      streamHeadersFlushed = true;
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+    }
     if (!res.writableEnded) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  sendEvent('status', { stage: 1, label: 'Đang phân tích ý định...' });
 
   try {
     const ownerUid = resolveOwnerUid(req);
@@ -206,8 +233,17 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
     sendEvent('done', result.payload);
     res.end();
   } catch (err) {
-    if ((err as Error).name === 'AbortError') sendEvent('aborted', { aborted: true });
-    else sendEvent('error', { error: err instanceof Error ? err.message : 'Streaming failed' });
+    if (err instanceof GuestLimitError && !streamHeadersFlushed) {
+      res.status(err.status).json({ code: err.code, error: err.message });
+      return;
+    }
+    if (err instanceof GuestLimitError) {
+      sendEvent('error', { code: err.code, error: err.message });
+    } else if ((err as Error).name === 'AbortError') {
+      sendEvent('aborted', { aborted: true });
+    } else {
+      sendEvent('error', { error: err instanceof Error ? err.message : 'Streaming failed' });
+    }
     res.end();
   } finally {
     res.off('close', onClose);
@@ -225,6 +261,10 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
     const result = await executeChatTurn(req.body, controller, ownerUid);
     res.status(201).json(result.payload);
   } catch (err) {
+    if (err instanceof GuestLimitError) {
+      res.status(err.status).json({ code: err.code, error: err.message });
+      return;
+    }
     if ((err as Error).name === 'AbortError') { res.status(499).json({ aborted: true, message: 'Request aborted by user' }); return; }
     next(err);
   } finally {

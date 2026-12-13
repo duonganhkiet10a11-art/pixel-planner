@@ -58,6 +58,13 @@ interface ExtensionCopy {
     turnstileNotice: string;
     turnstileRetry: string;
   };
+  defaultFollowUps: [string, string];
+  guestLimit: {
+    badge: string;
+    title: string;
+    description: string;
+    loginCta: string;
+  };
 }
 
 const VI_EXT: ExtensionCopy = {
@@ -138,6 +145,17 @@ const VI_EXT: ExtensionCopy = {
     turnstileNotice: 'Cloudflare Turnstile phản hồi chậm — đã mở khóa gửi an toàn dự phòng.',
     turnstileRetry: 'Thử tải lại xác thực',
   },
+  defaultFollowUps: [
+    'Giúp mình thêm 1 việc trọng tâm hôm nay',
+    'Chốt Top 3 mục tiêu nhẹ nhàng nhất hôm nay',
+  ],
+  guestLimit: {
+    badge: 'Giới hạn khách · 3/3 lượt miễn phí',
+    title: 'Bạn đã dùng hết 3 lượt trò chuyện miễn phí',
+    description:
+      'Đăng nhập để tiếp tục cuộc trò chuyện này, toàn bộ lịch sử chat hiện tại sẽ được giữ nguyên và đồng bộ tự động vào tài khoản của bạn.',
+    loginCta: 'Đăng nhập để tiếp tục',
+  },
 };
 
 const EN_EXT: ExtensionCopy = {
@@ -210,6 +228,17 @@ const EN_EXT: ExtensionCopy = {
     turnstileNotice: 'Cloudflare Turnstile timed out — safe fallback verification unlocked.',
     turnstileRetry: 'Retry verification',
   },
+  defaultFollowUps: [
+    'Help me add 1 key focus task today',
+    'Lock in my Top 3 lightest wins for today',
+  ],
+  guestLimit: {
+    badge: 'Guest Preview · 3/3 free turns used',
+    title: 'You have reached the 3 free chat turns limit',
+    description:
+      'Sign in to continue this conversation — all of your current messages will be preserved and synced automatically to your account.',
+    loginCta: 'Sign in to continue',
+  },
 };
 
 const JA_EXT: ExtensionCopy = {
@@ -281,6 +310,17 @@ const JA_EXT: ExtensionCopy = {
     outboxSynced: '✓ クラウド同期完了',
     turnstileNotice: 'Cloudflare認証がタイムアウトしたため、安全な予備検証を有効化しました。',
     turnstileRetry: '認証を再読み込み',
+  },
+  defaultFollowUps: [
+    '今日の重要タスクを1件追加してもらう',
+    '今日無理なく達成できるトップ3の目標を確定する',
+  ],
+  guestLimit: {
+    badge: 'ゲスト体験 · 3/3回利用済み',
+    title: '無料体験の3回チャット上限に達しました',
+    description:
+      'ログインして会話を続けましょう。現在の会話履歴はすべて保持され、アカウントに自動同期されます。',
+    loginCta: 'ログインして続ける',
   },
 };
 
