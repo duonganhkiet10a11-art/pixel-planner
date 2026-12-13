@@ -53,6 +53,16 @@ export function readStoredAppliedPlanIds(): Record<string, boolean> {
   }
 }
 
+export interface AppliedActionsSummary {
+  tasksAdded: number;
+  createdTasks: Task[];
+  shiftMode?: 'DAY' | 'NIGHT' | 'CUSTOM';
+  workStartHour?: string;
+  workEndHour?: string;
+  energyPeak?: 'NIGHT_OWL' | 'MORNING';
+  summaryLabel?: string;
+}
+
 export interface AgentSseResult {
   sessionId?: string;
   userMessage?: ChatMessage;
@@ -61,6 +71,7 @@ export interface AgentSseResult {
   intent?: 'general_chat' | 'schedule_action';
   proposedTasks?: import('../types/models').ProposedPlanTask[];
   executedActions: ExecutedAction[];
+  appliedActions?: AppliedActionsSummary;
   agentTrace: AgentTraceStep[];
   executionSteps?: ExecutionStepItem[];
   undoSnapshotId?: string | null;
@@ -111,6 +122,7 @@ export async function consumeAgentSseStream(
           intent: payload.intent === 'schedule_action' || payload.intent === 'general_chat' ? payload.intent : undefined,
           proposedTasks: Array.isArray(payload.proposedTasks) ? (payload.proposedTasks as AgentSseResult['proposedTasks']) : undefined,
           executedActions: (payload.executedActions as ExecutedAction[]) ?? [],
+          appliedActions: (payload.appliedActions as AppliedActionsSummary | undefined),
           agentTrace: (payload.agentTrace as AgentTraceStep[]) ?? [],
           executionSteps: Array.isArray(payload.executionSteps)
             ? (payload.executionSteps as ExecutionStepItem[])

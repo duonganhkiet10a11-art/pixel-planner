@@ -1,8 +1,9 @@
-﻿import { useCallback } from 'react';
+﻿import { useCallback, useRef } from 'react';
 import { apiFetch } from '../lib/api';
 import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { applyThemeToDocument } from '../styles/themes';
 import type { ChatMessage, Task, UserSetting } from '../types/models';
+import type { AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
 import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
@@ -61,6 +62,8 @@ export function useWorkspaceActions({
   onExpandChat,
   onSessionActivity,
 }: WorkspaceActionsParams) {
+  const applyEffectsRef = useRef<(applied: AppliedActionsSummary) => Promise<void>>(async () => {});
+
   const agent = useAgentExecution({
     isAuthenticated,
     messages,
@@ -76,6 +79,7 @@ export function useWorkspaceActions({
     onCelebrate,
     onExpandChat,
     onSessionActivity,
+    onApplyServerEffects: (applied) => applyEffectsRef.current(applied),
   });
 
   const triggerSuccessSound = useCallback(
@@ -106,6 +110,54 @@ export function useWorkspaceActions({
     }
     if (!isConnected || patch.localOnlyLock !== undefined) await syncNow();
   }, [activeSettings.localOnlyLock, cloud, isConnected, setSettings, syncNow]);
+
+  applyEffectsRef.current = async (applied: AppliedActionsSummary) => {
+    if (applied.workStartHour && applied.workEndHour) {
+      const shiftPatch: Partial<UserSetting> = {
+        workStartHour: applied.workStartHour,
+        workEndHour: applied.workEndHour,
+        ...(applied.energyPeak ? { energyPeak: applied.energyPeak } : {}),
+      };
+      setSettings?.((prev) => ({ ...(prev ?? DEFAULT_USER_SETTING), ...shiftPatch }));
+      if (cloud.cloudEnabled && !activeSettings.localOnlyLock) {
+        await cloud.updateCloudSettings(shiftPatch);
+      } else {
+        await apiFetch('/api/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(shiftPatch),
+        }).catch(() => {});
+      }
+    }
+    if (applied.createdTasks && applied.createdTasks.length > 0) {
+      setTasks((prev) => {
+        const nextIds = new Set(applied.createdTasks.map((t) => t.id));
+        const next = [...prev.filter((t) => !nextIds.has(t.id)), ...applied.createdTasks];
+        writeOfflineTasksCache(next);
+        return next;
+      });
+      highlightTasks(applied.createdTasks.map((t) => t.id));
+      if (cloud.cloudEnabled && !activeSettings.localOnlyLock) {
+        for (const t of applied.createdTasks) {
+          const dup = activeTasks.some(
+            (ex) => ex.title.trim().toLowerCase() === t.title.trim().toLowerCase() && ex.dueDate === t.dueDate && (ex.dueTime ?? '') === (t.dueTime ?? '')
+          );
+          if (!dup) {
+            await cloud.createCloudTask({
+              title: t.title,
+              description: t.description ?? null,
+              category: t.category,
+              priority: t.priority,
+              dueDate: t.dueDate,
+              dueTime: t.dueTime ?? null,
+              isImportantDay: t.isImportantDay,
+              repeatType: t.repeatType,
+            });
+          }
+        }
+      }
+    }
+  };
 
   const handleCreateTask = useCallback(async (payload: CreateCloudTaskInput) => {
     recordUserStyleSignal(payload.category, false, activeSettings);

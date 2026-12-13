@@ -155,7 +155,7 @@ async function executeChatTurn(
     id: agentResult.undoSnapshotId ?? reqId ?? `rcpt-${Date.now()}`,
     intent: agentResult.intent,
     proposedTasks: agentResult.proposedTasks,
-    isApplied: false,
+    isApplied: agentResult.appliedActions.tasksAdded > 0,
     executedActions: agentResult.executedActions,
     agentTrace: agentResult.agentTrace,
     executionSteps: agentResult.executionSteps,
@@ -165,9 +165,21 @@ async function executeChatTurn(
     sources: agentResult.sources,
   });
 
+  // Also preserve appliedBanner inside stored receipt metadata so reload keeps the green status pill
+  let finalReceiptJson = actionReceiptJson;
+  if (agentResult.appliedActions.summaryLabel && actionReceiptJson) {
+    try {
+      const parsedReceipt = JSON.parse(actionReceiptJson) as Record<string, unknown>;
+      parsedReceipt.appliedBanner = agentResult.appliedActions.summaryLabel;
+      finalReceiptJson = JSON.stringify(parsedReceipt);
+    } catch {
+      /* keep base receipt */
+    }
+  }
+
   const [assistantMessage] = await Promise.all([
     prisma.chatMessage.create({
-      data: { sessionId: session.id, role: 'assistant', content: agentResult.reply, actionReceiptJson, vibe: activeVibe, triggerType: 'CHAT' },
+      data: { sessionId: session.id, role: 'assistant', content: agentResult.reply, actionReceiptJson: finalReceiptJson, vibe: activeVibe, triggerType: 'CHAT' },
     }),
     prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } }),
   ]);
@@ -193,6 +205,7 @@ async function executeChatTurn(
       intent: agentResult.intent,
       proposedTasks: agentResult.proposedTasks,
       executedActions: agentResult.executedActions,
+      appliedActions: agentResult.appliedActions,
       agentTrace: agentResult.agentTrace,
       executionSteps: agentResult.executionSteps,
       undoSnapshotId: agentResult.undoSnapshotId,

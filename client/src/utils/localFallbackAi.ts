@@ -3,13 +3,103 @@ import type { PlanTaskCandidate } from '../components/companion/ResearchSourceCa
 import { parseBrainDumpText } from './brainDumpParser';
 import { isCrossMidnightShift } from './timeScheduleUtils';
 
+export interface ClientShiftUpdate {
+  shiftMode: 'DAY' | 'NIGHT' | 'CUSTOM';
+  workStartHour: string;
+  workEndHour: string;
+  energyPeak?: 'NIGHT_OWL' | 'MORNING';
+}
+
 export interface LocalFallbackResponse {
   reply: string;
   intent: 'general_chat' | 'schedule_action';
   proposedTasks: PlanTaskCandidate[];
+  shiftUpdate?: ClientShiftUpdate;
   mutatedTasks?: Array<{ type: 'complete' | 'delete' | 'clear_completed' | 'reschedule'; query?: string; scheduledTime?: string }>;
   providerUsed: 'local-fallback';
   modelUsed: 'local-fallback-engine-v2';
+}
+
+function detectClientRequestedShift(message: string): ClientShiftUpdate | undefined {
+  const lower = message.trim().toLowerCase();
+  const rangeMatch = message.match(/\b([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)?\s*(?:-|–|—|đến|tới|to|~)\s*([01]?\d|2[0-3])\s*[:h]\s*([0-5]\d)?\b/i);
+  const hasShiftWord = /\b(?:ca\s*đêm|ca\s*ngày|night\s*shift|day\s*shift|ca\s+làm|giờ\s+làm|shift)\b|\/cadem|夜勤|日勤|シフト/i.test(lower);
+
+  if (rangeMatch && (hasShiftWord || /\b(?:xếp|chia|lên|chuyển|đổi|đặt|set|switch)\b/i.test(lower))) {
+    const startH = rangeMatch[1].padStart(2, '0');
+    const startM = (rangeMatch[2] ?? '00').padStart(2, '0');
+    const endH = rangeMatch[3].padStart(2, '0');
+    const endM = (rangeMatch[4] ?? '00').padStart(2, '0');
+    const workStartHour = `${startH}:${startM}`;
+    const workEndHour = `${endH}:${endM}`;
+    if (Number(endH) * 60 + Number(endM) < Number(startH) * 60 + Number(startM)) {
+      return { shiftMode: 'NIGHT', workStartHour, workEndHour, energyPeak: 'NIGHT_OWL' };
+    }
+    if (workStartHour === '06:00' && workEndHour === '23:00') {
+      return { shiftMode: 'DAY', workStartHour, workEndHour, energyPeak: 'MORNING' };
+    }
+    return { shiftMode: 'CUSTOM', workStartHour, workEndHour };
+  }
+  if (/\b(?:ca\s*đêm|night\s*shift)\b|\/cadem|夜勤/i.test(lower)) {
+    return { shiftMode: 'NIGHT', workStartHour: '18:00', workEndHour: '06:00', energyPeak: 'NIGHT_OWL' };
+  }
+  if (/\b(?:ca\s*ngày|day\s*shift)\b|日勤/i.test(lower) && /\b(?:chuyển|đổi|xếp|chia|lên|switch|plan|schedule)\b/i.test(lower)) {
+    return { shiftMode: 'DAY', workStartHour: '06:00', workEndHour: '23:00', energyPeak: 'MORNING' };
+  }
+  return undefined;
+}
+
+function buildClientShiftPreset(shift: ClientShiftUpdate | undefined, language: 'vi' | 'en' | 'ja'): PlanTaskCandidate[] {
+  const isNight = shift?.shiftMode === 'NIGHT';
+  if (isNight) {
+    if (language === 'en') {
+      return [
+        { title: 'Night Shift Warmup & Priority Check', scheduledTime: '18:30', durationMinutes: 45, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+        { title: 'Deep Work Block 1 · Core Execution', scheduledTime: '20:00', durationMinutes: 120, priority: 'HIGH', category: 'WORK', action: 'create' },
+        { title: 'Mid-Shift Break & Hydration', scheduledTime: '00:00', durationMinutes: 45, priority: 'LOW', category: 'HEALTH', fixed: true, action: 'create' },
+        { title: 'Deep Work Block 2 · Ship & Verify', scheduledTime: '01:30', durationMinutes: 120, priority: 'HIGH', category: 'WORK', action: 'create' },
+        { title: 'Shift Wrap-Up & Handover', scheduledTime: '04:30', durationMinutes: 45, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+      ];
+    }
+    if (language === 'ja') {
+      return [
+        { title: '夜勤スタート＆優先事項の確認', scheduledTime: '18:30', durationMinutes: 45, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+        { title: 'ディープワーク第1枠 · 主要タスク', scheduledTime: '20:00', durationMinutes: 120, priority: 'HIGH', category: 'WORK', action: 'create' },
+        { title: '深夜シフト休憩・リカバリー', scheduledTime: '00:00', durationMinutes: 45, priority: 'LOW', category: 'HEALTH', fixed: true, action: 'create' },
+        { title: 'ディープワーク第2枠 · 実装と検証', scheduledTime: '01:30', durationMinutes: 120, priority: 'HIGH', category: 'WORK', action: 'create' },
+        { title: '夜勤まとめ・引き継ぎ整理', scheduledTime: '04:30', durationMinutes: 45, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+      ];
+    }
+    return [
+      { title: 'Khởi động Ca Đêm & Rà soát ưu tiên', scheduledTime: '18:30', durationMinutes: 45, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+      { title: 'Deep Work Khối 1 · Tác vụ trọng tâm', scheduledTime: '20:00', durationMinutes: 120, priority: 'HIGH', category: 'WORK', action: 'create' },
+      { title: 'Nghỉ giữa ca & Phục hồi năng lượng', scheduledTime: '00:00', durationMinutes: 45, priority: 'LOW', category: 'HEALTH', fixed: true, action: 'create' },
+      { title: 'Deep Work Khối 2 · Triển khai & Kiểm thử', scheduledTime: '01:30', durationMinutes: 120, priority: 'HIGH', category: 'WORK', action: 'create' },
+      { title: 'Tổng kết Ca Đêm & Bàn giao', scheduledTime: '04:30', durationMinutes: 45, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+    ];
+  }
+  if (language === 'en') {
+    return [
+      { title: 'Top Priority Deep Work Block', scheduledTime: '09:00', durationMinutes: 90, priority: 'HIGH', category: 'WORK', action: 'create' },
+      { title: 'Midday Break & Recharge', scheduledTime: '12:00', durationMinutes: 60, priority: 'LOW', category: 'HEALTH', fixed: true, action: 'create' },
+      { title: 'Execution & Follow-up Sprint', scheduledTime: '14:00', durationMinutes: 90, priority: 'HIGH', category: 'WORK', action: 'create' },
+      { title: 'Daily Wrap-up & Tomorrow Prep', scheduledTime: '17:00', durationMinutes: 30, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+    ];
+  }
+  if (language === 'ja') {
+    return [
+      { title: '最優先ディープワーク集中枠', scheduledTime: '09:00', durationMinutes: 90, priority: 'HIGH', category: 'WORK', action: 'create' },
+      { title: '昼休憩・リフレッシュ', scheduledTime: '12:00', durationMinutes: 60, priority: 'LOW', category: 'HEALTH', fixed: true, action: 'create' },
+      { title: '午後スプリント＆レビュー', scheduledTime: '14:00', durationMinutes: 90, priority: 'HIGH', category: 'WORK', action: 'create' },
+      { title: '本日の振り返り・翌日の準備', scheduledTime: '17:00', durationMinutes: 30, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+    ];
+  }
+  return [
+    { title: 'Khối Deep Work · Việc trọng tâm số 1', scheduledTime: '09:00', durationMinutes: 90, priority: 'HIGH', category: 'WORK', action: 'create' },
+    { title: 'Nghỉ trưa & Nạp lại năng lượng', scheduledTime: '12:00', durationMinutes: 60, priority: 'LOW', category: 'HEALTH', fixed: true, action: 'create' },
+    { title: 'Triển khai & Xử lý đầu việc ưu tiên', scheduledTime: '14:00', durationMinutes: 90, priority: 'HIGH', category: 'WORK', action: 'create' },
+    { title: 'Tổng kết tiến độ & Chuẩn bị ngày mai', scheduledTime: '17:00', durationMinutes: 30, priority: 'MEDIUM', category: 'WORK', action: 'create' },
+  ];
 }
 
 interface AcronymMeaning {
@@ -221,47 +311,60 @@ export function runLocalFallbackAi(params: {
   }
 
   // 4. Schedule / Brain Dump creation & Day/Night Shift allocation (VI · EN · JA)
+  const shiftUpdate = detectClientRequestedShift(trimmed);
   const isKnowledgeIntro = /^(?:chia\s+sẻ(?:\s+về)?|nhắc\s+lại|explain|what\s+is)\b/i.test(lower);
   const isScheduleAsk =
-    (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|chèn|nhắc|plan|schedule|add|create|organize)\b/i.test(lower)) ||
-    /\b(?:xếp\s+lịch|chia\s+khung\s+giờ|tạo\s+việc|thêm\s+việc|time-?block|night\s*shift|day\s*shift|ca\s*đêm|ca\s*ngày)\b/i.test(lower) ||
+    Boolean(shiftUpdate) ||
+    (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|chèn|nhắc|plan|schedule|add|create|organize|\/lich|\/cadem)\b/i.test(lower)) ||
+    /\b(?:xếp\s+lịch|chia\s+khung\s+giờ|tạo\s+việc|thêm\s+việc|thêm\s+\d+\s+việc|time-?block|night\s*shift|day\s*shift|ca\s*đêm|ca\s*ngày)\b/i.test(lower) ||
     /(?:スケジュール|予定|夜勤|日勤|タスク.*作成|時間割)/.test(trimmed);
 
   if (isScheduleAsk) {
+    const effectiveSettings = shiftUpdate
+      ? { ...settings, workStartHour: shiftUpdate.workStartHour, workEndHour: shiftUpdate.workEndHour }
+      : settings;
+    const isGenericShiftAsk =
+      Boolean(shiftUpdate) && !/[,;\n]/.test(trimmed);
     const stripped = trimmed
       .replace(/^(?:hãy|giúp\s+mình|nhờ\s+bạn|please)?\s*(?:tạo|thêm|lên\s+lịch|xếp\s+lịch|sắp\s*xếp|chia\s+giờ|plan|schedule|create|organize)\s*(?:my|today'?s|việc|task|công\s+việc)?[:\s]*/i, '')
       .replace(/^(?:hôm nay|tối nay|đêm nay|ngày mai|today|tonight|本日の|今日の)\s+/i, '')
       .trim();
-    const candidates = parseBrainDumpText(stripped || trimmed, tasks, settings);
+    const parsed = isGenericShiftAsk ? [] : parseBrainDumpText(stripped || trimmed, tasks, effectiveSettings);
+    const candidates: PlanTaskCandidate[] =
+      parsed.length > 0
+        ? parsed.map((c) => ({
+            title: c.title,
+            scheduledTime: c.scheduledTime,
+            durationMinutes: c.durationMinutes,
+            priority: c.priority,
+            category: c.category,
+            fixed: false,
+            action: 'create' as const,
+          }))
+        : buildClientShiftPreset(shiftUpdate, language);
+
     if (candidates.length > 0) {
-      const isNight = isCrossMidnightShift(settings.workStartHour, settings.workEndHour);
+      const isNight = isCrossMidnightShift(effectiveSettings.workStartHour, effectiveSettings.workEndHour);
       const shiftType =
         language === 'ja'
-          ? `${isNight ? '夜勤シフト' : '日勤シフト'} (${settings.workStartHour}–${settings.workEndHour})`
+          ? `${isNight ? '夜勤シフト' : '日勤シフト'} (${effectiveSettings.workStartHour}–${effectiveSettings.workEndHour})`
           : language === 'en'
-            ? `${isNight ? 'Night Shift' : 'Day Shift'} (${settings.workStartHour}–${settings.workEndHour})`
-            : `${isNight ? 'Ca Đêm' : 'Ca Ngày'} (${settings.workStartHour}–${settings.workEndHour})`;
+            ? `${isNight ? 'Night Shift' : 'Day Shift'} (${effectiveSettings.workStartHour}–${effectiveSettings.workEndHour})`
+            : `${isNight ? 'Ca Đêm' : 'Ca Ngày'} (${effectiveSettings.workStartHour}–${effectiveSettings.workEndHour})`;
       const bullets = candidates.map(
-        (c) => `- **${c.scheduledTime}${c.isNextDay ? ' (+1d)' : ''}** — ${c.title} (${c.durationMinutes}p · ${c.priority})`
+        (c) => `- **${c.scheduledTime ?? '--:--'}** — ${c.title} (${c.durationMinutes ?? 45}p · ${c.priority ?? 'MEDIUM'})`
       );
       const headerLine =
         language === 'ja'
-          ? `${companion} が端末内で ${shiftType} に ${candidates.length} 件の予定を配置しました：`
+          ? `${companion} が ${shiftType} に ${candidates.length} 件の予定を即座に登録しました：`
           : language === 'en'
-            ? `${companion} locally scheduled ${candidates.length} task(s) on your ${shiftType}:`
-            : `${companion} đã phân bổ ${candidates.length} đầu việc theo ${shiftType} ngay trên thiết bị:`;
+            ? `${companion} scheduled and applied ${candidates.length} block(s) to ${shiftType}:`
+            : `${companion} đã xếp và đẩy thẳng ${candidates.length} khung giờ vào ${shiftType}:`;
       return {
         reply: `${headerLine}\n${bullets.join('\n')}`,
         intent: 'schedule_action',
-        proposedTasks: candidates.map((c) => ({
-          title: c.title,
-          scheduledTime: c.scheduledTime,
-          durationMinutes: c.durationMinutes,
-          priority: c.priority,
-          category: c.category,
-          fixed: false,
-          action: 'create' as const,
-        })),
+        proposedTasks: candidates,
+        shiftUpdate,
         providerUsed: 'local-fallback',
         modelUsed: 'local-fallback-engine-v2',
       };

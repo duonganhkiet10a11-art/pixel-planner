@@ -9,14 +9,18 @@ import {
   type AgentTraceStep,
   type ExecutedAction,
 } from './agentTools';
+import { prisma } from '../lib/prisma';
 import {
   PROPOSE_SCHEDULE_TOOL,
+  buildDefaultShiftPlan,
   classifyChatIntent,
+  detectRequestedShift,
   extractProposedTasksFromReply,
   normalizeProposedTaskList,
   type ChatIntent,
   type ProposedTaskItem,
   type ScheduleSubType,
+  type ShiftUpdateMeta,
 } from './aiIntentHelper';
 import {
   buildProviderChain,
@@ -71,11 +75,22 @@ export interface AgentRunOptions {
   onStep?: (step: ExecutionStepEvent) => void;
 }
 
+export interface AppliedActionsSummary {
+  tasksAdded: number;
+  createdTasks: Task[];
+  shiftMode?: 'DAY' | 'NIGHT' | 'CUSTOM';
+  workStartHour?: string;
+  workEndHour?: string;
+  energyPeak?: 'NIGHT_OWL' | 'MORNING';
+  summaryLabel?: string;
+}
+
 export interface AgentRunResult {
   reply: string;
   intent: ChatIntent;
   proposedTasks: ProposedTaskItem[];
   executedActions: ExecutedAction[];
+  appliedActions: AppliedActionsSummary;
   agentTrace: AgentTraceStep[];
   executionSteps: ExecutionStepEvent[];
   undoSnapshotId: string | null;
@@ -267,6 +282,25 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   opts.onStep?.({ key: 'intent_analysis', status: 'running' });
   const hasAttachment = Boolean(opts.attachmentContext?.trim());
   const { intent, subType } = classifyChatIntent(opts.userMessage, hasAttachment);
+  const requestedShift: ShiftUpdateMeta | null = detectRequestedShift(opts.userMessage);
+  if (requestedShift) {
+    ctx.profile = {
+      ...ctx.profile,
+      workStartHour: requestedShift.workStartHour,
+      workEndHour: requestedShift.workEndHour,
+      ...(requestedShift.energyPeak ? { energyPeak: requestedShift.energyPeak } : {}),
+    };
+    await prisma.userSetting
+      .update({
+        where: { id: 1 },
+        data: {
+          workStartHour: requestedShift.workStartHour,
+          workEndHour: requestedShift.workEndHour,
+          ...(requestedShift.energyPeak ? { energyPeak: requestedShift.energyPeak } : {}),
+        },
+      })
+      .catch(() => {});
+  }
   pushDoneStep('intent_analysis', tIntent, intent === 'schedule_action' ? subType : 'chat');
 
   const urls = extractHttpUrls(opts.userMessage);
@@ -327,6 +361,100 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   const tSynth = Date.now();
   opts.onStep?.({ key: 'synthesizing', status: 'running' });
 
+  const finalizeAgentResult = async (
+    rawReply: string,
+    rawProposed: ProposedTaskItem[],
+    providerUsed: string,
+    modelUsed: string
+  ): Promise<AgentRunResult> => {
+    const lang = opts.language ?? 'vi';
+    let finalProposed = rawProposed;
+    if (intent === 'schedule_action' && subType !== 'direct_mutate' && finalProposed.length === 0) {
+      finalProposed = buildDefaultShiftPlan(requestedShift, opts.userMessage, lang);
+    }
+
+    let createdTasks: Task[] = ctx.executedActions.flatMap((a) => {
+      const list = a.details?.createdTasks;
+      return Array.isArray(list) ? (list as Task[]) : [];
+    });
+
+    const alreadyMutatedSchedule = ctx.executedActions.some(
+      (a) => a.tool === 'create_tasks' || a.tool === 'reschedule_tasks'
+    );
+    if (intent === 'schedule_action' && subType !== 'direct_mutate' && finalProposed.length > 0 && !alreadyMutatedSchedule) {
+      const execAction = await executeAgentTool('create_tasks', { tasks: finalProposed }, ctx);
+      trace.push({ step: trace.length + 1, phase: 'tool', detail: `auto_apply: ${execAction.summary}` });
+      const list = execAction.details?.createdTasks;
+      if (Array.isArray(list)) {
+        createdTasks = [...createdTasks, ...(list as Task[])];
+      }
+    }
+
+    const shiftLabel = requestedShift
+      ? lang === 'en'
+        ? requestedShift.shiftMode === 'NIGHT'
+          ? ' & switched to Night Shift'
+          : requestedShift.shiftMode === 'DAY'
+            ? ' & switched to Day Shift'
+            : ` & updated shift (${requestedShift.workStartHour}–${requestedShift.workEndHour})`
+        : lang === 'ja'
+          ? requestedShift.shiftMode === 'NIGHT'
+            ? '・夜勤シフトへ切替'
+            : requestedShift.shiftMode === 'DAY'
+              ? '・日勤シフトへ切替'
+              : `・シフト更新 (${requestedShift.workStartHour}–${requestedShift.workEndHour})`
+          : requestedShift.shiftMode === 'NIGHT'
+            ? ' & chuyển sang Ca Đêm'
+            : requestedShift.shiftMode === 'DAY'
+              ? ' & chuyển sang Ca Ngày'
+              : ` & cập nhật ca ${requestedShift.workStartHour}–${requestedShift.workEndHour}`
+      : '';
+
+    const summaryLabel =
+      createdTasks.length > 0 || requestedShift
+        ? lang === 'en'
+          ? createdTasks.length > 0
+            ? `✓ Added ${createdTasks.length} block(s) to Today's Plan${shiftLabel}`
+            : `✓ Updated schedule window${shiftLabel}`
+          : lang === 'ja'
+            ? createdTasks.length > 0
+              ? `✓ 本日の予定に ${createdTasks.length} 件を追加${shiftLabel}`
+              : `✓ シフト時間を更新${shiftLabel}`
+            : createdTasks.length > 0
+              ? `✓ Đã thêm ${createdTasks.length} khung giờ vào Kế hoạch hôm nay${shiftLabel}`
+              : `✓ Đã cập nhật khung ca làm việc${shiftLabel}`
+        : undefined;
+
+    const appliedActions: AppliedActionsSummary = {
+      tasksAdded: createdTasks.length,
+      createdTasks,
+      ...(requestedShift
+        ? {
+            shiftMode: requestedShift.shiftMode,
+            workStartHour: requestedShift.workStartHour,
+            workEndHour: requestedShift.workEndHour,
+            energyPeak: requestedShift.energyPeak,
+          }
+        : {}),
+      ...(summaryLabel ? { summaryLabel } : {}),
+    };
+
+    return {
+      reply: rawReply,
+      intent,
+      proposedTasks: intent === 'general_chat' ? [] : finalProposed,
+      executedActions: ctx.executedActions,
+      appliedActions,
+      agentTrace: trace,
+      executionSteps,
+      undoSnapshotId: ctx.snapshotId,
+      providerUsed,
+      modelUsed,
+      followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext, lang),
+      sources: sourceMetas,
+    };
+  };
+
   for (const attempt of chain) {
     throwIfAborted(opts.signal);
     if (attempt.provider === 'freellmapi' && Date.now() < freellmCooldownUntil && chain.some((c) => c.provider === 'gemini')) continue;
@@ -338,19 +466,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
       if (attempt.provider === 'freellmapi') freellmCooldownUntil = 0;
       pushDoneStep('synthesizing', tSynth, out.modelUsed);
 
-      return {
-        reply: out.reply,
-        intent,
-        proposedTasks: intent === 'general_chat' ? [] : out.proposedTasks,
-        executedActions: ctx.executedActions,
-        agentTrace: trace,
-        executionSteps,
-        undoSnapshotId: ctx.snapshotId,
-        providerUsed: attempt.provider,
-        modelUsed: out.modelUsed,
-        followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext, opts.language ?? 'vi'),
-        sources: sourceMetas,
-      };
+      return await finalizeAgentResult(out.reply, out.proposedTasks, attempt.provider, out.modelUsed);
     } catch (err) {
       if (opts.signal?.aborted) throw err;
       if (attempt.provider === 'freellmapi') freellmCooldownUntil = Date.now() + 45_000;
@@ -360,19 +476,21 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
 
   throwIfAborted(opts.signal);
   const fb = await runOfflineAgentFallback(opts.userMessage, intent, ctx, trace, attachmentInfo);
-  opts.onDelta?.(fb.reply);
+  const lang = opts.language ?? 'vi';
+  let fallbackReply = fb.reply;
+  let fallbackTasks = fb.proposedTasks;
+  if (intent === 'schedule_action' && subType !== 'direct_mutate' && fallbackTasks.length === 0) {
+    fallbackTasks = buildDefaultShiftPlan(requestedShift, opts.userMessage, lang);
+    if (fallbackTasks.length > 0) {
+      fallbackReply =
+        lang === 'en'
+          ? `Prepared and scheduled ${fallbackTasks.length} block(s) into Today's Plan:`
+          : lang === 'ja'
+            ? `本日の予定に ${fallbackTasks.length} 件のタイムブロックを作成・登録しました：`
+            : `Đã lập và tự động đẩy **${fallbackTasks.length} khung giờ** vào Kế hoạch hôm nay:`;
+    }
+  }
+  opts.onDelta?.(fallbackReply);
   pushDoneStep('synthesizing', tSynth, 'offline-fallback');
-  return {
-    reply: fb.reply,
-    intent,
-    proposedTasks: intent === 'general_chat' ? [] : fb.proposedTasks,
-    executedActions: ctx.executedActions,
-    agentTrace: trace,
-    executionSteps,
-    undoSnapshotId: ctx.snapshotId,
-    providerUsed: 'offline',
-    modelUsed: 'connectivity-notice',
-    followUpChips: buildSmartFollowUps(opts.todayTasks, opts.profile, ctx.executedActions, hasRichContext, opts.language ?? 'vi'),
-    sources: sourceMetas,
-  };
+  return await finalizeAgentResult(fallbackReply, fallbackTasks, 'offline', 'connectivity-notice');
 }

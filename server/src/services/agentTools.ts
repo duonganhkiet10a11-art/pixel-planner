@@ -189,6 +189,7 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
     };
 
     const createdIds: string[] = [];
+    const createdTaskRecords: Task[] = [];
     const createdTitles: string[] = [];
     const movedTitles: string[] = [];
     const shiftedSummaries: string[] = [];
@@ -243,12 +244,14 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
         const updated = await prisma.task.update({ where: { id: existingMatch.id }, data: { dueDate: effectiveDate, dueTime, reminderAt: buildVietnamReminderDate(effectiveDate, dueTime), priority } });
         existingMatch.dueTime = dueTime;
         createdIds.push(updated.id);
+        createdTaskRecords.push(updated);
         movedTitles.push(`${updated.title}→${dueTime}`);
       } else {
         st.maxOrder += 1;
         const task = await prisma.task.create({ data: { ownerUid, title, description, category, priority, dueDate: effectiveDate, dueTime, reminderAt: buildVietnamReminderDate(effectiveDate, dueTime), orderIndex: st.maxOrder } });
         st.existing.push(task);
         createdIds.push(task.id);
+        createdTaskRecords.push(task);
         createdTitles.push(`${task.title} (${dueTime})`);
       }
     }
@@ -260,7 +263,12 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       shiftedSummaries.length ? `Đã tự dời việc trùng: ${shiftedSummaries.join(', ')}.` : '',
       overloadNote,
     ].filter(Boolean).join(' ');
-    const action: ExecutedAction = { tool: 'create_tasks', summary: partsSummary || `Đã cập nhật ${createdIds.length} việc.`, affectedTaskIds: createdIds };
+    const action: ExecutedAction = {
+      tool: 'create_tasks',
+      summary: partsSummary || `Đã cập nhật ${createdIds.length} việc.`,
+      affectedTaskIds: createdIds,
+      details: { createdTasks: createdTaskRecords },
+    };
     ctx.executedActions.push(action);
     return action;
   }

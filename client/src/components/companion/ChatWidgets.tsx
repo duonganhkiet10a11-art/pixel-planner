@@ -36,6 +36,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onEditResend,
   onQuickPrompt,
   onBatchAddTasks,
+  onViewSchedule,
   speakingId = null,
   onToggleSpeak,
   receiptKey = '',
@@ -60,6 +61,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onEditResend?: (userMessageId: string, nextContent: string) => void;
   onQuickPrompt?: (text: string) => void;
   onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
+  onViewSchedule?: () => void;
   speakingId?: string | null;
   onToggleSpeak?: (id: string, text: string) => void;
   receiptKey?: string;
@@ -241,12 +243,15 @@ export const ChatMessageStream = memo(function ChatMessageStream({
         }
 
         const receiptMeta = parseMessageReceiptMeta(msg.actionReceiptJson);
+        const markdownExtracted = extractPlanTasksFromMarkdown(msgContent);
         const planTasks =
-          msg.triggerType !== 'CHAT' || receiptMeta.intent === 'general_chat'
+          msg.triggerType !== 'CHAT'
             ? []
-            : receiptMeta.proposedTasks !== undefined
+            : receiptMeta.proposedTasks !== undefined && receiptMeta.proposedTasks.length > 0
               ? receiptMeta.proposedTasks
-              : extractPlanTasksFromMarkdown(msgContent);
+              : markdownExtracted.length >= 2 || receiptMeta.intent === 'schedule_action'
+                ? markdownExtracted
+                : [];
         const displayAssistantText = msgContent.trim()
           ? msgContent
           : receiptMeta.sources.length > 0 || planTasks.length > 0
@@ -290,9 +295,11 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               messageId={msg.id}
               sources={receiptMeta.sources}
               planTasks={planTasks}
+              appliedBanner={receiptMeta.appliedBanner}
               isApplied={Boolean(receiptMeta.isApplied || appliedPlanIds[msg.id])}
               disabled={disabled}
               onBatchAddTasks={onBatchAddTasks}
+              onViewSchedule={onViewSchedule}
             />
 
             <div className="flex flex-wrap items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-75 sm:group-hover:opacity-100">

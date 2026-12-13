@@ -354,6 +354,7 @@ export function CompanionChatCard({
                   onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
                   onQuickPrompt={(txt) => void sendText(txt)}
                   onBatchAddTasks={handleBatchApply}
+                  onViewSchedule={onViewSchedule}
                   speakingId={speakingId}
                   onToggleSpeak={(id, text) => speak(text, id)}
                   guestLimitReached={guestLimitReached}
@@ -382,6 +383,7 @@ export function CompanionChatCard({
               onEditResend={(uid, txt) => void onEditAndResend(uid, txt)}
               onQuickPrompt={(txt) => void sendText(txt)}
               onBatchAddTasks={handleBatchApply}
+              onViewSchedule={onViewSchedule}
               speakingId={speakingId}
               onToggleSpeak={(id, text) => speak(text, id)}
               guestLimitReached={guestLimitReached}

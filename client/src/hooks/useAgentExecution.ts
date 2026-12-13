@@ -4,7 +4,7 @@ import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { apiFetch } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
 import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
-import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds } from '../utils/agentSseClient';
+import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds, type AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import {
   countGuestUserTurns,
@@ -38,6 +38,7 @@ interface UseAgentExecutionParams {
   onCelebrate: () => void;
   onExpandChat: () => void;
   onSessionActivity?: (sessionId?: string | null) => void;
+  onApplyServerEffects?: (applied: AppliedActionsSummary) => Promise<void> | void;
 }
 
 export function useAgentExecution({
@@ -54,6 +55,7 @@ export function useAgentExecution({
   onCelebrate,
   onExpandChat,
   onSessionActivity,
+  onApplyServerEffects,
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const [localFallbackMode, setLocalFallbackMode] = useState(false);
@@ -312,6 +314,39 @@ export function useAgentExecution({
           });
           autoAppliedOffline = true;
         }
+        const shiftSuffix = fb.shiftUpdate
+          ? activeLang === 'en'
+            ? fb.shiftUpdate.shiftMode === 'NIGHT'
+              ? ' & switched to Night Shift'
+              : fb.shiftUpdate.shiftMode === 'DAY'
+                ? ' & switched to Day Shift'
+                : ` & updated shift (${fb.shiftUpdate.workStartHour}–${fb.shiftUpdate.workEndHour})`
+            : activeLang === 'ja'
+              ? fb.shiftUpdate.shiftMode === 'NIGHT'
+                ? '・夜勤シフトへ切替'
+                : '・シフト更新'
+              : fb.shiftUpdate.shiftMode === 'NIGHT'
+                ? ' & chuyển sang Ca Đêm'
+                : fb.shiftUpdate.shiftMode === 'DAY'
+                  ? ' & chuyển sang Ca Ngày'
+                  : ` & cập nhật ca ${fb.shiftUpdate.workStartHour}–${fb.shiftUpdate.workEndHour}`
+          : '';
+        const offlineAppliedBanner =
+          createdOfflineTasks.length > 0 || fb.shiftUpdate
+            ? activeLang === 'en'
+              ? `✓ Added ${createdOfflineTasks.length} block(s) to Today's Plan${shiftSuffix}`
+              : activeLang === 'ja'
+                ? `✓ 本日の予定に ${createdOfflineTasks.length} 件追加${shiftSuffix}`
+                : `✓ Đã thêm ${createdOfflineTasks.length} khung giờ vào Kế hoạch hôm nay${shiftSuffix}`
+            : undefined;
+        if (fb.shiftUpdate || createdOfflineTasks.length > 0) {
+          void onApplyServerEffects?.({
+            tasksAdded: createdOfflineTasks.length,
+            createdTasks: createdOfflineTasks,
+            ...(fb.shiftUpdate ?? {}),
+            ...(offlineAppliedBanner ? { summaryLabel: offlineAppliedBanner } : {}),
+          });
+        }
         enqueueOutboxItem({
           id: assistantMsgId,
           kind: 'chat_note',
@@ -323,14 +358,15 @@ export function useAgentExecution({
         setLocalFallbackMode(true);
         const localExecutionSteps: ExecutionStepItem[] = [
           { key: 'intent_analysis', status: 'done', durationMs: 42 },
-          { key: 'schedule_context', status: 'done', durationMs: 68, detail: `${activeSettings.workStartHour}–${activeSettings.workEndHour}` },
+          { key: 'schedule_context', status: 'done', durationMs: 68, detail: `${fb.shiftUpdate?.workStartHour ?? activeSettings.workStartHour}–${fb.shiftUpdate?.workEndHour ?? activeSettings.workEndHour}` },
           { key: 'synthesizing', status: 'done', durationMs: 110, detail: 'local-fallback' },
         ];
         const receiptJson = JSON.stringify({
           id: reqId,
           intent: fb.intent,
-          proposedTasks: autoAppliedOffline ? [] : fb.proposedTasks,
+          proposedTasks: fb.proposedTasks,
           isApplied: autoAppliedOffline,
+          ...(offlineAppliedBanner ? { appliedBanner: offlineAppliedBanner } : {}),
           executionSteps: localExecutionSteps,
           providerUsed: fb.providerUsed,
           modelUsed: fb.modelUsed,
@@ -445,7 +481,8 @@ export function useAgentExecution({
             id: payload.undoSnapshotId ?? requestId,
             intent: payload.intent,
             proposedTasks: payload.proposedTasks,
-            isApplied: false,
+            isApplied: Boolean(payload.appliedActions && payload.appliedActions.tasksAdded > 0),
+            ...(payload.appliedActions?.summaryLabel ? { appliedBanner: payload.appliedActions.summaryLabel } : {}),
             executedActions: payload.executedActions ?? [],
             agentTrace: payload.agentTrace ?? [],
             executionSteps: finishedSteps,
@@ -454,6 +491,9 @@ export function useAgentExecution({
             modelUsed: payload.modelUsed,
             sources: payload.sources,
           });
+          if (payload.appliedActions) {
+            void onApplyServerEffects?.(payload.appliedActions);
+          }
           const am = payload.assistantMessage as (ChatMessage & { text?: string; message?: string }) | undefined;
           const rawAmContent = am?.content ?? am?.text ?? am?.message ?? '';
           const canonicalContent = String(rawAmContent).trim() ? String(rawAmContent) : streamedAccumulator;
@@ -531,7 +571,7 @@ export function useAgentExecution({
         await syncNow();
       });
     },
-    [activeSessionId, activeSettings, activeTasks, isAuthenticated, localFallbackMode, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
+    [activeSessionId, activeSettings, activeTasks, isAuthenticated, localFallbackMode, onApplyServerEffects, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
   );
 
   const handleAiScheduleToday = useCallback(async () => {
