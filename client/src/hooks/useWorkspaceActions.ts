@@ -1,5 +1,6 @@
 ﻿import { useCallback } from 'react';
 import { apiFetch } from '../lib/api';
+import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { applyThemeToDocument } from '../styles/themes';
 import type { ChatMessage, Task, UserSetting } from '../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
@@ -88,8 +89,8 @@ export function useWorkspaceActions({
   );
 
   const handleUpdateSettings = useCallback(async (patch: Partial<UserSetting>) => {
-    if (patch.theme) applyThemeToDocument(patch.theme);
-    setSettings?.((prev) => (prev ? { ...prev, ...patch } : prev));
+    if (patch.theme) applyThemeToDocument(patch.theme, true);
+    setSettings?.((prev) => ({ ...(prev ?? DEFAULT_USER_SETTING), ...patch }));
     const localLockNext = patch.localOnlyLock ?? activeSettings.localOnlyLock;
     const res = await apiFetch('/api/settings', {
       method: 'PUT',

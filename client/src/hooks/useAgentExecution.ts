@@ -88,8 +88,13 @@ export function useAgentExecution({
   useEffect(() => {
     if (isAuthenticated) {
       setGuestLimitReached(false);
+    } else if (messages.length === 0) {
+      const snap = readGuestChatSnapshot();
+      if (!snap || snap.messages.length === 0) {
+        setGuestLimitReached(false);
+      }
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, messages.length]);
 
   useEffect(() => {
     if (!isAuthenticated && messages.length > 0) {
@@ -408,7 +413,7 @@ export function useAgentExecution({
             parsedErrText = typeof errJson?.error === 'string' ? errJson.error : '';
           } catch { /* non-json error */ }
 
-          if (!isAuthenticated && isGuestAuthBlockedResponse(res.status, errCode)) {
+          if (!isAuthenticated && isGuestAuthBlockedResponse(res.status, errCode, parsedErrText)) {
             setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
             writeGuestChatSnapshot({
               messages: preSendMessages,

@@ -206,7 +206,9 @@ export function Dashboard() {
   }, [chatSessions, showLanding, user?.uid]);
 
   const handleToggleLightDark = () => {
-    const nextTheme = activeSettings.theme === 'OBSIDIAN_DARK' ? 'PASTEL_CREAM' : 'OBSIDIAN_DARK';
+    const activeDomTheme = typeof document !== 'undefined' ? document.documentElement.getAttribute('data-theme') : null;
+    const isCurrentlyDark = (activeDomTheme || activeSettings.theme) === 'OBSIDIAN_DARK';
+    const nextTheme = isCurrentlyDark ? 'PASTEL_CREAM' : 'OBSIDIAN_DARK';
     applyThemeToDocument(nextTheme, true);
     void handleUpdateSettings({ theme: nextTheme });
   };

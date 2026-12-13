@@ -15,8 +15,11 @@ export function countGuestUserTurns(messages: ChatMessage[]): number {
   return messages.filter((m) => String(m.role || '').toLowerCase() === 'user').length;
 }
 
-export function isGuestAuthBlockedResponse(status: number, code?: string | null): boolean {
-  return status === 401 || status === 403 || status === 429 || code === 'GUEST_LIMIT_REACHED';
+export function isGuestAuthBlockedResponse(status: number, code?: string | null, errText?: string | null): boolean {
+  if (code === 'GUEST_LIMIT_REACHED') return true;
+  if (status === 401 || status === 429) return true;
+  if (status === 403 && !/do not own this chat session/i.test(errText || '')) return true;
+  return false;
 }
 
 export function readGuestChatSnapshot(): GuestChatSnapshot | null {
