@@ -14,7 +14,8 @@ const recordedUndoMoves = new Set<string>();
 import { createAppTray, resolveResourcePath, type ElectronWindowBasic } from './trayHelper';
 import { initDesktopAutoUpdater, triggerDownloadedInstall } from './updaterHelper';
 
-const PRODUCTION_OTA_URL = 'https://pixel-planner-153.web.app/?view=workspace';
+const PRODUCTION_OTA_URL = 'https://pixel-planner-153.web.app/?view=workspace&electron=1';
+const PRODUCTION_VERSION_PING_URL = 'https://pixel-planner-153.web.app/version.json';
 const RENDER_BACKEND_HEALTH_URL = 'https://pixel-planner-m6uw.onrender.com/api/health';
 const ALLOWED_NAVIGATION_HOSTS = new Set([
   '127.0.0.1',
@@ -36,7 +37,7 @@ interface ElectronModuleLike {
   };
   BrowserWindow: new (opts: Record<string, unknown>) => ElectronWindowBasic & {
     loadURL: (url: string) => Promise<void>;
-    loadFile: (filePath: string) => Promise<void>;
+    loadFile: (filePath: string, opts?: { query?: Record<string, string>; hash?: string }) => Promise<void>;
     setTitleBarOverlay?: (opts: { color: string; symbolColor: string; height?: number }) => void;
     on: (event: string, listener: (e: { preventDefault: () => void }) => void) => void;
     webContents: ElectronWindowBasic['webContents'] & {
@@ -128,8 +129,39 @@ function isAllowedAppNavigation(rawUrl: string): boolean {
   }
 }
 
-function createMainWindow() {
+async function isProductionWebReachable(): Promise<boolean> {
+  if (offlineLockActive || typeof fetch !== 'function') return false;
+  try {
+    const res = await fetch(`${PRODUCTION_VERSION_PING_URL}?t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function loadBundledFallback(
+  win: InstanceType<ElectronModuleLike['BrowserWindow']>,
+  localFallbackUrl: string
+): Promise<void> {
+  const distHtml = resolveResourcePath('client/dist/index.html');
+  if (fs.existsSync(distHtml)) {
+    try {
+      await win.loadFile(distHtml, { query: { view: 'workspace', electron: '1' } });
+      return;
+    } catch {
+      // fall through to embedded http server if file load fails
+    }
+  }
+  await win.loadURL(localFallbackUrl);
+}
+
+async function createMainWindow() {
   electron.Menu.setApplicationMenu(null);
+  await electron.session.defaultSession.clearCache().catch(() => {});
   const winIcon = resolveResourcePath('client/public/icons/icon.ico');
   const win = new electron.BrowserWindow({
     width: 1400,
@@ -169,14 +201,14 @@ function createMainWindow() {
     if (!isAllowedAppNavigation(targetUrl)) event.preventDefault();
   });
 
-  const localFallbackUrl = `http://127.0.0.1:${process.env.PORT}/?view=workspace`;
+  const localFallbackUrl = `http://127.0.0.1:${process.env.PORT}/?view=workspace&electron=1`;
   let fellBackToLocal = false;
   win.webContents.on('did-fail-load', (...args: unknown[]) => {
     const isMainFrame = Boolean(args[4]);
     const validatedUrl = String(args[3] || '');
-    if (isMainFrame && !fellBackToLocal && validatedUrl.startsWith(PRODUCTION_OTA_URL.slice(0, 28))) {
+    if (isMainFrame && !fellBackToLocal && validatedUrl.startsWith('https://pixel-planner-153.web.app')) {
       fellBackToLocal = true;
-      void win.loadURL(localFallbackUrl);
+      void loadBundledFallback(win, localFallbackUrl);
     }
   });
 
@@ -188,15 +220,16 @@ function createMainWindow() {
     return { action: 'deny' };
   });
 
-  const devUrl = process.env.PIXEL_RENDERER_URL || 'http://127.0.0.1:5173/?view=workspace';
-  if (!electron.app.isPackaged && process.env.NODE_ENV === 'development') {
-    void win.loadURL(devUrl.includes('?') ? devUrl : `${devUrl}?view=workspace`);
-  } else if (!offlineLockActive) {
-    void win.loadURL(PRODUCTION_OTA_URL);
-  } else {
-    void win.loadURL(localFallbackUrl);
-  }
   mainWindow = win;
+  const devUrl = process.env.PIXEL_RENDERER_URL || 'http://127.0.0.1:5173/?view=workspace&electron=1';
+  if (!electron.app.isPackaged && process.env.NODE_ENV === 'development') {
+    await win.loadURL(devUrl.includes('?') ? devUrl : `${devUrl}?view=workspace&electron=1`);
+  } else if (!offlineLockActive && (await isProductionWebReachable())) {
+    await win.loadURL(PRODUCTION_OTA_URL);
+  } else {
+    fellBackToLocal = true;
+    await loadBundledFallback(win, localFallbackUrl);
+  }
 }
 
 electron.ipcMain.handle('window:set-titlebar-theme', (_e, isDark) => {
@@ -280,10 +313,10 @@ if (!electron.app.requestSingleInstanceLock()) {
     }
   });
 
-  void electron.app.whenReady().then(() => {
+  void electron.app.whenReady().then(async () => {
     bootEmbeddedServer();
     attachChromiumOfflineFirewall();
-    createMainWindow();
+    await createMainWindow();
     createAppTray(electron, () => mainWindow, () => { isQuitting = true; });
     if (!offlineLockActive && typeof fetch === 'function') {
       void fetch(RENDER_BACKEND_HEALTH_URL, { method: 'GET', signal: AbortSignal.timeout(15000) }).catch(() => {});

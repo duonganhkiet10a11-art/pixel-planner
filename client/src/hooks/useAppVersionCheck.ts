@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 
-export const isElectronApp =
-  typeof window !== 'undefined' &&
-  (Boolean((window as unknown as { electronAPI?: unknown }).electronAPI) ||
+function detectElectronEnv(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('electron') === '1') {
+      window.sessionStorage.setItem('pp_electron_env', '1');
+      return true;
+    }
+    if (window.sessionStorage.getItem('pp_electron_env') === '1') {
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return (
+    Boolean((window as unknown as { electronAPI?: unknown }).electronAPI) ||
     Boolean((window as unknown as { pixelDesktop?: { isDesktop?: boolean } }).pixelDesktop?.isDesktop) ||
-    /Electron/i.test(navigator.userAgent));
+    /Electron/i.test(navigator.userAgent)
+  );
+}
+
+export const isElectronApp = detectElectronEnv();
 
 export interface VersionManifest {
   version: string;
