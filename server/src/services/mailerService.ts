@@ -40,14 +40,26 @@ function parseFromHeader(rawFrom: string): { name: string; email: string } {
 function getSmtpConfig() {
   const user = String(process.env.SMTP_USER || '').trim();
   const pass = String(process.env.SMTP_PASS || '').trim();
-  const explicitHost = String(process.env.SMTP_HOST || '').trim();
-  const host = explicitHost || (user.toLowerCase().endsWith('@gmail.com') ? 'smtp.gmail.com' : '');
-  const port = Number(process.env.SMTP_PORT || (host === 'smtp.gmail.com' ? 465 : 587));
-  const secureRaw = String(process.env.SMTP_SECURE || '').trim().toLowerCase();
-  const secure = secureRaw ? secureRaw === 'true' : port === 465;
-  const from = String(process.env.SMTP_FROM || user || 'Pixel Planner <noreply@pixelplanner.app>').trim();
-  if (!host || !user || !pass) return null;
+  const host = String(process.env.SMTP_HOST || '').trim() || 'smtp.gmail.com';
+  const port = Number(process.env.SMTP_PORT || 465);
+  const secure = Number(process.env.SMTP_PORT || 465) === 465;
+  const from = String(process.env.SMTP_FROM || process.env.MAIL_FROM || user).trim();
+  if (!user || !pass) return null;
   return { host, port, secure, user, pass, from };
+}
+
+export function createSmtpTransporter(smtpCfg: NonNullable<ReturnType<typeof getSmtpConfig>>) {
+  return nodemailer.createTransport({
+    host: smtpCfg.host,
+    port: smtpCfg.port,
+    secure: smtpCfg.secure,
+    requireTLS: !smtpCfg.secure,
+    family: 4,
+    auth: { user: smtpCfg.user, pass: smtpCfg.pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 12000,
+  } as Parameters<typeof nodemailer.createTransport>[0]);
 }
 
 async function sendViaResend(apiKey: string, payload: SendMailPayload): Promise<SendMailResult> {
@@ -137,18 +149,7 @@ export async function sendEmailSafely(payload: SendMailPayload): Promise<SendMai
   const smtpCfg = getSmtpConfig();
   if (smtpCfg) {
     try {
-      const transporter = nodemailer.createTransport({
-        host: smtpCfg.host,
-        port: smtpCfg.port,
-        secure: smtpCfg.secure,
-        requireTLS: !smtpCfg.secure,
-        family: 4,
-        auth: { user: smtpCfg.user, pass: smtpCfg.pass },
-        connectionTimeout: 9000,
-        greetingTimeout: 9000,
-        socketTimeout: 12000,
-      } as Parameters<typeof nodemailer.createTransport>[0]);
-
+      const transporter = createSmtpTransporter(smtpCfg);
       const info = await transporter.sendMail({
         from: smtpCfg.from,
         to: payload.to,
@@ -170,15 +171,11 @@ export async function sendEmailSafely(payload: SendMailPayload): Promise<SendMai
   if (errors.length > 0) {
     return { sent: false, mode: 'failed', code: 'EMAIL_DELIVERY_FAILED', error: errors.join(' | ') };
   }
-  if (process.env.ALLOW_DEV_MAIL_FALLBACK === 'true') {
-    console.info(`[mailer-dev-fallback] To=${payload.to} | Subject="${payload.subject}"`);
-    return { sent: true, mode: 'dev-fallback' };
-  }
-  console.warn(`[mailer] No mail transport configured (RESEND_API_KEY / BREVO_API_KEY / SMTP_USER+SMTP_PASS) for To=${payload.to}`);
+  console.warn(`[mailer] Missing SMTP_USER or SMTP_PASS on server for To=${payload.to}`);
   return {
     sent: false,
     mode: 'unconfigured',
     code: 'EMAIL_SERVICE_UNCONFIGURED',
-    error: 'Máy chủ chưa cấu hình RESEND_API_KEY, BREVO_API_KEY hoặc SMTP_USER/SMTP_PASS trên Render.',
+    error: 'Thiếu cấu hình SMTP_USER hoặc SMTP_PASS trên Render.',
   };
 }
