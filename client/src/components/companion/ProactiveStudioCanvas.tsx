@@ -3,12 +3,16 @@ import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy } from '../../i18n/panelsCopy';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
 import { isCrossMidnightShift } from '../../utils/timeScheduleUtils';
+import type { PlanTier } from '../../types/models';
+import { FeatureLockTag } from '../billing/PlanTierBadge';
 
 interface ProactiveStudioCanvasProps {
   userDisplayName: string;
   workStartHour: string;
   workEndHour: string;
   disabled?: boolean;
+  canWebScan?: boolean;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onTriggerCard: (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => void;
 }
 
@@ -24,6 +28,8 @@ export function ProactiveStudioCanvas({
   workStartHour,
   workEndHour,
   disabled = false,
+  canWebScan = true,
+  onOpenPlanUpgrade,
   onTriggerCard,
 }: ProactiveStudioCanvasProps) {
   const { lang } = useTranslation();
@@ -58,13 +64,20 @@ export function ProactiveStudioCanvas({
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {ext.cards.map((card) => {
           const Icon = CARD_ICONS[card.id];
+          const lockedPro = card.id === 'audit' && !canWebScan;
           return (
             <button
               key={card.id}
               type="button"
               disabled={disabled}
               data-attr={`studio-action-${card.id}`}
-              onClick={() => onTriggerCard(card.id, card.id === 'schedule' ? schedulePrompt : undefined)}
+              onClick={() => {
+                if (lockedPro && onOpenPlanUpgrade) {
+                  onOpenPlanUpgrade('PRO');
+                  return;
+                }
+                onTriggerCard(card.id, card.id === 'schedule' ? schedulePrompt : undefined);
+              }}
               className="group flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#D96B38] hover:shadow-[0_10px_24px_-12px_rgba(217,107,56,0.28)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <div className="space-y-1.5">
@@ -72,9 +85,12 @@ export function ProactiveStudioCanvas({
                   <span className="font-mono-num text-[9px] font-bold uppercase tracking-[0.1em] text-[#D96B38]">
                     {card.badge}
                   </span>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#D96B38]/12 text-[#D96B38] transition-colors group-hover:bg-[#D96B38] group-hover:text-white">
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.85} />
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {lockedPro && <FeatureLockTag requiredPlan="PRO" />}
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#D96B38]/12 text-[#D96B38] transition-colors group-hover:bg-[#D96B38] group-hover:text-white">
+                      <Icon className="h-3.5 w-3.5" strokeWidth={1.85} />
+                    </span>
+                  </div>
                 </div>
                 <div className="text-xs font-bold leading-snug text-[var(--text-primary)]">
                   {card.title}

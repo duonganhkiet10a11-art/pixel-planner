@@ -32,6 +32,8 @@ export function ChatInputForm({
   autoFocusSignal = 0,
   prefillDraft = null,
   prefillSeq = 0,
+  canWebScan = true,
+  onOpenPlanUpgrade,
 }: {
   companionName: string;
   disabled: boolean;
@@ -52,6 +54,8 @@ export function ChatInputForm({
   autoFocusSignal?: number;
   prefillDraft?: string | null;
   prefillSeq?: number;
+  canWebScan?: boolean;
+  onOpenPlanUpgrade?: (plan?: 'FREE' | 'PRO' | 'ULTRA_PRO') => void;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -267,8 +271,13 @@ export function ChatInputForm({
         <SlashCommandMenu
           query={draft}
           selectedIndex={slashIndex}
+          canWebScan={canWebScan}
           onHoverIndex={setSlashIndex}
           onSelect={applySlashCommand}
+          onRequestUpgradePro={() => {
+            setSlashDismissed(true);
+            onOpenPlanUpgrade?.('PRO');
+          }}
         />
       )}
       <input

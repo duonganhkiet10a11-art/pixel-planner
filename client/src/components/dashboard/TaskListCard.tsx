@@ -12,7 +12,7 @@ import { SortableContext, arrayMove, verticalListSortingStrategy } from '@dnd-ki
 import { motion } from 'framer-motion';
 import { Sparkles, Star } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
-import type { BreakPreference, EnergyPeak, Profession, Task, UserSetting } from '../../types/models';
+import type { BreakPreference, EnergyPeak, PlanTier, Profession, Task, UserSetting } from '../../types/models';
 import { areSamplesDismissed, buildSampleTasks, dismissSampleTasks } from '../../utils/sampleTasks';
 import { addDaysToDate, isCrossMidnightShift, parseMinutes } from '../../utils/timeScheduleUtils';
 import { BentoCard } from '../ui';
@@ -42,6 +42,11 @@ interface TaskListCardProps {
   viewMode?: ScheduleViewMode;
   onChangeViewMode?: (mode: ScheduleViewMode) => void;
   highlightedTaskIds?: string[];
+  canMultiDayAutoSchedule?: boolean;
+  canExportReport?: boolean;
+  onMultiDayAutoSchedule?: () => void;
+  onExportReport?: () => void;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onFocusTask?: (task: Task) => void;
   onQuickCreateDate?: (date: string) => void;
   onOpenBrainDump?: () => void;
@@ -73,6 +78,11 @@ export const TaskListCard = memo(function TaskListCard({
   viewMode: controlledViewMode,
   onChangeViewMode,
   highlightedTaskIds = [],
+  canMultiDayAutoSchedule = false,
+  canExportReport = false,
+  onMultiDayAutoSchedule,
+  onExportReport,
+  onOpenPlanUpgrade,
   onFocusTask,
   onQuickCreateDate,
   onOpenBrainDump,
@@ -217,6 +227,11 @@ export const TaskListCard = memo(function TaskListCard({
           todayDate={defaultDate}
           isSampleMode={isSampleMode}
           tasksToExport={scopedTasks.length > 0 ? scopedTasks : effectiveTasks}
+          canMultiDayAutoSchedule={canMultiDayAutoSchedule}
+          canExportReport={canExportReport}
+          onMultiDayAutoSchedule={onMultiDayAutoSchedule}
+          onExportReport={onExportReport}
+          onOpenPlanUpgrade={onOpenPlanUpgrade}
           onShiftDate={(d) => setSelectedDate((cur) => addDaysToDate(cur, d))}
           onResetToday={() => setSelectedDate(defaultDate)}
           onAddTask={() => onQuickCreateDate?.(selectedDate)}

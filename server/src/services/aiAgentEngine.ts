@@ -68,6 +68,7 @@ export interface AgentRunOptions {
   voiceMode?: boolean;
   attachmentContext?: string;
   attachmentName?: string;
+  aiModelTier?: 'standard' | 'pro' | 'ultra_deep';
   ownerUid?: string;
   signal?: AbortSignal;
   onDelta?: (chunk: string) => void;
@@ -378,7 +379,7 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
   pushDoneStep('memory_lookup', tMem, ragRes.hits.length > 0 ? `${ragRes.hits.length} RAG hits` : `${opts.recentMessages.length} msgs`);
   const combinedMetas: WebSourceMeta[] = [...webSources.map(({ url, domain, title, via, snippet }) => ({ url, domain, title, via, snippet })), ...ragRes.sourceMetas];
   const sourceMetas = combinedMetas.length > 0 ? combinedMetas : undefined;
-  const hasRichContext = hasAttachment || webSources.length > 0 || ragRes.hits.length > 0;
+  const hasRichContext = hasAttachment || webSources.length > 0 || ragRes.hits.length > 0 || opts.aiModelTier === 'ultra_deep';
 
   let { localAiModel: localModel, localAiUrl: localUrl } = opts;
   if ((opts.aiProvider === 'ollama' || opts.localOnlyLock) && (!localModel || localModel === 'auto')) {

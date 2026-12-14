@@ -6,7 +6,8 @@ import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
 import { isCrossMidnightShift } from '../../utils/timeScheduleUtils';
 import { BrandLogo } from '../common/BrandLogo';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
-import type { PastelTheme } from '../../types/models';
+import { PlanTierBadge } from '../billing/PlanTierBadge';
+import type { PastelTheme, PlanTier } from '../../types/models';
 import { AuthHeaderControl } from './AuthHeaderControl';
 
 export type DashboardTab = 'today' | 'calendar' | 'settings';
@@ -29,6 +30,8 @@ interface LuxuryHeaderProps {
   workStartHour?: string;
   workEndHour?: string;
   localOnlyLock?: boolean;
+  currentPlan?: PlanTier;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onOpenOnboarding?: () => void;
   onOpenLanding?: () => void;
   onOpenDailyRitual?: () => void;
@@ -44,6 +47,8 @@ export function LuxuryHeader({
   userDisplayName,
   workStartHour = '09:00',
   workEndHour = '18:00',
+  currentPlan = 'FREE',
+  onOpenPlanUpgrade,
   onOpenDailyRitual,
 }: LuxuryHeaderProps) {
   const { lang, t, fmt } = useTranslation();
@@ -148,6 +153,13 @@ export function LuxuryHeader({
               <MoonStar className="h-3.5 w-3.5 text-[var(--accent-primary)]" strokeWidth={1.8} />
               <span>{t.workspace.nav.shiftSummary}</span>
             </button>
+          )}
+
+          {onOpenPlanUpgrade && (
+            <PlanTierBadge
+              plan={currentPlan}
+              onClick={() => onOpenPlanUpgrade(currentPlan === 'FREE' ? 'PRO' : currentPlan)}
+            />
           )}
 
           <AuthHeaderControl compact personaName={userDisplayName} personaSubtitle={personaSubtitle} />

@@ -239,3 +239,71 @@ export interface AccountSecurityStatus {
   sessionVersion: number;
   sessions: AuthSessionItem[];
 }
+
+export type PlanTier = 'FREE' | 'PRO' | 'ULTRA_PRO';
+export type BillingCycle = 'MONTHLY' | 'YEARLY';
+export type PaymentMethod = 'VIETQR' | 'DEMO_INSTANT';
+
+export interface PlanEntitlements {
+  dailyAiLimit: number | null;
+  aiModelTier: 'standard' | 'pro' | 'ultra_deep';
+  maxActiveTasks: number | null;
+  canWebScan: boolean;
+  canMultiDayAutoSchedule: boolean;
+  canAdvancedAnalytics: boolean;
+  canExportReport: boolean;
+  maxDevices: number | null;
+}
+
+export interface PlanCatalogItem {
+  id: PlanTier;
+  name: string;
+  badge: string | null;
+  monthlyVnd: number;
+  yearlyVnd: number;
+  entitlements: PlanEntitlements;
+  unlockedLabelsVi: string[];
+}
+
+export interface BillingSummary {
+  currentPlan: PlanTier;
+  planCycle: BillingCycle | null;
+  planExpiresAt: string | null;
+  usedToday: number;
+  dailyAiLimit: number | null;
+  entitlements: PlanEntitlements;
+  plans: PlanCatalogItem[];
+}
+
+export interface BillingTransactionItem {
+  id: string;
+  orderCode: string;
+  plan: PlanTier;
+  billingCycle: BillingCycle;
+  amountVnd: number;
+  paymentMethod: PaymentMethod;
+  status: string;
+  paidAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface PaymentReceipt {
+  orderCode: string;
+  plan: PlanTier;
+  planName: string;
+  billingCycle: BillingCycle;
+  amountVnd: number;
+  paymentMethod: PaymentMethod;
+  status: string;
+  paidAt: string;
+  expiresAt: string;
+  unlockedFeatures: string[];
+  emailSent?: boolean;
+}
+
+export type PlanGateErrorCode =
+  | 'PLAN_LIMIT_REACHED'
+  | 'TASK_LIMIT_REACHED'
+  | 'FEATURE_REQUIRES_PRO'
+  | 'FEATURE_REQUIRES_ULTRA';

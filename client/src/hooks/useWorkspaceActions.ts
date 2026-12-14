@@ -2,7 +2,7 @@
 import { apiFetch } from '../lib/api';
 import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { applyThemeToDocument } from '../styles/themes';
-import type { ChatMessage, Task, UserSetting } from '../types/models';
+import type { ChatMessage, PlanGateErrorCode, PlanTier, Task, UserSetting } from '../types/models';
 import type { AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
@@ -42,6 +42,9 @@ interface WorkspaceActionsParams {
   onCelebrate: () => void;
   onExpandChat: () => void;
   onSessionActivity?: (sessionId?: string | null) => void;
+  currentPlan?: PlanTier;
+  onPlanGateError?: (code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => void;
+  onBillingUsed?: () => void;
 }
 
 export function useWorkspaceActions({
@@ -61,6 +64,9 @@ export function useWorkspaceActions({
   onCelebrate,
   onExpandChat,
   onSessionActivity,
+  currentPlan = 'FREE',
+  onPlanGateError,
+  onBillingUsed,
 }: WorkspaceActionsParams) {
   const applyEffectsRef = useRef<(applied: AppliedActionsSummary) => Promise<void>>(async () => {});
 
@@ -80,6 +86,9 @@ export function useWorkspaceActions({
     onExpandChat,
     onSessionActivity,
     onApplyServerEffects: (applied) => applyEffectsRef.current(applied),
+    currentPlan,
+    onPlanGateError,
+    onBillingUsed,
   });
 
   const triggerSuccessSound = useCallback(
@@ -195,11 +204,15 @@ export function useWorkspaceActions({
       });
       if (!res.ok) {
         if (res.status >= 400 && res.status < 500) {
+          const errBody = (await res.json().catch(() => ({}))) as { code?: string; error?: string; requiredPlan?: PlanTier };
           setTasks((prev) => {
             const rolled = prev.filter((t) => t.id !== tempId);
             writeOfflineTasksCache(rolled);
             return rolled;
           });
+          if (errBody.code === 'TASK_LIMIT_REACHED' || errBody.code === 'PLAN_LIMIT_REACHED') {
+            onPlanGateError?.(errBody.code, errBody.error || 'Đã đạt giới hạn gói hiện tại.', errBody.requiredPlan);
+          }
           return;
         }
         throw new Error('offline-fallback');

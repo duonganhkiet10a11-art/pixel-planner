@@ -197,3 +197,33 @@ model EmailOtpCode {
 
   @@index([email, purpose])
 }
+
+model User {
+  id            String               @id
+  email         String?
+  plan          String               @default("FREE")
+  planCycle     String?
+  planExpiresAt DateTime?
+  aiUsageDate   String?
+  aiUsageCount  Int                  @default(0)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  transactions  BillingTransaction[]
+}
+
+model BillingTransaction {
+  id            String    @id @default(uuid())
+  orderCode     String    @unique
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan          String
+  billingCycle  String
+  amountVnd     Int
+  paymentMethod String
+  status        String    @default("PENDING")
+  paidAt        DateTime?
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}

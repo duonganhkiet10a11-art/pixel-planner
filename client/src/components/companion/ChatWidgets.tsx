@@ -3,7 +3,7 @@ import { ArrowDown, Check, CheckCircle2, Clock, Copy, Lock, LogIn, Pencil, Refre
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
-import type { ChatMessage, ExecutionStepItem } from '../../types/models';
+import type { ChatMessage, ExecutionStepItem, PlanTier } from '../../types/models';
 import { getOutboxSyncState, OUTBOX_CHANGE_EVENT, OUTBOX_SYNCED_EVENT } from '../../utils/offlineOutbox';
 import { AiThinkingTimeline } from './AiThinkingTimeline';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
@@ -42,6 +42,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   receiptKey = '',
   guestLimitReached = false,
   onOpenAuthForLimit,
+  canWebScan = true,
+  onOpenPlanUpgrade,
 }: {
   messages: ChatMessage[];
   streamingText?: string;
@@ -67,6 +69,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   receiptKey?: string;
   guestLimitReached?: boolean;
   onOpenAuthForLimit?: () => void;
+  canWebScan?: boolean;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -140,6 +144,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               workStartHour={workStartHour}
               workEndHour={workEndHour}
               disabled={disabled}
+              canWebScan={canWebScan}
+              onOpenPlanUpgrade={onOpenPlanUpgrade}
               onTriggerCard={onTriggerStudioCard}
             />
           </div>

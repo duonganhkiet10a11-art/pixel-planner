@@ -133,7 +133,10 @@ export async function consumeAgentSseStream(
           sources: Array.isArray(payload.sources) ? (payload.sources as WebSourceMeta[]) : undefined,
         });
       } else if (eventName === 'error' && typeof payload.error === 'string') {
-        throw new Error(payload.error);
+        const err = new Error(payload.error) as Error & { code?: string; requiredPlan?: string };
+        if (typeof payload.code === 'string') err.code = payload.code;
+        if (typeof payload.requiredPlan === 'string') err.requiredPlan = payload.requiredPlan;
+        throw err;
       }
     } catch (err) {
       if (eventName === 'error') throw err;

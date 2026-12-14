@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarPlus, Cloud, Compass, Sparkles, UploadCloud, User, Zap } from 'lucide-react';
+import { CalendarPlus, Cloud, Compass, Lock, Sparkles, UploadCloud, User, X, Zap } from 'lucide-react';
 import { useTranslation } from '../i18n/I18nContext';
+import { getBillingCopy } from '../i18n/billingCopy';
 import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
 import { useChatAttachment } from '../hooks/useChatAttachment';
 import { useLocalVoice } from '../hooks/useLocalVoice';
+import type { PlanGateNotice } from '../hooks/useBilling';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import type {
-  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, Profession,
+  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, PlanTier, Profession,
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
@@ -31,6 +33,10 @@ interface CompanionChatCardProps {
   guestLimitReached?: boolean;
   prefillDraft?: string | null;
   prefillSeq?: number;
+  canWebScan?: boolean;
+  planGateNotice?: PlanGateNotice | null;
+  onDismissGateNotice?: () => void;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onOpenAuthForLimit?: () => void;
   onOpenLiveVoice?: () => void;
   onTriggerStudioCard?: (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => void;
@@ -59,6 +65,10 @@ export function CompanionChatCard({
   guestLimitReached = false,
   prefillDraft = null,
   prefillSeq = 0,
+  canWebScan = true,
+  planGateNotice = null,
+  onDismissGateNotice,
+  onOpenPlanUpgrade,
   onOpenAuthForLimit,
   onOpenLiveVoice, onTriggerStudioCard,
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
@@ -68,6 +78,7 @@ export function CompanionChatCard({
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
   const offCopy = getStudioExtensionCopy(lang).offline;
+  const billingCopy = getBillingCopy(lang);
   const [isChatTyping, setIsChatTyping] = useState(false);
   const [showChipsOverride, setShowChipsOverride] = useState(false);
   const [historyDesktopOpen, setHistoryDesktopOpen] = useState(false);
@@ -169,7 +180,42 @@ export function CompanionChatCard({
     onSubmitText: sendText,
     prefillDraft,
     prefillSeq,
+    canWebScan,
+    onOpenPlanUpgrade,
   };
+
+  const renderPlanGateBanner = () =>
+    planGateNotice ? (
+      <div
+        data-testid="plan-gate-banner"
+        className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#C85A28]/40 bg-[#FAF7F2] px-3.5 py-2.5 text-xs shadow-xs dark:border-[#C85A28]/45 dark:bg-[#1C1917]"
+      >
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C85A28]" strokeWidth={1.75} />
+          <span className="leading-relaxed text-[var(--text-primary)]">{planGateNotice.message}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            data-attr="plan-gate-upgrade-btn"
+            onClick={() => onOpenPlanUpgrade?.(planGateNotice.requiredPlan)}
+            className="cursor-pointer rounded-xl bg-[#C85A28] px-3 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#B24E20]"
+          >
+            {billingCopy.touchpoints.gateActionBtn}
+          </button>
+          {onDismissGateNotice && (
+            <button
+              type="button"
+              onClick={onDismissGateNotice}
+              aria-label="Đóng thông báo"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-surface)]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+      </div>
+    ) : null;
 
   const handleStudioCardClick = (cardId: 'schedule' | 'disk' | 'audit', autoPrompt?: string) => {
     if (cardId === 'schedule' && autoPrompt) {
@@ -312,8 +358,12 @@ export function CompanionChatCard({
                   workStartHour={workStartHour}
                   workEndHour={workEndHour}
                   disabled={isAgentExecuting}
+                  canWebScan={canWebScan}
+                  onOpenPlanUpgrade={onOpenPlanUpgrade}
                   onTriggerCard={handleStudioCardClick}
                 />
+
+                {renderPlanGateBanner() && <div className="w-full max-w-2xl">{renderPlanGateBanner()}</div>}
 
                 <div className="w-full max-w-2xl">
                   <ChatInputForm {...composerProps} variant="centered-pill" />
@@ -365,6 +415,8 @@ export function CompanionChatCard({
                   onToggleSpeak={(id, text) => speak(text, id)}
                   guestLimitReached={guestLimitReached}
                   onOpenAuthForLimit={onOpenAuthForLimit}
+                  canWebScan={canWebScan}
+                  onOpenPlanUpgrade={onOpenPlanUpgrade}
                 />
               </div>
             </>
@@ -394,11 +446,14 @@ export function CompanionChatCard({
               onToggleSpeak={(id, text) => speak(text, id)}
               guestLimitReached={guestLimitReached}
               onOpenAuthForLimit={onOpenAuthForLimit}
+              canWebScan={canWebScan}
+              onOpenPlanUpgrade={onOpenPlanUpgrade}
             />
           )}
 
           {/* Bottom Composer (pinned on mobile always, pinned on desktop when chat has messages) */}
           <div className={`${isEmptyStage ? 'lg:hidden' : ''} shrink-0 space-y-2 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:border-t lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:pb-0`}>
+            {renderPlanGateBanner()}
             <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} onViewSchedule={onViewSchedule} />
 
             {showChips ? (

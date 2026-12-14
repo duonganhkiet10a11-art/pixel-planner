@@ -20,9 +20,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
-import type { ChatSession, PastelTheme } from '../../types/models';
+import { getBillingCopy } from '../../i18n/billingCopy';
+import type { ChatSession, PastelTheme, PlanTier } from '../../types/models';
 import { BrandLogo } from '../common/BrandLogo';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
+import { PlanTierBadge } from '../billing/PlanTierBadge';
 import { AuthHeaderControl } from './AuthHeaderControl';
 import type { DesktopToolModalTab } from './DesktopNavRail';
 
@@ -45,6 +47,8 @@ interface MobileNavDrawerProps {
   userDisplayName?: string;
   userPhotoUrl?: string | null;
   accountTierLabel?: string;
+  currentPlan?: PlanTier;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onCreateSession: () => Promise<void>;
   onSelectSession: (id: string) => Promise<void>;
   onRenameSession: (id: string, title: string) => Promise<void>;
@@ -68,12 +72,15 @@ export function MobileNavDrawer({
   userDisplayName = 'Bạn',
   userPhotoUrl = null,
   accountTierLabel = 'Local Mode',
+  currentPlan = 'FREE',
+  onOpenPlanUpgrade,
   onCreateSession,
   onSelectSession,
   onRenameSession,
   onDeleteSession,
 }: MobileNavDrawerProps) {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
+  const billingCopy = getBillingCopy(lang);
   const [search, setSearch] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
@@ -312,8 +319,38 @@ export function MobileNavDrawer({
               </div>
             </div>
 
-            {/* Bottom Controls: Gemini Profile Card + Theme + Quick Settings Gear */}
+            {/* Bottom Controls: Plan Upgrade Card + Profile Card + Theme */}
             <div className="mt-2 space-y-2 border-t border-[var(--border-hairline)] pt-3">
+              {onOpenPlanUpgrade && (
+                <button
+                  type="button"
+                  data-attr="drawer-upgrade-card"
+                  onClick={() => {
+                    onClose();
+                    onOpenPlanUpgrade(currentPlan === 'FREE' ? 'PRO' : currentPlan);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border border-[#C85A28]/35 bg-[#C85A28]/10 px-3 py-2 text-left transition-colors hover:bg-[#C85A28]/15"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-[#C85A28]">
+                      {currentPlan === 'FREE'
+                        ? billingCopy.touchpoints.upgradeTitle
+                        : billingCopy.tierNames[currentPlan]}
+                    </div>
+                    <div className="truncate text-[10px] text-[var(--text-muted)]">
+                      {currentPlan === 'FREE'
+                        ? billingCopy.touchpoints.upgradeSub
+                        : billingCopy.touchpoints.activeStatusSub}
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-[#C85A28] px-2.5 py-1 text-[10px] font-bold text-white">
+                    {currentPlan === 'FREE'
+                      ? billingCopy.touchpoints.upgradeCta
+                      : billingCopy.touchpoints.managePlan}
+                  </span>
+                </button>
+              )}
+
               <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--accent-primary)] text-xs font-bold text-[var(--accent-contrast)]">
@@ -324,7 +361,17 @@ export function MobileNavDrawer({
                     )}
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-[var(--text-primary)]">{userDisplayName}</div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{userDisplayName}</span>
+                      <PlanTierBadge
+                        plan={currentPlan}
+                        compact
+                        onClick={() => {
+                          onClose();
+                          onOpenPlanUpgrade?.(currentPlan === 'FREE' ? 'PRO' : currentPlan);
+                        }}
+                      />
+                    </div>
                     <div className="truncate text-[10px] font-medium text-[var(--accent-primary)]">{accountTierLabel}</div>
                   </div>
                 </div>

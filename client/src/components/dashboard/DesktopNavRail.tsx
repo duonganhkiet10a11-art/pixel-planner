@@ -6,7 +6,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
+import { getBillingCopy } from '../../i18n/billingCopy';
+import type { PlanTier } from '../../types/models';
 import { BrandLogo } from '../common/BrandLogo';
+import { PlanTierBadge } from '../billing/PlanTierBadge';
 
 export type DesktopWorkspaceView = 'ai' | 'today' | 'calendar' | 'settings';
 export type DesktopToolModalTab = 'disk' | 'audit' | 'notifications' | null;
@@ -15,6 +18,8 @@ interface DesktopNavRailProps {
   activeView: DesktopWorkspaceView;
   activeTool?: DesktopToolModalTab;
   sidebarOpen: boolean;
+  currentPlan?: PlanTier;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onSelectView: (view: DesktopWorkspaceView) => void;
   onToggleSidebar: () => void;
   onOpenTool: (tool: Exclude<DesktopToolModalTab, null>) => void;
@@ -24,11 +29,14 @@ export function DesktopNavRail({
   activeView,
   activeTool = null,
   sidebarOpen,
+  currentPlan = 'FREE',
+  onOpenPlanUpgrade,
   onSelectView,
   onToggleSidebar,
   onOpenTool,
 }: DesktopNavRailProps) {
-  const { t } = useTranslation();
+  const { lang, t } = useTranslation();
+  const billingCopy = getBillingCopy(lang);
 
   const navItems: {
     id: string;
@@ -137,6 +145,27 @@ export function DesktopNavRail({
           </button>
         ))}
       </div>
+
+      {onOpenPlanUpgrade && (
+        <div className="mt-auto flex w-full flex-col items-center gap-1.5 px-1 pt-2">
+          <PlanTierBadge
+            plan={currentPlan}
+            compact
+            onClick={() => onOpenPlanUpgrade(currentPlan === 'FREE' ? 'PRO' : currentPlan)}
+          />
+          {currentPlan === 'FREE' && (
+            <button
+              type="button"
+              data-attr="rail-upgrade-cta"
+              title={billingCopy.touchpoints.upgradeTitle}
+              onClick={() => onOpenPlanUpgrade('PRO')}
+              className="w-full cursor-pointer rounded-xl border border-[#C85A28]/40 bg-[#C85A28]/10 px-0.5 py-1 text-center text-[8.5px] font-bold tracking-tight text-[#C85A28] transition-colors hover:bg-[#C85A28] hover:text-white"
+            >
+              {lang === 'ja' ? 'Proへ' : lang === 'en' ? 'Go Pro' : 'Lên Pro'}
+            </button>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

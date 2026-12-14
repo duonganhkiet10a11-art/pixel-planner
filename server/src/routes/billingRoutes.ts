@@ -1,0 +1,115 @@
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { z } from 'zod';
+import { prisma, getVietnamToday } from '../lib/prisma';
+import { resolveOwnerUid } from '../lib/requestAuth';
+import { assertReportExportAllowed, PlanGuardError } from '../middlewares/planGuard';
+import {
+  confirmCheckoutOrder,
+  createCheckoutOrder,
+  getBillingSummary,
+  listBillingHistory,
+  resolveBillingUserId,
+} from '../services/subscriptionService';
+
+export const billingRouter = Router();
+
+const checkoutSchema = z.object({
+  plan: z.enum(['PRO', 'ULTRA_PRO']),
+  billingCycle: z.enum(['MONTHLY', 'YEARLY']),
+  paymentMethod: z.enum(['VIETQR', 'DEMO_INSTANT']).default('DEMO_INSTANT'),
+});
+
+// GET /api/billing/plans
+billingRouter.get('/plans', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = resolveBillingUserId(req);
+    const summary = await getBillingSummary(userId, req.verifiedEmail);
+    res.json(summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/billing/checkout
+billingRouter.post('/checkout', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = checkoutSchema.parse(req.body ?? {});
+    const userId = resolveBillingUserId(req);
+    const created = await createCheckoutOrder({
+      userId,
+      email: req.verifiedEmail,
+      plan: parsed.plan,
+      billingCycle: parsed.billingCycle,
+      paymentMethod: parsed.paymentMethod,
+    });
+    res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/billing/confirm/:orderCode
+billingRouter.post('/confirm/:orderCode', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = resolveBillingUserId(req);
+    const orderCode = String(req.params.orderCode || '').trim();
+    const result = await confirmCheckoutOrder({
+      userId,
+      orderCode,
+      email: req.verifiedEmail,
+    });
+    if (!result) {
+      res.status(404).json({ error: 'Không tìm thấy đơn thanh toán hợp lệ.' });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/billing/history
+billingRouter.get('/history', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = resolveBillingUserId(req);
+    const transactions = await listBillingHistory(userId);
+    res.json({ transactions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/billing/export-report — Ultra Pro progress report (CSV)
+billingRouter.get('/export-report', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    await assertReportExportAllowed(req);
+    const ownerUid = resolveOwnerUid(req);
+    const tasks = await prisma.task.findMany({
+      where: { ownerUid },
+      orderBy: [{ dueDate: 'asc' }, { dueTime: 'asc' }],
+    });
+    const header = 'Date,Time,Title,Category,Priority,Status';
+    const escapeCsv = (val: string) => `"${val.replace(/"/g, '""')}"`;
+    const rows = tasks.map((t) =>
+      [
+        t.dueDate,
+        t.dueTime || '--:--',
+        escapeCsv(t.title),
+        t.category,
+        t.priority,
+        t.isCompleted ? 'DONE' : 'PENDING',
+      ].join(',')
+    );
+    const csv = `\uFEFF${[header, ...rows].join('\n')}`;
+    const today = getVietnamToday();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="pixel-planner-report-${today}.csv"`);
+    res.send(csv);
+  } catch (err) {
+    if (err instanceof PlanGuardError) {
+      res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+      return;
+    }
+    next(err);
+  }
+});

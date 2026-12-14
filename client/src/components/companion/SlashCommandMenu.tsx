@@ -1,12 +1,15 @@
 import { CalendarClock, FolderKanban, Globe, MoonStar, Sparkles, Timer } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { getStudioExtensionCopy, type SlashCommandDef } from '../../i18n/studioExtensionCopy';
+import { FeatureLockTag } from '../billing/PlanTierBadge';
 
 interface SlashCommandMenuProps {
   query: string;
   selectedIndex: number;
+  canWebScan?: boolean;
   onSelect: (item: SlashCommandDef) => void;
   onHoverIndex: (index: number) => void;
+  onRequestUpgradePro?: () => void;
 }
 
 const SLASH_ICONS: Record<SlashCommandDef['command'], typeof CalendarClock> = {
@@ -33,8 +36,10 @@ export function filterSlashCommands(query: string, commands: SlashCommandDef[]):
 export function SlashCommandMenu({
   query,
   selectedIndex,
+  canWebScan = true,
   onSelect,
   onHoverIndex,
+  onRequestUpgradePro,
 }: SlashCommandMenuProps) {
   const { lang } = useTranslation();
   const sCopy = getStudioExtensionCopy(lang).slashMenu;
@@ -58,6 +63,7 @@ export function SlashCommandMenu({
         {items.map((item, idx) => {
           const Icon = SLASH_ICONS[item.command];
           const active = idx === safeIndex;
+          const lockedPro = item.command === '/quetweb' && !canWebScan;
           return (
             <button
               key={item.command}
@@ -68,6 +74,10 @@ export function SlashCommandMenu({
               onMouseEnter={() => onHoverIndex(idx)}
               onMouseDown={(e) => {
                 e.preventDefault();
+                if (lockedPro && onRequestUpgradePro) {
+                  onRequestUpgradePro();
+                  return;
+                }
                 onSelect(item);
               }}
               className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
@@ -89,6 +99,7 @@ export function SlashCommandMenu({
                     {item.command}
                   </code>
                   <span className="truncate text-xs font-semibold">{item.title}</span>
+                  {lockedPro && <FeatureLockTag requiredPlan="PRO" />}
                 </span>
                 <span className={`block truncate text-[11px] ${active ? 'text-white/85' : 'text-[var(--text-muted)]'}`}>
                   {item.description}

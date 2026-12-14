@@ -5,6 +5,7 @@ import { BrandLogo } from '../components/common/BrandLogo';
 import { InAppNudgeToast } from '../components/common/InAppNudgeToast';
 import { useAuth } from '../contexts/AuthContext';
 import { useAppVersionCheck } from '../hooks/useAppVersionCheck';
+import { useBilling } from '../hooks/useBilling';
 import { getStoredSessionId, useChatSessions } from '../hooks/useChatSessions';
 import { useFirestoreSync } from '../hooks/useFirestoreSync';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
@@ -15,6 +16,7 @@ import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useTranslation } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
+import { apiFetch } from '../lib/api';
 import type { AgentReceipt, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
@@ -48,6 +50,10 @@ import { MobileFloatingAiBar } from '../components/dashboard/MobileWorkspaceNav'
 import { TaskListCard } from '../components/dashboard/TaskListCard';
 import type { ScheduleViewMode } from '../components/dashboard/TaskListToolbar';
 import { WorkspaceToolsModal } from '../components/dashboard/WorkspaceToolsModal';
+import { PlanUpgradeModal } from '../components/billing/PlanUpgradeModal';
+import { CheckoutModal } from '../components/billing/CheckoutModal';
+import { PaymentSuccessModal } from '../components/billing/PaymentSuccessModal';
+import { BillingHistoryModal } from '../components/billing/BillingHistoryModal';
 
 const CalendarView = lazy(() => import('./CalendarView').then((m) => ({ default: m.CalendarView })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
@@ -152,6 +158,30 @@ export function Dashboard() {
   useEffect(() => { soundManager.configure({ enabled: activeSettings.sfxEnabled, volume: activeSettings.sfxVolume }); }, [activeSettings.sfxEnabled, activeSettings.sfxVolume]);
 
   const {
+    summary: billingSummary,
+    currentPlan,
+    entitlements,
+    upgradeModalOpen,
+    setUpgradeModalOpen,
+    preselectedPlan,
+    checkoutTarget,
+    setCheckoutTarget,
+    successReceipt,
+    setSuccessReceipt,
+    historyOpen,
+    setHistoryOpen,
+    transactions: billingTransactions,
+    gateNotice,
+    setGateNotice,
+    refreshBilling,
+    openUpgradeModal,
+    startCheckout,
+    confirmPayment,
+    loadHistory,
+    triggerGateError,
+  } = useBilling(user?.uid ?? (isAuthInitializing ? 'init' : 'guest'));
+
+  const {
     isAgentExecuting, localFallbackMode, setLocalFallbackMode, guestLimitReached, setGuestLimitReached, prefillDraft, prefillSeq, requestPrefillDraft, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
@@ -161,6 +191,9 @@ export function Dashboard() {
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
     onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
     onSessionActivity: (sid) => { if (sid && sid !== activeSessionId) setActiveSessionId(sid); void chatSessions.refreshSessions(false); },
+    currentPlan,
+    onPlanGateError: triggerGateError,
+    onBillingUsed: () => void refreshBilling(),
   });
   receiptRestoreRef.current = setLatestReceipt;
 
@@ -284,7 +317,13 @@ export function Dashboard() {
 
   const pendingCount = activeTasks.filter((t) => !t.isCompleted).length;
   const userDisplayName = activeSettings.displayName?.trim() || user?.displayName?.trim() || user?.email?.split('@')[0] || 'Bạn';
-  const accountTierLabel = Boolean(activeSettings.localOnlyLock) ? 'Local Mode' : user ? 'Executive Pro' : 'Local Mode';
+  const accountTierLabel = Boolean(activeSettings.localOnlyLock)
+    ? 'Local Mode'
+    : currentPlan === 'ULTRA_PRO'
+      ? 'Ultra Pro'
+      : currentPlan === 'PRO'
+        ? 'Pro'
+        : 'Free';
   const roleBadgeLabel = activeSettings.customRoleTitle?.trim() || getStudioExtensionCopy(lang).persona.roles[activeSettings.profession];
   const isNightShift = isCrossMidnightShift(activeSettings.workStartHour, activeSettings.workEndHour);
   const showDesktopChat = activeTab === 'today' && desktopView === 'ai';
@@ -363,6 +402,8 @@ export function Dashboard() {
           activeView={desktopView}
           activeTool={toolModalTab}
           sidebarOpen={sidebarOpen}
+          currentPlan={currentPlan}
+          onOpenPlanUpgrade={openUpgradeModal}
           onSelectView={(view) => {
             if (view !== 'ai') setSidebarOpen(false);
             handleDesktopRailView(view);
@@ -410,6 +451,8 @@ export function Dashboard() {
             workStartHour={activeSettings.workStartHour}
             workEndHour={activeSettings.workEndHour}
             localOnlyLock={Boolean(activeSettings.localOnlyLock)}
+            currentPlan={currentPlan}
+            onOpenPlanUpgrade={openUpgradeModal}
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
@@ -446,6 +489,10 @@ export function Dashboard() {
                     guestLimitReached={guestLimitReached}
                     prefillDraft={prefillDraft}
                     prefillSeq={prefillSeq}
+                    canWebScan={entitlements.canWebScan}
+                    planGateNotice={gateNotice}
+                    onDismissGateNotice={() => setGateNotice(null)}
+                    onOpenPlanUpgrade={openUpgradeModal}
                     onOpenAuthForLimit={() => window.dispatchEvent(new CustomEvent('pp:open-auth-modal'))}
                     onOpenLiveVoice={() => { unlockSpeechAndAudio(); setLiveVoiceOpen(true); }}
                     onTriggerStudioCard={(cardId) => {
@@ -475,6 +522,43 @@ export function Dashboard() {
                     workStartHour={activeSettings.workStartHour} workEndHour={activeSettings.workEndHour}
                     settings={activeSettings}
                     viewMode={scheduleViewMode} onChangeViewMode={setScheduleViewMode} highlightedTaskIds={highlightedTaskIds}
+                    canMultiDayAutoSchedule={entitlements.canMultiDayAutoSchedule}
+                    canExportReport={entitlements.canExportReport}
+                    onOpenPlanUpgrade={openUpgradeModal}
+                    onMultiDayAutoSchedule={() => {
+                      void apiFetch('/api/ai/auto-schedule', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ dueDate: today, multiDay: true }),
+                      }).then(async (res) => {
+                        if (res.status === 403) {
+                          const err = (await res.json().catch(() => ({}))) as { error?: string };
+                          triggerGateError('FEATURE_REQUIRES_ULTRA', err.error || 'Yêu cầu Ultra Pro.', 'ULTRA_PRO');
+                          openUpgradeModal('ULTRA_PRO');
+                          return;
+                        }
+                        await syncNow();
+                        triggerNudge('Đã xếp lịch đa ngày', 'Lịch trình đã được tối ưu theo quỹ giờ trống.');
+                      });
+                    }}
+                    onExportReport={() => {
+                      void apiFetch('/api/billing/export-report').then(async (res) => {
+                        if (res.status === 403) {
+                          const err = (await res.json().catch(() => ({}))) as { error?: string };
+                          triggerGateError('FEATURE_REQUIRES_ULTRA', err.error || 'Yêu cầu Ultra Pro.', 'ULTRA_PRO');
+                          openUpgradeModal('ULTRA_PRO');
+                          return;
+                        }
+                        if (!res.ok) return;
+                        const blob = await res.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `pixel-planner-report-${today}.csv`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                      });
+                    }}
                     onFocusTask={openFocusForTask} onQuickCreateDate={(d) => setCreateDateModal(d)} onOpenBrainDump={() => setBrainDumpOpen(true)}
                     onOpenAi={() => handleDockSelect('ai')}
                     onToggle={handleToggleTask} onToggleImportant={handleToggleImportant} onEdit={setEditingTask} onDelete={handleDeleteTask} onReorder={handleReorderTasks}
@@ -536,6 +620,8 @@ export function Dashboard() {
         userDisplayName={userDisplayName}
         userPhotoUrl={user?.photoURL ?? null}
         accountTierLabel={accountTierLabel}
+        currentPlan={currentPlan}
+        onOpenPlanUpgrade={openUpgradeModal}
         onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
         onSelectSession={chatSessions.selectSession}
         onRenameSession={chatSessions.renameSession}
@@ -619,6 +705,42 @@ export function Dashboard() {
         onToggleTask={handleToggleTask} onCloseDailyRitual={() => setDailyRitualOpen(false)} onMovePendingToTomorrow={handleReschedulePendingToTomorrow}
         onCompleteOnboarding={async (patch) => { await handleUpdateSettings(patch); setOnboardingOpen(false); trackEvent(ANALYTICS_EVENTS.COMPANION_CONFIGURED, { profession: patch.profession, companion: patch.companionName }); }}
         onDismissOnboarding={async () => { setOnboardingOpen(false); if (!activeSettings.onboardingCompleted) await handleUpdateSettings({ onboardingCompleted: true }); }}
+      />
+
+      <PlanUpgradeModal
+        open={upgradeModalOpen}
+        summary={billingSummary}
+        initialPlan={preselectedPlan}
+        onClose={() => setUpgradeModalOpen(false)}
+        onSelectCheckout={async (plan, cycle) => {
+          await startCheckout(plan, cycle, 'DEMO_INSTANT');
+        }}
+        onOpenHistory={() => void loadHistory()}
+      />
+
+      <CheckoutModal
+        target={checkoutTarget}
+        onClose={() => setCheckoutTarget(null)}
+        onBack={() => {
+          const prevPlan = checkoutTarget?.plan ?? 'PRO';
+          setCheckoutTarget(null);
+          openUpgradeModal(prevPlan);
+        }}
+        onConfirmPayment={async (orderCode) => {
+          await confirmPayment(orderCode);
+        }}
+      />
+
+      <PaymentSuccessModal
+        receipt={successReceipt}
+        onClose={() => setSuccessReceipt(null)}
+        onOpenHistory={() => void loadHistory()}
+      />
+
+      <BillingHistoryModal
+        open={historyOpen}
+        transactions={billingTransactions}
+        onClose={() => setHistoryOpen(false)}
       />
     </motion.div>
   );

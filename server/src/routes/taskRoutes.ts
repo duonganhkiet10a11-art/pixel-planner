@@ -16,6 +16,7 @@ import {
 } from '../schemas/apiSchemas';
 import { generateTaskPraise } from '../services/aiCompanionService';
 import { ensureDefaultChatSession } from '../services/chatSessionService';
+import { assertTaskCreationAllowed, PlanGuardError } from '../middlewares/planGuard';
 
 export const taskRouter = Router();
 
@@ -78,6 +79,7 @@ taskRouter.post('/', async (req: Request, res: Response, next: NextFunction) => 
   try {
     const ownerUid = resolveOwnerUid(req);
     const parsed = createTaskSchema.parse(req.body);
+    await assertTaskCreationAllowed(req, 1);
 
     let orderIndex = parsed.orderIndex;
     if (orderIndex === undefined) {
@@ -114,6 +116,10 @@ taskRouter.post('/', async (req: Request, res: Response, next: NextFunction) => 
     emitTasksSync('created', created.id, ownerUid);
     res.status(201).json(created);
   } catch (err) {
+    if (err instanceof PlanGuardError) {
+      res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+      return;
+    }
     next(err);
   }
 });

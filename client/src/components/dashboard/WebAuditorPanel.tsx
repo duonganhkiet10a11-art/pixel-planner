@@ -120,6 +120,9 @@ export function WebAuditorPanel({
         body: JSON.stringify({ url: clean }),
       });
       if (!res.ok) {
+        if (res.status === 403) {
+          window.dispatchEvent(new CustomEvent('pp:open-upgrade-modal', { detail: { plan: 'PRO' } }));
+        }
         throw new Error(await readApiError(res, `HTTP ${res.status}`));
       }
       const data = (await res.json().catch(() => null)) as WebAuditReport | null;

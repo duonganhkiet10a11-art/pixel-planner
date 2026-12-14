@@ -28,6 +28,7 @@ import { feedbackRouter, supportRouter } from './routes/feedbackRoutes';
 import { accountSecurityRouter } from './routes/accountSecurityRoutes';
 import { authOtpRouter } from './routes/authOtpRoutes';
 import { adminBroadcastRouter } from './routes/adminBroadcastRoutes';
+import { billingRouter } from './routes/billingRoutes';
 import { prisma } from './lib/prisma';
 import { installOfflineEgressFirewall, setOfflineLockState } from './services/offlineEgressGuard';
 
@@ -114,6 +115,7 @@ app.use('/api/support', feedbackLimiter, supportRouter);
 app.use('/api/account', apiLimiter, accountSecurityRouter);
 app.use('/api/auth', authOtpRouter);
 app.use('/api/admin', apiLimiter, adminBroadcastRouter);
+app.use('/api/billing', apiLimiter, billingRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   const candidates = [

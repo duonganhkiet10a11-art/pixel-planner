@@ -8,6 +8,14 @@ import { runAiAgent, type ExecutionStepEvent } from '../services/aiAgentEngine';
 import { ensureDefaultChatSession, autoTitleSessionFromMessage, buildMergedProfile, mapTasksSnapshot, serializeActionReceipt } from '../services/chatSessionService';
 import { getProfessionMeta, PROFESSION_PROFILES } from '../services/professionRegistry';
 import { auditPublicUrl } from '../services/webAuditorService';
+import {
+  assertAiChatAllowed,
+  assertMultiDayScheduleAllowed,
+  assertTaskCreationAllowed,
+  assertWebAuditAllowed,
+  PlanGuardError,
+} from '../middlewares/planGuard';
+import { incrementDailyAiUsage } from '../services/subscriptionService';
 
 export const aiRouter = Router();
 const activeControllers = new Map<string, AbortController>();
@@ -64,6 +72,7 @@ async function executeChatTurn(
   rawBody: unknown,
   controller: AbortController,
   ownerUid: string,
+  req: Request,
   hooks?: {
     onDelta?: (chunk: string) => void;
     onStage?: (stage: 1 | 2 | 3, label: string) => void;
@@ -76,6 +85,8 @@ async function executeChatTurn(
   const attachmentMetaJson = parsed.attachmentMeta ? JSON.stringify(parsed.attachmentMeta) : null;
   const reqId = parsed.requestId;
   if (reqId) activeControllers.set(reqId, controller);
+
+  const { billingUserId, plan, entitlements } = await assertAiChatAllowed(req, content);
 
   const today = getVietnamToday();
   const [setting, session] = await Promise.all([
@@ -110,6 +121,7 @@ async function executeChatTurn(
       : 0;
   if (
     isGuestOwner &&
+    plan === 'FREE' &&
     !parsed.regenerate &&
     !parsed.replaceFromMessageId &&
     (clientGuestTurns >= GUEST_FREE_TURN_LIMIT ||
@@ -143,6 +155,7 @@ async function executeChatTurn(
     voiceMode: Boolean(parsed.voiceMode),
     attachmentContext: parsed.attachmentContext,
     attachmentName: parsed.attachmentMeta?.fileName,
+    aiModelTier: entitlements.aiModelTier,
     ownerUid,
     signal: controller.signal,
     onDelta: hooks?.onDelta,
@@ -186,6 +199,7 @@ async function executeChatTurn(
 
   if (userMessage) emitNewAiMessage(userMessage, ownerUid);
   emitNewAiMessage(assistantMessage, ownerUid);
+  await incrementDailyAiUsage(billingUserId, req.verifiedEmail).catch(() => {});
   if (agentResult.executedActions.length > 0) {
     emitTasksMutated({
       action: 'agent_executed',
@@ -238,7 +252,7 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
   try {
     const ownerUid = resolveOwnerUid(req);
     const streamSteps = req.body?.streamSteps !== false;
-    const result = await executeChatTurn(req.body, controller, ownerUid, {
+    const result = await executeChatTurn(req.body, controller, ownerUid, req, {
       onStage: (stage, label) => sendEvent('status', { stage, label }),
       onStep: (step) => { if (streamSteps) sendEvent('step', step); },
       onDelta: (delta) => sendEvent('delta', { delta }),
@@ -246,11 +260,17 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
     sendEvent('done', result.payload);
     res.end();
   } catch (err) {
-    if (err instanceof GuestLimitError && !streamHeadersFlushed) {
-      res.status(err.status).json({ code: err.code, error: err.message });
+    if ((err instanceof GuestLimitError || err instanceof PlanGuardError) && !streamHeadersFlushed) {
+      res.status(err.status).json({
+        code: err.code,
+        error: err.message,
+        ...(err instanceof PlanGuardError ? { requiredPlan: err.requiredPlan } : {}),
+      });
       return;
     }
-    if (err instanceof GuestLimitError) {
+    if (err instanceof PlanGuardError) {
+      sendEvent('error', { code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+    } else if (err instanceof GuestLimitError) {
       sendEvent('error', { code: err.code, error: err.message });
     } else if ((err as Error).name === 'AbortError') {
       sendEvent('aborted', { aborted: true });
@@ -271,9 +291,13 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
   res.on('close', onClose);
   try {
     const ownerUid = resolveOwnerUid(req);
-    const result = await executeChatTurn(req.body, controller, ownerUid);
+    const result = await executeChatTurn(req.body, controller, ownerUid, req);
     res.status(201).json(result.payload);
   } catch (err) {
+    if (err instanceof PlanGuardError) {
+      res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+      return;
+    }
     if (err instanceof GuestLimitError) {
       res.status(err.status).json({ code: err.code, error: err.message });
       return;
@@ -288,6 +312,9 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
 
 aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    if (req.body?.multiDay) {
+      await assertMultiDayScheduleAllowed(req);
+    }
     const ownerUid = resolveOwnerUid(req);
     const parsed = autoScheduleSchema.parse(req.body ?? {});
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
@@ -299,6 +326,10 @@ aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFu
     if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'auto_schedule', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) }, ownerUid);
     res.json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
+    if (err instanceof PlanGuardError) {
+      res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+      return;
+    }
     next(err);
   }
 });
@@ -307,6 +338,7 @@ aiRouter.post('/add-plan-tasks', async (req: Request, res: Response, next: NextF
   try {
     const ownerUid = resolveOwnerUid(req);
     const parsed = addPlanTasksSchema.parse(req.body ?? {});
+    await assertTaskCreationAllowed(req, parsed.tasks.length);
     const setting = await prisma.userSetting.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
     const targetDate = parsed.dueDate ?? getTodayDate();
     const ctx: AgentExecutionContext = { today: targetDate, ownerUid, profile: buildMergedProfile(setting, {}), snapshotId: null, executedActions: [] };
@@ -316,6 +348,10 @@ aiRouter.post('/add-plan-tasks', async (req: Request, res: Response, next: NextF
     if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'add_plan_tasks', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) }, ownerUid);
     res.status(201).json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
+    if (err instanceof PlanGuardError) {
+      res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+      return;
+    }
     next(err);
   }
 });
@@ -369,6 +405,7 @@ aiRouter.post('/undo', async (req: Request, res: Response, next: NextFunction) =
 
 aiRouter.post('/web-audit', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    await assertWebAuditAllowed(req);
     const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
     if (!rawUrl) {
       res.status(400).json({ code: 'ERR_INVALID_URL', error: 'Please provide a valid public URL.' });
@@ -377,6 +414,10 @@ aiRouter.post('/web-audit', async (req: Request, res: Response, next: NextFuncti
     const report = await auditPublicUrl(rawUrl);
     res.json(report);
   } catch (err) {
+    if (err instanceof PlanGuardError) {
+      res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
+      return;
+    }
     const msg = err instanceof Error ? err.message : 'Unable to inspect this URL.';
     if (msg.startsWith('SSRF_BLOCKED:')) {
       res.status(400).json({ code: 'ERR_SSRF_BLOCKED', error: msg });

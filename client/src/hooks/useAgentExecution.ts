@@ -3,7 +3,7 @@ import { getActiveLanguage, type AppLanguage } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { apiFetch } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
-import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, Task, UserSetting, WebSourceMeta } from '../types/models';
+import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, PlanGateErrorCode, PlanTier, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds, type AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import {
@@ -41,6 +41,9 @@ interface UseAgentExecutionParams {
   onExpandChat: () => void;
   onSessionActivity?: (sessionId?: string | null) => void;
   onApplyServerEffects?: (applied: AppliedActionsSummary) => Promise<void> | void;
+  currentPlan?: PlanTier;
+  onPlanGateError?: (code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => void;
+  onBillingUsed?: () => void;
 }
 
 export function useAgentExecution({
@@ -58,6 +61,9 @@ export function useAgentExecution({
   onExpandChat,
   onSessionActivity,
   onApplyServerEffects,
+  currentPlan = 'FREE',
+  onPlanGateError,
+  onBillingUsed,
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
   const [localFallbackMode, setLocalFallbackMode] = useState(false);
@@ -237,7 +243,7 @@ export function useAgentExecution({
       if (hasUrl || freshAttachment) {
         trackEvent(ANALYTICS_EVENTS.URL_OR_DOC_RESEARCHED, { has_url: hasUrl, attachment_type: freshAttachment?.fileType ?? null });
       }
-      if (!isAuthenticated && !opts?.regenerate && !opts?.replaceFromMessageId) {
+      if (!isAuthenticated && currentPlan === 'FREE' && !opts?.regenerate && !opts?.replaceFromMessageId) {
         const currentGuestTurns = countGuestUserTurns(messagesRef.current);
         if (currentGuestTurns >= GUEST_FREE_TURN_LIMIT) {
           writeGuestChatSnapshot({
@@ -466,14 +472,27 @@ export function useAgentExecution({
         if (!res.ok) {
           let errCode: string | null = null;
           let parsedErrText = '';
+          let requiredPlan: PlanTier | undefined;
           try {
             const clone = res.clone();
-            const errJson = (await clone.json()) as { code?: string; error?: string };
+            const errJson = (await clone.json()) as { code?: string; error?: string; requiredPlan?: PlanTier };
             errCode = typeof errJson?.code === 'string' ? errJson.code : null;
             parsedErrText = typeof errJson?.error === 'string' ? errJson.error : '';
+            requiredPlan = errJson?.requiredPlan;
           } catch { /* non-json error */ }
 
-          if (!isAuthenticated && isGuestAuthBlockedResponse(res.status, errCode, parsedErrText)) {
+          if (
+            errCode === 'PLAN_LIMIT_REACHED' ||
+            errCode === 'TASK_LIMIT_REACHED' ||
+            errCode === 'FEATURE_REQUIRES_PRO' ||
+            errCode === 'FEATURE_REQUIRES_ULTRA'
+          ) {
+            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+            onPlanGateError?.(errCode, parsedErrText || 'Tính năng yêu cầu nâng cấp gói.', requiredPlan);
+            return;
+          }
+
+          if (!isAuthenticated && currentPlan === 'FREE' && isGuestAuthBlockedResponse(res.status, errCode, parsedErrText)) {
             setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
             writeGuestChatSnapshot({
               messages: preSendMessages,
@@ -707,14 +726,27 @@ export function useAgentExecution({
           }
         }
         setAgentStage(3);
+        onBillingUsed?.();
         onSessionActivity?.(returnedSessionId);
         await syncNow();
       });
+      } catch (err) {
+        const e = err as Error & { code?: string; requiredPlan?: PlanTier };
+        if (
+          e.code === 'PLAN_LIMIT_REACHED' ||
+          e.code === 'TASK_LIMIT_REACHED' ||
+          e.code === 'FEATURE_REQUIRES_PRO' ||
+          e.code === 'FEATURE_REQUIRES_ULTRA'
+        ) {
+          onPlanGateError?.(e.code, e.message, e.requiredPlan);
+          return;
+        }
+        throw err;
       } finally {
         isSubmittingRef.current = false;
       }
     },
-    [activeSessionId, activeSettings, activeTasks, isAuthenticated, localFallbackMode, onApplyServerEffects, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
+    [activeSessionId, activeSettings, activeTasks, currentPlan, isAuthenticated, localFallbackMode, onApplyServerEffects, onBillingUsed, onPlanGateError, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
   );
 
   const handleAiScheduleToday = useCallback(async () => {
