@@ -13,7 +13,7 @@ export const jaLanding: TranslationSchema['landing'] = {
   hero: {
     badge: 'J.A.R.V.I.S. Executive Co-Pilot · v1.0.2 · 3層セキュリティ',
     title: '日勤・夜勤のリズムに最適化したAIスケジュール管理',
-    subtitle: '洗練されたHermèsワークスペース、J.A.R.V.I.S.音声HUD、00:00を跨ぐ夜勤タイムライン、Web Auditor、OTP＋Turnstile認証を搭載。',
+    subtitle: '洗練されたPixelワークスペース、J.A.R.V.I.S.音声HUD、00:00を跨ぐ夜勤タイムライン、Web Auditor、OTP＋Turnstile認証を搭載。',
     ctaWorkspace: 'ワークスペースを始める',
     ctaDocx: 'ガイド .docx を取得',
     ctaDocxBusy: '.docx を作成中...',
@@ -45,7 +45,7 @@ export const jaLanding: TranslationSchema['landing'] = {
     chapters: [
       {
         id: '01',
-        label: '01. Hermès AI',
+        label: '01. Pixel AI',
         title: 'AIへの指示入力から即座にタイムライン化',
         caption: 'ウォームクリーム＆オブシディアン対応。コンパクトなモデル切替とCtrl+N / Ctrl+Kショートカット。',
       },
@@ -72,7 +72,7 @@ export const jaLanding: TranslationSchema['landing'] = {
   bento: {
     eyebrow: 'PIXEL PLANNER · V1.0.2',
     title: 'J.A.R.V.I.S. Co-Pilot',
-    subtitle: 'Hermèsワークスペース、00:00跨ぎ夜勤対応、音声HUD、3層セキュリティを統合。',
+    subtitle: 'Pixelワークスペース、00:00跨ぎ夜勤対応、音声HUD、3層セキュリティを統合。',
     card1Badge: 'J.A.R.V.I.S. 音声HUD',
     card1Title: 'AIコンパニオン＆音声HUD',
     card1Desc: '3重リングの音声HUDでハンズフリー対話。職種別の専門コンテキストで的確に予定を提案します。',

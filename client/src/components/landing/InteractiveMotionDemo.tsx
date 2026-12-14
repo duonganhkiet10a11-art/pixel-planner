@@ -55,7 +55,7 @@ export function InteractiveMotionDemo({ activeIdx, isPlaying }: InteractiveMotio
         <div className="relative z-10 flex h-full flex-col justify-between gap-3">
           <div className="flex items-center justify-between border-b border-white/10 pb-2.5 text-[11px] text-[#A79B90]">
             <span className="inline-flex items-center gap-1.5 font-semibold text-[#F08A5D]">
-              <Sparkles className="h-3.5 w-3.5" /> Hermès Co-Pilot · AI Engine
+              <Sparkles className="h-3.5 w-3.5" /> Pixel Co-Pilot · AI Engine
             </span>
             <span className="font-mono-num">Ctrl + N · Ctrl + K</span>
           </div>

@@ -46,7 +46,7 @@ graph TD
   Client -->|HTTPS + Bearer Firebase JWT| API["Render Node/Express API + Socket.io"]
   API --> DB["Prisma SQLite (Multi-Tenant ownerUid Isolation)"]
   API --> Mail["DPO / Bug Tickets + Multilingual HTML OTP -> kiet135555@gmail.com"]
-  API --> AI["Hermès AI Co-Pilot + localFallbackAi Offline Engine"]
+  API --> AI["Pixel AI Co-Pilot + localFallbackAi Offline Engine"]
   GHA["GitHub Actions Keep-Alive (14m Cron)"] -->|GET /api/health| API
 ```
 

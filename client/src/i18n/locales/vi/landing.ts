@@ -11,7 +11,7 @@ export const viLanding = {
   hero: {
     badge: 'J.A.R.V.I.S. Executive Co-Pilot · v1.0.2 · Bảo mật 3 lớp',
     title: 'Trợ lý AI điều hành công việc theo nhịp Ca Ngày & Ca Đêm',
-    subtitle: 'Hermès Workspace tối giản, J.A.R.V.I.S. Voice HUD, Trục giờ vắt qua 00:00, Web Auditor và bảo mật OTP + Cloudflare Turnstile.',
+    subtitle: 'Pixel Workspace tối giản, J.A.R.V.I.S. Voice HUD, Trục giờ vắt qua 00:00, Web Auditor và bảo mật OTP + Cloudflare Turnstile.',
     ctaWorkspace: 'Trải nghiệm ngay',
     ctaDocx: 'Tải Cẩm nang .docx',
     ctaDocxBusy: 'Đang tạo .docx...',
@@ -43,7 +43,7 @@ export const viLanding = {
     chapters: [
       {
         id: '01',
-        label: '01. Hermès AI',
+        label: '01. Pixel AI',
         title: 'Con trỏ AI tự gõ lệnh & lên lịch tức thì',
         caption: 'Sân khấu tập trung kem ấm & Obsidian Dark, bộ chọn Model gọn và phím tắt Ctrl+N / Ctrl+K.',
       },
@@ -70,7 +70,7 @@ export const viLanding = {
   bento: {
     eyebrow: 'PIXEL PLANNER · V1.0.2',
     title: 'J.A.R.V.I.S. Co-Pilot',
-    subtitle: 'Hermès Workspace, Trục Ca Đêm qua 00:00, Live Voice HUD và Bảo mật 3 lớp.',
+    subtitle: 'Pixel Workspace, Trục Ca Đêm qua 00:00, Live Voice HUD và Bảo mật 3 lớp.',
     card1Badge: 'J.A.R.V.I.S. Live HUD',
     card1Title: 'AI Companion & Voice HUD',
     card1Desc: 'Trò chuyện rảnh tay với lõi HUD 3 vòng quỹ đạo, Barge-In tức thì và chuẩn hóa theo từng vai trò nghề nghiệp.',

@@ -7,7 +7,7 @@
 
 ## Có gì mới trong `v1.0.2`
 
-### 1. Hermès Agent Workspace & Executive Polish
+### 1. Pixel Agent Workspace & Executive Polish
 - Tái cấu trúc điều hướng **1-Mục-1-Trang** (`Trợ lý AI`, `Lịch trình`, `Deep Work`, `Dọn ổ đĩa`, `Web Auditor`, `Cài đặt`) loại bỏ hoàn toàn trùng lặp Header & Sidebar.
 - Thiết kế **Sân khấu Chat trung tâm** trên Desktop với vầng hào quang hổ phách, 1 nút pill chọn Model gọn (`FreeLLMAPI` · `Gemini` · `Ollama Local`) và hệ thống chuyển cảnh GPU 60fps trên cả **Kem Ấm** & **Obsidian Dark**.
 - Tinh gọn giao diện Mobile (`360x800`, `390x844`): Header kính mờ 1 tầng, Bottom Sheet qua Portal (`z-[999]`), khóa bàn phím `100dvh` (`interactive-widget=resizes-content`), thanh chuyển 3 chế độ `Danh sách | Trục giờ | Lịch tuần` vừa khít 1 hàng ngang.

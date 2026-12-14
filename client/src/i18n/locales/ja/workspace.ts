@@ -129,7 +129,7 @@ export const jaWorkspace: TranslationSchema['workspace'] = {
     dismiss: '非表示にする',
     step1Title: '日勤または夜勤のリズムを選択する',
     step1Action: '日勤 / 夜勤を切替',
-    step2Title: 'Hermès AIに1つ予定作成を頼んでみる',
+    step2Title: 'Pixel AIにスケジュール作成を依頼する',
     step2Action: 'AIチャットを開く',
     step3Title: 'タスクから15分の集中セッションを試す',
     step3Action: '集中を開始',

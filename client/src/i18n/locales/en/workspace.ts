@@ -129,7 +129,7 @@ export const enWorkspace: TranslationSchema['workspace'] = {
     dismiss: 'Hide checklist',
     step1Title: 'Pick your Day or Night shift rhythm',
     step1Action: 'Toggle Day / Night',
-    step2Title: 'Ask Hermès AI to plan your day',
+    step2Title: 'Type a prompt to let Pixel AI schedule your day',
     step2Action: 'Open AI Chat',
     step3Title: 'Start a 15-minute Focus session on a task',
     step3Action: 'Start focus',

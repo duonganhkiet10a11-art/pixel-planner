@@ -8,7 +8,7 @@ import { sendEmailSafely, type SendMailResult } from '../services/mailerService'
 export const adminBroadcastRouter = Router();
 
 const DEFAULT_HIGHLIGHTS = [
-  'Bố cục Hermès 1-Mục-1-Trang & Trục giờ Ca Đêm vắt qua 00:00 liền mạch',
+  'Bố cục Pixel 1-Mục-1-Trang & Trục giờ Ca Đêm vắt qua 00:00 liền mạch',
   'J.A.R.V.I.S. Voice HUD 3 vòng quỹ đạo phản hồi biên độ giọng nói thực',
   'Brain Dump Inbox, Deep Work Protocol, Disk Organizer & AI Web Auditor',
   'Bảo mật 3 lớp mới: Kiểm tra MX + OTP 6 số Luxury + Cloudflare Turnstile',

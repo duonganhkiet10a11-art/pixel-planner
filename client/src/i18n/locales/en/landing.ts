@@ -13,7 +13,7 @@ export const enLanding: TranslationSchema['landing'] = {
   hero: {
     badge: 'J.A.R.V.I.S. Executive Co-Pilot · v1.0.2 · 3-Layer Security',
     title: 'AI scheduling assistant built for Day and Night shifts',
-    subtitle: 'Focused Hermès Workspace, J.A.R.V.I.S. Voice HUD, cross-midnight 00:00 timeline, Web Auditor, and OTP + Cloudflare Turnstile protection.',
+    subtitle: 'Focused Pixel Workspace, J.A.R.V.I.S. Voice HUD, cross-midnight 00:00 timeline, Web Auditor, and OTP + Cloudflare Turnstile protection.',
     ctaWorkspace: 'Open Workspace',
     ctaDocx: 'Download Guide .docx',
     ctaDocxBusy: 'Generating .docx...',
@@ -45,7 +45,7 @@ export const enLanding: TranslationSchema['landing'] = {
     chapters: [
       {
         id: '01',
-        label: '01. Hermès AI',
+        label: '01. Pixel AI',
         title: 'Virtual cursor commands AI to schedule your day',
         caption: 'Warm Cream and Obsidian Dark stage, compact model selector, and Ctrl+N / Ctrl+K shortcuts.',
       },
@@ -72,7 +72,7 @@ export const enLanding: TranslationSchema['landing'] = {
   bento: {
     eyebrow: 'PIXEL PLANNER · V1.0.2',
     title: 'J.A.R.V.I.S. Co-Pilot',
-    subtitle: 'Hermès Workspace, cross-midnight shifts, Live Voice HUD, and 3-layer security.',
+    subtitle: 'Pixel Workspace, cross-midnight shifts, Live Voice HUD, and 3-layer security.',
     card1Badge: 'J.A.R.V.I.S. Live HUD',
     card1Title: 'AI Companion & Voice HUD',
     card1Desc: 'Hands-free planning with a 3-ring voice HUD, instant Barge-In, and role-aware prompts.',

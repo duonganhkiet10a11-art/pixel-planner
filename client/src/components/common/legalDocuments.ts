@@ -122,7 +122,7 @@ const EN_LEGAL: LegalLocalizedContent = {
     {
       heading: '2. Intellectual Property & Trademarks',
       points: [
-        'UI code, Hermès AI Companion architecture, brand identity, and visual assets belong to Pixel Planner Studio under Vietnamese IP law and international treaties.',
+        'UI code, Pixel AI Companion architecture, brand identity, and visual assets belong to Pixel Planner Studio under Vietnamese IP law and international treaties.',
         'Unauthorized redistribution, commercial reverse engineering, or brand impersonation is strictly prohibited.',
       ],
     },

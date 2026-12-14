@@ -127,7 +127,7 @@ export const viWorkspace = {
     dismiss: 'Ẩn lộ trình',
     step1Title: 'Chọn nhịp sinh học Ca Ngày hoặc Ca Đêm',
     step1Action: 'Đổi Ca Đêm / Ngày',
-    step2Title: 'Gõ 1 lệnh nhờ Hermès AI xếp lịch',
+    step2Title: 'Gõ 1 lệnh nhờ Pixel AI xếp lịch',
     step2Action: 'Mở Trợ lý AI',
     step3Title: 'Thử phiên Tập trung 15 phút trên 1 công việc',
     step3Action: 'Bắt đầu ngay',
