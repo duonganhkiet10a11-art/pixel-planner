@@ -65,6 +65,7 @@ export interface AppliedActionsSummary {
 
 export interface AgentSseResult {
   sessionId?: string;
+  sessionTitle?: string;
   userMessage?: ChatMessage;
   assistantMessage?: ChatMessage;
   followUpChips?: string[];
@@ -114,6 +115,7 @@ export async function consumeAgentSseStream(
       } else if (eventName === 'done') {
         handlers.onDone({
           sessionId: payload.sessionId as string | undefined,
+          sessionTitle: payload.sessionTitle as string | undefined,
           userMessage: payload.userMessage as ChatMessage | undefined,
           assistantMessage: payload.assistantMessage as ChatMessage | undefined,
           followUpChips: Array.isArray(payload.followUpChips)

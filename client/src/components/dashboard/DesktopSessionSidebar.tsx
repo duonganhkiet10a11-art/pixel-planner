@@ -3,13 +3,14 @@ import {
   Check,
   MessageSquarePlus,
   Pencil,
+  Pin,
   Search,
   Settings,
   Trash2,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
-import type { ChatSession } from '../../types/models';
+import type { ChatSession, PinnedMessageItem } from '../../types/models';
 
 interface DesktopSessionSidebarProps {
   open: boolean;
@@ -24,6 +25,8 @@ interface DesktopSessionSidebarProps {
   onRenameSession: (id: string, title: string) => Promise<void>;
   onDeleteSession: (id: string) => Promise<void>;
   onToggleSettingsPopover: () => void;
+  pinnedMessages?: PinnedMessageItem[];
+  onJumpToPinnedMessage?: (item: PinnedMessageItem) => void;
 }
 
 export function DesktopSessionSidebar({
@@ -39,6 +42,8 @@ export function DesktopSessionSidebar({
   onRenameSession,
   onDeleteSession,
   onToggleSettingsPopover,
+  pinnedMessages = [],
+  onJumpToPinnedMessage,
 }: DesktopSessionSidebarProps) {
   const { lang } = useTranslation();
   const sCopy = getPanelsCopy(lang).sidebar;
@@ -180,6 +185,34 @@ export function DesktopSessionSidebar({
           })
         )}
       </div>
+
+      {/* Pinned Reminders Quick Section */}
+      {pinnedMessages.length > 0 && onJumpToPinnedMessage && (
+        <div
+          data-testid="sidebar-pinned-reminders"
+          className="border-t border-[var(--border-hairline)] px-2.5 py-2"
+        >
+          <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#D96B38] dark:text-[#F08A5D]">
+            <span className="inline-flex items-center gap-1">
+              <Pin className="h-3 w-3" strokeWidth={2} />
+              <span>Tin đã nhắc</span>
+            </span>
+            <span>{pinnedMessages.length}</span>
+          </div>
+          <div className="max-h-24 space-y-1 overflow-y-auto custom-scrollbar">
+            {pinnedMessages.slice(0, 4).map((pm) => (
+              <button
+                key={pm.id}
+                type="button"
+                onClick={() => onJumpToPinnedMessage(pm)}
+                className="block w-full cursor-pointer truncate rounded-lg bg-[var(--bg-surface)] px-2 py-1 text-left text-[11px] text-[var(--text-primary)] transition-colors hover:border-[#D96B38]/40 hover:bg-[#D96B38]/10"
+              >
+                {pm.content.replace(/\s+/g, ' ').trim()}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Slim Compact Bottom Profile Bar */}
       <div className="border-t border-[var(--border-hairline)] p-2">

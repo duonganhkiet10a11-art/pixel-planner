@@ -174,7 +174,9 @@ export function useRealtimeSync(
         if (settingsRes.ok) setSettings((await settingsRes.json()) as UserSetting);
         if (messagesRes.ok && !chatSyncGuard.isLocked()) {
           const serverMsgs = (await messagesRes.json()) as ChatMessage[];
-          setMessages((prev) => mergeChatMessagesSafely(prev, serverMsgs, sid));
+          if (activeSessionRef.current === sid) {
+            setMessages((prev) => mergeChatMessagesSafely(prev, serverMsgs, sid));
+          }
         } else if (messagesRes.status === 403 && typeof window !== 'undefined') {
           try {
             window.localStorage.removeItem('pp_active_session_v3_2');

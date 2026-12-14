@@ -49,6 +49,8 @@ export function useChatSessions({
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const restoreRef = useRef(onRestoreReceipt);
   restoreRef.current = onRestoreReceipt;
+  const selectSeqRef = useRef(0);
+  const refreshSeqRef = useRef(0);
 
   const persistActiveId = useCallback(
     (id: string | null) => {
@@ -65,10 +67,12 @@ export function useChatSessions({
 
   const selectSession = useCallback(
     async (id: string) => {
+      const seq = ++selectSeqRef.current;
       persistActiveId(id);
-      const res = await apiFetch(`/api/chat/sessions/${encodeURIComponent(id)}`);
-      if (!res.ok) return;
+      const res = await apiFetch(`/api/chat/sessions/${encodeURIComponent(id)}`, { cache: 'no-store' });
+      if (!res.ok || seq !== selectSeqRef.current) return;
       const data = (await res.json()) as { messages: ChatMessage[] };
+      if (seq !== selectSeqRef.current) return;
       const cleanMessages = deduplicateMessages(data.messages);
       setMessages(cleanMessages);
       restoreRef.current(extractReceiptFromMessages(cleanMessages));
@@ -78,9 +82,12 @@ export function useChatSessions({
 
   const refreshSessions = useCallback(
     async (loadMessagesForResolved = false) => {
+      if (scopeKey === 'init') return;
+      const seq = ++refreshSeqRef.current;
       setSessionsLoading(true);
       try {
-        const res = await apiFetch('/api/chat/sessions');
+        const res = await apiFetch('/api/chat/sessions', { cache: 'no-store' });
+        if (seq !== refreshSeqRef.current) return;
         if (!res.ok) {
           if (loadMessagesForResolved && scopeKey === 'guest') {
             const snap = readGuestChatSnapshot();
@@ -96,6 +103,7 @@ export function useChatSessions({
           sessions: ChatSession[];
           activeSessionId: string | null;
         };
+        if (seq !== refreshSeqRef.current) return;
         setSessions(data.sessions);
 
         const stored = getStoredSessionId();
@@ -104,8 +112,8 @@ export function useChatSessions({
         if (resolvedId) {
           persistActiveId(resolvedId);
           if (loadMessagesForResolved && !chatSyncGuard.isLocked()) {
-            const detailRes = await apiFetch(`/api/chat/sessions/${encodeURIComponent(resolvedId)}`);
-            if (detailRes.ok && !chatSyncGuard.isLocked()) {
+            const detailRes = await apiFetch(`/api/chat/sessions/${encodeURIComponent(resolvedId)}`, { cache: 'no-store' });
+            if (detailRes.ok && seq === refreshSeqRef.current && !chatSyncGuard.isLocked()) {
               const detail = (await detailRes.json()) as { messages: ChatMessage[] };
               if (detail.messages.length === 0 && scopeKey === 'guest') {
                 const snap = readGuestChatSnapshot();
@@ -122,13 +130,40 @@ export function useChatSessions({
           }
         }
       } finally {
-        setSessionsLoading(false);
+        if (seq === refreshSeqRef.current) setSessionsLoading(false);
       }
     },
     [persistActiveId, scopeKey, setMessages]
   );
 
+  const bumpSessionMeta = useCallback(
+    (sessionId?: string | null, title?: string, previewText?: string, addedCount = 2) => {
+      if (!sessionId) return;
+      setSessions((prev) => {
+        const idx = prev.findIndex((s) => s.id === sessionId);
+        if (idx === -1) return prev;
+        const target = prev[idx];
+        const nextTitle =
+          title && title !== 'Cuộc trò chuyện mới'
+            ? title
+            : target.title === 'Cuộc trò chuyện mới' && previewText?.trim()
+              ? previewText.trim().slice(0, 48)
+              : target.title;
+        const updated: ChatSession = {
+          ...target,
+          title: nextTitle,
+          messageCount: Math.max((target.messageCount ?? 0) + addedCount, addedCount),
+          lastMessagePreview: previewText?.slice(0, 80) || target.lastMessagePreview,
+          updatedAt: new Date().toISOString(),
+        };
+        return [updated, ...prev.filter((s) => s.id !== sessionId)];
+      });
+    },
+    []
+  );
+
   useEffect(() => {
+    if (scopeKey === 'init') return;
     void refreshSessions(true);
   }, [refreshSessions, scopeKey]);
 
@@ -196,6 +231,7 @@ export function useChatSessions({
             attachmentMetaJson: m.attachmentMetaJson ?? null,
             vibe: m.vibe,
             triggerType: m.triggerType,
+            isPinned: Boolean(m.isPinned),
             createdAt: m.createdAt,
           })),
         }),
@@ -217,6 +253,7 @@ export function useChatSessions({
     sessions,
     sessionsLoading,
     refreshSessions,
+    bumpSessionMeta,
     selectSession,
     createSession,
     renameSession,

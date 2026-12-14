@@ -74,7 +74,13 @@ export interface ChatMessage {
   attachmentMetaJson?: string | null;
   vibe: AIVibe;
   triggerType: 'CHAT' | 'TASK_PRAISE' | 'DAILY_BRIEF';
+  isPinned?: boolean;
+  pinnedAt?: string | null;
   createdAt: string;
+}
+
+export interface PinnedMessageItem extends ChatMessage {
+  session?: { id: string; title: string } | null;
 }
 
 export interface UserSetting {

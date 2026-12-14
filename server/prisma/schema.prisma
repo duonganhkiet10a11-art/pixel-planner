@@ -46,6 +46,8 @@ model ChatMessage {
   attachmentMetaJson String?
   vibe               String       @default("CALM_FOCUS")
   triggerType        String       @default("CHAT")
+  isPinned           Boolean      @default(false)
+  pinnedAt           DateTime?
   createdAt          DateTime     @default(now())
 }
 

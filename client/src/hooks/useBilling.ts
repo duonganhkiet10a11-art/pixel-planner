@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
 import { apiFetch } from '../lib/api';
 import type {
   AiUsageSnapshot,
@@ -46,6 +47,46 @@ const DEFAULT_ENTITLEMENTS = {
 };
 
 const REASONING_MODE_KEY = 'pp_reasoning_mode_v1';
+const BILLING_CACHE_PREFIX = 'pp_billing_summary_v1_';
+const PLAN_RANK: Record<PlanTier, number> = { FREE: 0, PRO: 1, ULTRA_PRO: 2 };
+
+function readCachedBillingSummary(scopeKey: string): BillingSummary | null {
+  if (typeof window === 'undefined' || !scopeKey || scopeKey === 'init') return null;
+  try {
+    const raw = window.localStorage.getItem(`${BILLING_CACHE_PREFIX}${scopeKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BillingSummary;
+    if (!parsed || typeof parsed.currentPlan !== 'string') return null;
+    if (parsed.currentPlan !== 'FREE' && parsed.planExpiresAt) {
+      const exp = new Date(parsed.planExpiresAt).getTime();
+      if (Number.isFinite(exp) && exp < Date.now()) return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedBillingSummary(scopeKey: string, summary: BillingSummary): void {
+  if (typeof window === 'undefined' || !scopeKey || scopeKey === 'init') return;
+  try {
+    window.localStorage.setItem(`${BILLING_CACHE_PREFIX}${scopeKey}`, JSON.stringify(summary));
+  } catch {
+    /* ignore storage quota limits */
+  }
+}
+
+function syncAiUsageWithPlan(snap: AiUsageSnapshot, plan: PlanTier): AiUsageSnapshot {
+  const rank = PLAN_RANK[plan];
+  return {
+    ...snap,
+    plan,
+    modes: snap.modes.map((m) => ({
+      ...m,
+      unlocked: rank >= PLAN_RANK[m.requiredPlan],
+    })),
+  };
+}
 
 const DEFAULT_AI_USAGE: AiUsageSnapshot = {
   plan: 'FREE',
@@ -68,8 +109,12 @@ function readInitialMode(): ReasoningModeId {
 }
 
 export function useBilling(authScopeKey: string) {
-  const [summary, setSummary] = useState<BillingSummary | null>(null);
-  const [aiUsage, setAiUsage] = useState<AiUsageSnapshot>(DEFAULT_AI_USAGE);
+  const { accountPlan, updateAccountPlan, refreshAuthMe } = useAuth();
+  const [summary, setSummary] = useState<BillingSummary | null>(() => readCachedBillingSummary(authScopeKey));
+  const [aiUsage, setAiUsage] = useState<AiUsageSnapshot>(() => {
+    const cached = readCachedBillingSummary(authScopeKey);
+    return cached ? syncAiUsageWithPlan(DEFAULT_AI_USAGE, cached.currentPlan) : DEFAULT_AI_USAGE;
+  });
   const [usageLoading, setUsageLoading] = useState(false);
   const [reasoningMode, setReasoningModeState] = useState<ReasoningModeId>(() => readInitialMode());
   const [loading, setLoading] = useState(false);
@@ -82,6 +127,24 @@ export function useBilling(authScopeKey: string) {
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [gateNotice, setGateNotice] = useState<PlanGateNotice | null>(null);
   const [quotaNotice, setQuotaNotice] = useState<QuotaExhaustedNotice | null>(null);
+  const billingSeqRef = useRef(0);
+  const usageSeqRef = useRef(0);
+  const scopeRef = useRef(authScopeKey);
+  scopeRef.current = authScopeKey;
+
+  const commitBillingSummary = useCallback((nextSummary: BillingSummary, targetScope: string) => {
+    setSummary(nextSummary);
+    writeCachedBillingSummary(targetScope, nextSummary);
+    setAiUsage((prev) => syncAiUsageWithPlan(prev, nextSummary.currentPlan));
+    if (targetScope !== 'guest' && targetScope !== 'init') {
+      updateAccountPlan({
+        plan: nextSummary.currentPlan,
+        planCycle: nextSummary.planCycle,
+        planExpiresAt: nextSummary.planExpiresAt,
+        isStudentVerified: Boolean(nextSummary.isStudentVerified),
+      });
+    }
+  }, [updateAccountPlan]);
 
   const setReasoningMode = useCallback((mode: ReasoningModeId) => {
     setReasoningModeState(mode);
@@ -89,10 +152,16 @@ export function useBilling(authScopeKey: string) {
   }, []);
 
   const refreshAiUsage = useCallback(async () => {
+    if (scopeRef.current === 'init') return;
+    const reqSeq = ++usageSeqRef.current;
+    const targetScope = scopeRef.current;
     setUsageLoading(true);
     try {
-      const res = await apiFetch('/api/ai/usage');
-      if (res.ok) {
+      const res = await apiFetch('/api/ai/usage', {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'no-cache' },
+      });
+      if (res.ok && reqSeq === usageSeqRef.current && scopeRef.current === targetScope) {
         const snap = (await res.json()) as AiUsageSnapshot;
         setAiUsage(snap);
         setReasoningModeState((prev) => {
@@ -104,26 +173,44 @@ export function useBilling(authScopeKey: string) {
     } catch {
       // keep existing usage snapshot when offline
     } finally {
-      setUsageLoading(false);
+      if (reqSeq === usageSeqRef.current) setUsageLoading(false);
     }
   }, []);
 
   const refreshBilling = useCallback(async () => {
+    if (scopeRef.current === 'init') return;
+    const reqSeq = ++billingSeqRef.current;
+    const targetScope = scopeRef.current;
     setLoading(true);
     try {
-      const [planRes] = await Promise.all([apiFetch('/api/billing/plans'), refreshAiUsage()]);
-      if (planRes.ok) {
+      const [planRes] = await Promise.all([
+        apiFetch('/api/billing/plans', {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', Pragma: 'no-cache' },
+        }),
+        refreshAiUsage(),
+      ]);
+      if (planRes.ok && reqSeq === billingSeqRef.current && scopeRef.current === targetScope) {
         const data = (await planRes.json()) as BillingSummary;
-        setSummary(data);
+        commitBillingSummary(data, targetScope);
       }
     } catch {
       // keep existing state when offline
     } finally {
-      setLoading(false);
+      if (reqSeq === billingSeqRef.current) setLoading(false);
     }
-  }, [refreshAiUsage]);
+  }, [commitBillingSummary, refreshAiUsage]);
 
   useEffect(() => {
+    if (authScopeKey === 'init') return;
+    const cached = readCachedBillingSummary(authScopeKey);
+    if (cached) {
+      setSummary(cached);
+      setAiUsage((prev) => syncAiUsageWithPlan(prev, cached.currentPlan));
+    } else if (authScopeKey === 'guest') {
+      setSummary(null);
+      setAiUsage(DEFAULT_AI_USAGE);
+    }
     void refreshBilling();
   }, [authScopeKey, refreshBilling]);
 
@@ -201,15 +288,16 @@ export function useBilling(authScopeKey: string) {
       receipt: PaymentReceipt;
       summary: BillingSummary;
     };
-    setSummary(data.summary);
+    commitBillingSummary(data.summary, scopeRef.current);
     setCheckoutTarget(null);
     setGateNotice(null);
     setQuotaNotice(null);
     setSuccessReceipt(data.receipt);
-    void refreshAiUsage();
+    void refreshBilling();
+    void refreshAuthMe();
     window.dispatchEvent(new CustomEvent('pp:billing-refresh'));
     return data.receipt;
-  }, [refreshAiUsage]);
+  }, [commitBillingSummary, refreshAuthMe, refreshBilling]);
 
   const loadHistory = useCallback(async () => {
     const res = await apiFetch('/api/billing/history');
@@ -252,15 +340,16 @@ export function useBilling(authScopeKey: string) {
   }, [summary?.plans]);
 
   const applyStudentClaimResult = useCallback((data: { receipt: PaymentReceipt; summary: BillingSummary }) => {
-    setSummary(data.summary);
+    commitBillingSummary(data.summary, scopeRef.current);
     setStudentModalOpen(false);
     setUpgradeModalOpen(false);
     setGateNotice(null);
     setQuotaNotice(null);
     setSuccessReceipt(data.receipt);
-    void refreshAiUsage();
+    void refreshBilling();
+    void refreshAuthMe();
     window.dispatchEvent(new CustomEvent('pp:billing-refresh'));
-  }, [refreshAiUsage]);
+  }, [commitBillingSummary, refreshAuthMe, refreshBilling]);
 
   const triggerGateError = useCallback((code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => {
     const resolvedPlan: PlanTier =
@@ -273,12 +362,61 @@ export function useBilling(authScopeKey: string) {
     void refreshAiUsage();
   }, [refreshAiUsage]);
 
-  const currentPlan: PlanTier = summary?.currentPlan ?? 'FREE';
-  const entitlements = summary?.entitlements ?? DEFAULT_ENTITLEMENTS;
+  const effectivePlan: PlanTier = useMemo(() => {
+    const summaryPlan = summary?.currentPlan;
+    const authPlan = authScopeKey !== 'guest' && authScopeKey !== 'init' ? accountPlan.plan : 'FREE';
+    if (summaryPlan && summaryPlan !== 'FREE') return summaryPlan;
+    if (authPlan !== 'FREE') return authPlan;
+    return summaryPlan ?? 'FREE';
+  }, [accountPlan.plan, authScopeKey, summary?.currentPlan]);
+
+  const syncedAiUsage = useMemo(() => syncAiUsageWithPlan(aiUsage, effectivePlan), [aiUsage, effectivePlan]);
+  const currentPlan: PlanTier = effectivePlan;
+  const entitlements = useMemo(() => {
+    if (summary?.entitlements && summary.currentPlan === effectivePlan) return summary.entitlements;
+    if (effectivePlan === 'ULTRA_PRO') {
+      return {
+        dailyAiLimit: null,
+        aiModelTier: 'ultra_deep' as const,
+        maxActiveTasks: null,
+        canWebScan: true,
+        canMultiDayAutoSchedule: true,
+        canAdvancedAnalytics: true,
+        canExportReport: true,
+        maxDevices: null,
+      };
+    }
+    if (effectivePlan === 'PRO') {
+      return {
+        dailyAiLimit: 150,
+        aiModelTier: 'pro' as const,
+        maxActiveTasks: null,
+        canWebScan: true,
+        canMultiDayAutoSchedule: false,
+        canAdvancedAnalytics: true,
+        canExportReport: false,
+        maxDevices: 3,
+      };
+    }
+    return summary?.entitlements ?? DEFAULT_ENTITLEMENTS;
+  }, [effectivePlan, summary?.currentPlan, summary?.entitlements]);
 
   return {
-    summary,
-    aiUsage,
+    summary: summary
+      ? { ...summary, currentPlan: effectivePlan, entitlements }
+      : accountPlan.plan !== 'FREE' && authScopeKey !== 'guest' && authScopeKey !== 'init'
+        ? {
+            currentPlan: effectivePlan,
+            planCycle: accountPlan.planCycle,
+            planExpiresAt: accountPlan.planExpiresAt,
+            isStudentVerified: accountPlan.isStudentVerified,
+            usedToday: 0,
+            dailyAiLimit: entitlements.dailyAiLimit,
+            entitlements,
+            plans: [],
+          }
+        : null,
+    aiUsage: syncedAiUsage,
     usageLoading,
     reasoningMode,
     setReasoningMode,

@@ -21,7 +21,7 @@ import { chatSyncGuard } from './useRealtimeSync';
 import { deduplicateMessages } from '../utils/chatDedupe';
 import { extractPlanTasksFromMarkdown, type PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
-const AI_REQUEST_TIMEOUT_MS = 8500;
+const AI_REQUEST_TIMEOUT_MS = 30000;
 
 export type AgentStage = 0 | 1 | 2 | 3;
 
@@ -39,7 +39,7 @@ interface UseAgentExecutionParams {
   highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
   onExpandChat: () => void;
-  onSessionActivity?: (sessionId?: string | null) => void;
+  onSessionActivity?: (sessionId?: string | null, sessionTitle?: string, userMessageText?: string) => void;
   onApplyServerEffects?: (applied: AppliedActionsSummary) => Promise<void> | void;
   currentPlan?: PlanTier;
   reasoningMode?: ReasoningModeId;
@@ -193,6 +193,7 @@ export function useAgentExecution({
       setLiveSteps([]);
       setThinkingStartedAt(null);
       setStreamingText('');
+      setMessages?.((prev) => prev.filter((m) => !m.id.startsWith('stream-pending-')));
       isExecutingRef.current = false;
       setIsAgentExecuting(false);
     }
@@ -260,14 +261,42 @@ export function useAgentExecution({
           return;
         }
       }
-      // Optimistic UI: show the user's bubble immediately, before the AI answers.
+      // Optimistic UI: show the user's bubble and assistant placeholder immediately, before the AI answers.
       const optimisticId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const streamPlaceholderId = `stream-pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const nowUserIso = new Date().toISOString();
+      const nowAssistantIso = new Date(Date.now() + 1).toISOString();
+      const optimisticUserMsg: ChatMessage = {
+        id: optimisticId,
+        sessionId: activeSessionId ?? null,
+        role: 'user',
+        content: message,
+        ...(attachmentMeta ? { attachmentMetaJson: JSON.stringify(attachmentMeta) } : {}),
+        vibe: activeSettings.aiVibe,
+        triggerType: 'CHAT',
+        createdAt: nowUserIso,
+      };
+      const placeholderAssistantMsg: ChatMessage = {
+        id: streamPlaceholderId,
+        sessionId: activeSessionId ?? null,
+        role: 'assistant',
+        content: '',
+        actionReceiptJson: null,
+        vibe: activeSettings.aiVibe,
+        triggerType: 'CHAT',
+        createdAt: nowAssistantIso,
+      };
       const preSendMessages = messagesRef.current;
-      if (setMessages && !opts?.regenerate && !opts?.replaceFromMessageId) {
-        setMessages((prev) => [...prev, {
-          id: optimisticId, sessionId: activeSessionId ?? null, role: 'user', content: message,
-          vibe: activeSettings.aiVibe, triggerType: 'CHAT', createdAt: new Date().toISOString(),
-        }]);
+      if (setMessages && !opts?.regenerate) {
+        if (opts?.replaceFromMessageId) {
+          setMessages((prev) => {
+            const idx = prev.findIndex((m) => m.id === opts.replaceFromMessageId);
+            const prefix = idx >= 0 ? prev.slice(0, idx) : prev;
+            return [...prefix, optimisticUserMsg, placeholderAssistantMsg];
+          });
+        } else {
+          setMessages((prev) => [...prev, optimisticUserMsg, placeholderAssistantMsg]);
+        }
       }
       const activeLang = getActiveLanguage();
       const executeOfflineTurn = (reqId: string) => {
@@ -379,15 +408,6 @@ export function useAgentExecution({
             ...(offlineAppliedBanner ? { summaryLabel: offlineAppliedBanner } : {}),
           });
         }
-        enqueueOutboxItem({
-          id: assistantMsgId,
-          kind: 'chat_note',
-          localId: assistantMsgId,
-          sessionId: activeSessionId ?? null,
-          message,
-          createdAt: nowIso,
-        });
-        setLocalFallbackMode(true);
         const localExecutionSteps: ExecutionStepItem[] = [
           { key: 'intent_analysis', status: 'done', durationMs: 42 },
           { key: 'schedule_context', status: 'done', durationMs: 68, detail: `${fb.shiftUpdate?.workStartHour ?? activeSettings.workStartHour}–${fb.shiftUpdate?.workEndHour ?? activeSettings.workEndHour}` },
@@ -403,21 +423,108 @@ export function useAgentExecution({
           providerUsed: fb.providerUsed,
           modelUsed: fb.modelUsed,
         });
-        setMessages?.((prev) =>
-          deduplicateMessages([
-            ...prev,
-            {
-              id: assistantMsgId,
-              sessionId: activeSessionId ?? null,
-              role: 'assistant',
-              content: fb.reply,
+        const localAssistantMsg: ChatMessage = {
+          id: assistantMsgId,
+          sessionId: activeSessionId ?? null,
+          role: 'assistant',
+          content: fb.reply,
+          actionReceiptJson: receiptJson,
+          vibe: activeSettings.aiVibe,
+          triggerType: 'CHAT',
+          createdAt: nowIso,
+        };
+        setMessages?.((prev) => {
+          const withoutPending = prev.filter((m) => m.id !== streamPlaceholderId);
+          return deduplicateMessages([...withoutPending, localAssistantMsg]);
+        });
+        const canPersistToServer =
+          (typeof navigator === 'undefined' || navigator.onLine) && !activeSettings.localOnlyLock;
+        if (canPersistToServer) {
+          const targetSid = activeSessionId || 'default';
+          void apiFetch(`/api/chat/sessions/${encodeURIComponent(targetSid)}/messages/local`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userContent: message,
+              assistantContent: fb.reply,
               actionReceiptJson: receiptJson,
+              attachmentMetaJson: attachmentMeta ? JSON.stringify(attachmentMeta) : null,
               vibe: activeSettings.aiVibe,
-              triggerType: 'CHAT',
-              createdAt: nowIso,
-            },
-          ])
-        );
+            }),
+          })
+            .then(async (persistRes) => {
+              if (!persistRes.ok) {
+                enqueueOutboxItem({
+                  id: assistantMsgId,
+                  kind: 'chat_note',
+                  localId: assistantMsgId,
+                  sessionId: activeSessionId ?? null,
+                  message,
+                  assistantContent: fb.reply,
+                  actionReceiptJson: receiptJson,
+                  attachmentMetaJson: attachmentMeta ? JSON.stringify(attachmentMeta) : null,
+                  vibe: activeSettings.aiVibe,
+                  createdAt: nowIso,
+                });
+                return;
+              }
+              const persisted = (await persistRes.json()) as {
+                sessionId?: string;
+                sessionTitle?: string;
+                userMessage?: ChatMessage;
+                assistantMessage?: ChatMessage;
+              };
+              setMessages?.((prev) => {
+                let next = [...prev];
+                if (persisted.userMessage) {
+                  const hasOpt = next.some((m) => m.id === optimisticId);
+                  next = hasOpt
+                    ? next.map((m) => (m.id === optimisticId ? persisted.userMessage! : m))
+                    : [...next, persisted.userMessage];
+                }
+                if (persisted.assistantMessage) {
+                  const hasLocal = next.some((m) => m.id === assistantMsgId);
+                  next = hasLocal
+                    ? next.map((m) =>
+                        m.id === assistantMsgId
+                          ? { ...persisted.assistantMessage!, isPinned: m.isPinned, pinnedAt: m.pinnedAt }
+                          : m
+                      )
+                    : [...next, persisted.assistantMessage];
+                }
+                return deduplicateMessages(next);
+              });
+              onSessionActivity?.(persisted.sessionId ?? activeSessionId, persisted.sessionTitle, message);
+            })
+            .catch(() => {
+              enqueueOutboxItem({
+                id: assistantMsgId,
+                kind: 'chat_note',
+                localId: assistantMsgId,
+                sessionId: activeSessionId ?? null,
+                message,
+                assistantContent: fb.reply,
+                actionReceiptJson: receiptJson,
+                attachmentMetaJson: attachmentMeta ? JSON.stringify(attachmentMeta) : null,
+                vibe: activeSettings.aiVibe,
+                createdAt: nowIso,
+              });
+            });
+        } else {
+          enqueueOutboxItem({
+            id: assistantMsgId,
+            kind: 'chat_note',
+            localId: assistantMsgId,
+            sessionId: activeSessionId ?? null,
+            message,
+            assistantContent: fb.reply,
+            actionReceiptJson: receiptJson,
+            attachmentMetaJson: attachmentMeta ? JSON.stringify(attachmentMeta) : null,
+            vibe: activeSettings.aiVibe,
+            createdAt: nowIso,
+          });
+        }
+        setLocalFallbackMode(true);
         setPendingSchedule(!autoAppliedOffline && fb.intent === 'schedule_action' && fb.proposedTasks.length > 0 ? { messageId: assistantMsgId, tasks: fb.proposedTasks } : null);
         recordReceipt(
           reqId,
@@ -500,7 +607,8 @@ export function useAgentExecution({
           } catch { /* non-json error */ }
 
           if (errCode === 'QUOTA_WINDOW_EXHAUSTED' || errCode === 'MODE_LOCKED') {
-            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== streamPlaceholderId));
+            requestPrefillDraft(message);
             onQuotaError?.({
               limitType: errCode === 'MODE_LOCKED' ? 'MODE' : limitType,
               resetsInText,
@@ -517,13 +625,13 @@ export function useAgentExecution({
             errCode === 'FEATURE_REQUIRES_PRO' ||
             errCode === 'FEATURE_REQUIRES_ULTRA'
           ) {
-            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== streamPlaceholderId));
             onPlanGateError?.(errCode, parsedErrText || 'Tính năng yêu cầu nâng cấp gói.', requiredPlan);
             return;
           }
 
           if (!isAuthenticated && currentPlan === 'FREE' && isGuestAuthBlockedResponse(res.status, errCode, parsedErrText)) {
-            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== streamPlaceholderId));
             writeGuestChatSnapshot({
               messages: preSendMessages,
               pendingPrompt: message,
@@ -537,10 +645,11 @@ export function useAgentExecution({
             executeOfflineTurn(requestId);
             return;
           }
-          setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+          setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId && m.id !== streamPlaceholderId));
           throw new Error(parsedErrText || await readApiError(res, 'Không gửi được tin nhắn. Vui lòng thử lại.'));
         }
         let returnedSessionId = activeSessionId;
+        let returnedSessionTitle: string | undefined;
         let streamedAccumulator = '';
         let receivedDone = false;
         const assistantMessageId = `stream-${requestId}`;
@@ -549,6 +658,7 @@ export function useAgentExecution({
         const commitDonePayload = (payload: Parameters<Parameters<typeof consumeAgentSseStream>[1]['onDone']>[0]) => {
           receivedDone = true;
           returnedSessionId = payload.sessionId ?? activeSessionId;
+          returnedSessionTitle = payload.sessionTitle;
           chatSyncGuard.endStream(3000);
           const finishedSteps = (payload.executionSteps && payload.executionSteps.length > 0
             ? payload.executionSteps
@@ -681,11 +791,22 @@ export function useAgentExecution({
                   createdAt: streamStartedAt,
                 };
             setMessages?.((prev) => {
-              let updated = prev;
-              if (payload.userMessage) {
-                updated = prev
-                  .filter((m) => m.id !== payload.userMessage!.id)
-                  .map((m) => (m.id === optimisticId ? payload.userMessage! : m));
+              let updated = prev.filter((m) => m.id !== streamPlaceholderId);
+              const canonicalUser = payload.userMessage;
+              if (canonicalUser) {
+                const hasCanonicalUser = updated.some((m) => m.id === canonicalUser.id);
+                const hasOptimisticUser = updated.some((m) => m.id === optimisticId);
+                if (hasCanonicalUser && hasOptimisticUser) {
+                  updated = updated
+                    .filter((m) => m.id !== optimisticId)
+                    .map((m) => (m.id === canonicalUser.id ? canonicalUser : m));
+                } else if (hasCanonicalUser) {
+                  updated = updated.map((m) => (m.id === canonicalUser.id ? canonicalUser : m));
+                } else if (hasOptimisticUser) {
+                  updated = updated.map((m) => (m.id === optimisticId ? canonicalUser : m));
+                } else {
+                  updated = [...updated, canonicalUser];
+                }
               }
               const existingIdx = updated.findIndex(
                 (m) => m.id === committedAssistant.id || m.id === assistantMessageId
@@ -722,9 +843,11 @@ export function useAgentExecution({
               streamedAccumulator += delta;
               if (setMessages) {
                 setMessages((prev) => {
-                  const idx = prev.findIndex((m) => m.id === assistantMessageId);
+                  const idx = prev.findIndex((m) => m.id === assistantMessageId || m.id === streamPlaceholderId);
                   if (idx !== -1) {
-                    return prev.map((m, i) => (i === idx ? { ...m, content: streamedAccumulator } : m));
+                    return prev.map((m, i) =>
+                      i === idx ? { ...m, id: assistantMessageId, content: streamedAccumulator } : m
+                    );
                   }
                   return deduplicateMessages([
                     ...prev,
@@ -757,7 +880,7 @@ export function useAgentExecution({
         }
         setAgentStage(3);
         onBillingUsed?.();
-        onSessionActivity?.(returnedSessionId);
+        onSessionActivity?.(returnedSessionId, returnedSessionTitle, message);
         await syncNow();
       });
       } catch (err) {
@@ -815,7 +938,11 @@ export function useAgentExecution({
     setStreamingText('');
     setIsAgentExecuting(false);
     if (streamMsgId) {
-      setMessages?.((prev) => prev.filter((m) => !(m.id === streamMsgId && !m.content.trim())));
+      setMessages?.((prev) =>
+        prev.filter((m) => !(m.id === streamMsgId && !m.content.trim()) && !m.id.startsWith('stream-pending-'))
+      );
+    } else {
+      setMessages?.((prev) => prev.filter((m) => !m.id.startsWith('stream-pending-')));
     }
     if (reqId) {
       await apiFetch('/api/ai/abort', {

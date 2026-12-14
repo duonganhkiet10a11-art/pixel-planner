@@ -43,7 +43,7 @@ interface WorkspaceActionsParams {
   highlightTasks: (ids: string[]) => void;
   onCelebrate: () => void;
   onExpandChat: () => void;
-  onSessionActivity?: (sessionId?: string | null) => void;
+  onSessionActivity?: (sessionId?: string | null, sessionTitle?: string, userMessageText?: string) => void;
   currentPlan?: PlanTier;
   reasoningMode?: ReasoningModeId;
   onPlanGateError?: (code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => void;

@@ -41,6 +41,8 @@ function normalizeProvider(val?: string | null): AiProvider {
 
 aiRouter.get('/usage', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Vary', 'Authorization');
     const billingUserId = resolveBillingUserId(req);
     const snapshot = await getAiUsageSnapshot(billingUserId, req.verifiedEmail);
     res.json(snapshot);
@@ -58,6 +60,8 @@ aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction
 
 aiRouter.get('/messages', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Vary', 'Authorization');
     const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
     const requestedSessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId.trim() : '';
     if (!requestedSessionId) {
@@ -150,7 +154,7 @@ async function executeChatTurn(
     : await prisma.chatMessage.create({
         data: { sessionId: session.id, role: 'user', content, attachmentMetaJson, vibe: activeVibe, triggerType: 'CHAT' },
       });
-  const sessionTitle = !parsed.regenerate && userMsgCount === 0
+  const sessionTitle = !parsed.regenerate && (userMsgCount === 0 || session.title === 'Cuộc trò chuyện mới')
     ? await autoTitleSessionFromMessage(session.id, content, Boolean(parsed.replaceFromMessageId))
     : session.title;
 
@@ -205,11 +209,22 @@ async function executeChatTurn(
     }
   }
 
+  const assistantCreatedAt = new Date(
+    Math.max(Date.now(), (userMessage?.createdAt.getTime() ?? 0) + 2)
+  );
   const [assistantMessage] = await Promise.all([
     prisma.chatMessage.create({
-      data: { sessionId: session.id, role: 'assistant', content: agentResult.reply, actionReceiptJson: finalReceiptJson, vibe: activeVibe, triggerType: 'CHAT' },
+      data: {
+        sessionId: session.id,
+        role: 'assistant',
+        content: agentResult.reply,
+        actionReceiptJson: finalReceiptJson,
+        vibe: activeVibe,
+        triggerType: 'CHAT',
+        createdAt: assistantCreatedAt,
+      },
     }),
-    prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: new Date() } }),
+    prisma.chatSession.update({ where: { id: session.id }, data: { updatedAt: assistantCreatedAt } }),
   ]);
 
   if (userMessage) emitNewAiMessage(userMessage, ownerUid);

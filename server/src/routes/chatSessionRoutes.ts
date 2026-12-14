@@ -2,7 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { canAccessChatSession, LOCAL_GUEST_UID, resolveOwnerUid } from '../lib/requestAuth';
-import { ensureDefaultChatSession } from '../services/chatSessionService';
+import { autoTitleSessionFromMessage, ensureDefaultChatSession } from '../services/chatSessionService';
 
 export const chatSessionRouter = Router();
 
@@ -13,6 +13,14 @@ const createSessionSchema = z.object({
 
 const renameSessionSchema = z.object({
   title: z.string().trim().min(1).max(120),
+});
+
+const localSyncMessagesSchema = z.object({
+  userContent: z.string().trim().min(1).max(32000),
+  assistantContent: z.string().trim().min(1).max(32000),
+  actionReceiptJson: z.string().max(64000).nullable().optional(),
+  attachmentMetaJson: z.string().max(16000).nullable().optional(),
+  vibe: z.string().trim().max(40).optional(),
 });
 
 const importGuestSchema = z.object({
@@ -26,6 +34,7 @@ const importGuestSchema = z.object({
         attachmentMetaJson: z.string().max(16000).nullable().optional(),
         vibe: z.string().trim().max(40).optional(),
         triggerType: z.string().trim().max(40).optional(),
+        isPinned: z.boolean().optional(),
         createdAt: z.string().optional(),
       })
     )
@@ -36,6 +45,8 @@ const importGuestSchema = z.object({
 // GET /api/chat/sessions
 chatSessionRouter.get('/sessions', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Vary', 'Authorization');
     const ownerUid = resolveOwnerUid(req);
     await ensureDefaultChatSession(undefined, ownerUid);
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
@@ -99,6 +110,8 @@ chatSessionRouter.post('/sessions', async (req: Request, res: Response, next: Ne
 // GET /api/chat/sessions/:id
 chatSessionRouter.get('/sessions/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Vary', 'Authorization');
     const id = String(req.params.id);
     if (!(await canAccessChatSession(id, req.verifiedUid))) {
       res.status(403).json({ error: 'Forbidden: session belongs to another user' });
@@ -186,6 +199,8 @@ const handleImportGuestSession = async (req: Request, res: Response, next: NextF
             attachmentMetaJson: m.attachmentMetaJson ?? null,
             vibe: m.vibe || 'CALM_FOCUS',
             triggerType: m.triggerType || 'CHAT',
+            isPinned: Boolean(m.isPinned),
+            pinnedAt: m.isPinned ? safeDate : null,
             createdAt: safeDate,
           },
         });
@@ -209,3 +224,135 @@ const handleImportGuestSession = async (req: Request, res: Response, next: NextF
 
 chatSessionRouter.post('/import-guest', handleImportGuestSession);
 chatSessionRouter.post('/sessions/import-guest', handleImportGuestSession);
+
+// GET /api/chat/pinned — List pinned/reminder chat messages for current user (or specific session)
+chatSessionRouter.get('/pinned', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Vary', 'Authorization');
+    const ownerUid = resolveOwnerUid(req);
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId.trim() : '';
+
+    if (sessionId) {
+      if (!(await canAccessChatSession(sessionId, req.verifiedUid))) {
+        res.status(403).json({ error: 'Forbidden: session belongs to another user' });
+        return;
+      }
+      const items = await prisma.chatMessage.findMany({
+        where: { sessionId, isPinned: true },
+        orderBy: [{ pinnedAt: 'desc' }, { createdAt: 'desc' }],
+        include: { session: { select: { id: true, title: true } } },
+      });
+      res.json({ items });
+      return;
+    }
+
+    const sessionFilter = req.verifiedUid
+      ? { userId: req.verifiedUid }
+      : { OR: [{ userId: LOCAL_GUEST_UID }, { userId: null }] };
+    const items = await prisma.chatMessage.findMany({
+      where: {
+        isPinned: true,
+        session: sessionFilter,
+      },
+      orderBy: [{ pinnedAt: 'desc' }, { createdAt: 'desc' }],
+      take: 100,
+      include: { session: { select: { id: true, title: true } } },
+    });
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/chat/sessions/:id/messages/local — Persist local-fallback exchange to DB
+chatSessionRouter.post('/sessions/:id/messages/local', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const ownerUid = resolveOwnerUid(req);
+    const session = id && id !== 'default'
+      ? await prisma.chatSession.findUnique({ where: { id } })
+      : await ensureDefaultChatSession(undefined, ownerUid);
+
+    if (!session) {
+      res.status(404).json({ error: 'Không tìm thấy cuộc trò chuyện.' });
+      return;
+    }
+    if (!(await canAccessChatSession(session.id, req.verifiedUid))) {
+      res.status(403).json({ error: 'Forbidden: session belongs to another user' });
+      return;
+    }
+
+    const parsed = localSyncMessagesSchema.parse(req.body ?? {});
+    const userTime = new Date();
+    const assistantTime = new Date(userTime.getTime() + 2);
+    const vibe = parsed.vibe === 'WARM_COACH' ? 'WARM_COACH' : 'CALM_FOCUS';
+
+    const [userMessage, assistantMessage] = await prisma.$transaction([
+      prisma.chatMessage.create({
+        data: {
+          sessionId: session.id,
+          role: 'user',
+          content: parsed.userContent,
+          attachmentMetaJson: parsed.attachmentMetaJson ?? null,
+          vibe,
+          triggerType: 'CHAT',
+          createdAt: userTime,
+        },
+      }),
+      prisma.chatMessage.create({
+        data: {
+          sessionId: session.id,
+          role: 'assistant',
+          content: parsed.assistantContent,
+          actionReceiptJson: parsed.actionReceiptJson ?? null,
+          vibe,
+          triggerType: 'CHAT',
+          createdAt: assistantTime,
+        },
+      }),
+      prisma.chatSession.update({
+        where: { id: session.id },
+        data: { updatedAt: assistantTime },
+      }),
+    ]);
+
+    const sessionTitle = await autoTitleSessionFromMessage(session.id, parsed.userContent);
+    res.status(201).json({ sessionId: session.id, sessionTitle, userMessage, assistantMessage });
+  } catch (err) {
+    next(err);
+  }
+});
+// PATCH /api/chat/messages/:id/pin — Pin/unpin a chat message as a persistent reminder
+chatSessionRouter.patch('/messages/:id/pin', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const msg = await prisma.chatMessage.findUnique({ where: { id } });
+    if (!msg) {
+      res.status(404).json({ error: 'Không tìm thấy tin nhắn.' });
+      return;
+    }
+    if (msg.sessionId) {
+      if (!(await canAccessChatSession(msg.sessionId, req.verifiedUid))) {
+        res.status(403).json({ error: 'Forbidden: you do not own this message' });
+        return;
+      }
+    } else if (req.verifiedUid) {
+      res.status(403).json({ error: 'Forbidden: you do not own this message' });
+      return;
+    }
+
+    const requestedPinned = typeof req.body?.pinned === 'boolean' ? req.body.pinned : !msg.isPinned;
+    const updated = await prisma.chatMessage.update({
+      where: { id },
+      data: {
+        isPinned: requestedPinned,
+        pinnedAt: requestedPinned ? new Date() : null,
+      },
+      include: { session: { select: { id: true, title: true } } },
+    });
+    res.json({ ok: true, message: updated });
+  } catch (err) {
+    next(err);
+  }
+});

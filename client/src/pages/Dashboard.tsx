@@ -9,6 +9,7 @@ import { useBilling } from '../hooks/useBilling';
 import { getStoredSessionId, useChatSessions } from '../hooks/useChatSessions';
 import { useFirestoreSync } from '../hooks/useFirestoreSync';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { usePinnedMessages } from '../hooks/usePinnedMessages';
 import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import { useThemeSync } from '../hooks/useThemeSync';
 import { useWorkReminderNudge } from '../hooks/useWorkReminderNudge';
@@ -17,7 +18,7 @@ import { useTranslation } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
 import { apiFetch } from '../lib/api';
-import type { AgentReceipt, BillingCycle, PlanTier, Task } from '../types/models';
+import type { AgentReceipt, BillingCycle, ChatMessage, PinnedMessageItem, PlanTier, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
 import { buildSampleTasks } from '../utils/sampleTasks';
@@ -77,14 +78,23 @@ export function Dashboard() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setSettings, setMessages, syncNow, highlightTasks } =
     useRealtimeSync({ activeSessionId });
+  const authScopeKey = user?.uid ?? (isAuthInitializing ? 'init' : 'guest');
   const receiptRestoreRef = useRef<(r: AgentReceipt | null) => void>(() => {});
   const chatSessions = useChatSessions({
     activeSessionId,
-    scopeKey: user?.uid ?? (isAuthInitializing ? 'init' : 'guest'),
+    scopeKey: authScopeKey,
     setActiveSessionId,
     setMessages,
     onRestoreReceipt: (r) => receiptRestoreRef.current(r),
   });
+  const {
+    pinnedMessages,
+    refreshPinned,
+    togglePinMessage,
+    unpinMessage,
+  } = usePinnedMessages(authScopeKey, setMessages);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+  const highlightMsgTimerRef = useRef<number | null>(null);
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
   const [desktopView, setDesktopView] = useState<DesktopWorkspaceView>('ai');
   const [adminBadgeCount, setAdminBadgeCount] = useState(0);
@@ -206,7 +216,7 @@ export function Dashboard() {
     applyStudentClaimResult,
     triggerGateError,
     triggerQuotaError,
-  } = useBilling(user?.uid ?? (isAuthInitializing ? 'init' : 'guest'));
+  } = useBilling(authScopeKey);
 
   useEffect(() => {
     const onHistory = () => void loadHistory();
@@ -240,7 +250,11 @@ export function Dashboard() {
     cloud, isAuthenticated: Boolean(user), messages, activeSettings, activeTasks, activeSessionId, today, isConnected, setTasks, setSettings, setMessages, syncNow, highlightTasks,
     onCelebrate: () => setCelebrateTrigger((n) => n + 1),
     onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
-    onSessionActivity: (sid) => { if (sid && sid !== activeSessionId) setActiveSessionId(sid); void chatSessions.refreshSessions(false); },
+    onSessionActivity: (sid, sessionTitle, userMessageText) => {
+      if (sid && sid !== activeSessionId) setActiveSessionId(sid);
+      chatSessions.bumpSessionMeta(sid, sessionTitle, userMessageText);
+      void chatSessions.refreshSessions(false);
+    },
     currentPlan,
     reasoningMode,
     onPlanGateError: triggerGateError,
@@ -458,6 +472,38 @@ export function Dashboard() {
     setMobileDockTab('settings');
   };
 
+  const handleJumpToPinnedMessage = async (item: PinnedMessageItem) => {
+    setActiveTab('today');
+    setDesktopView('ai');
+    setMobileDockTab('ai');
+    if (item.sessionId && item.sessionId !== activeSessionId) {
+      await chatSessions.selectSession(item.sessionId);
+    }
+    setHighlightedMessageId(item.id);
+    if (highlightMsgTimerRef.current) window.clearTimeout(highlightMsgTimerRef.current);
+    highlightMsgTimerRef.current = window.setTimeout(() => setHighlightedMessageId(null), 2600);
+  };
+
+  const handleTogglePinMessage = (msg: ChatMessage) => {
+    const sessTitle = chatSessions.sessions.find((s) => s.id === (msg.sessionId ?? activeSessionId))?.title;
+    void togglePinMessage(msg, sessTitle);
+  };
+
+  const handleConvertPinnedToTask = async (item: PinnedMessageItem) => {
+    const cleanTitle = item.content.replace(/\s+/g, ' ').trim().slice(0, 90) || 'Nhắc việc từ trợ lý';
+    await handleCreateTask({
+      title: cleanTitle,
+      description: 'Tạo từ mục Tin đã nhắc trong AI Companion',
+      category: 'PERSONAL',
+      priority: 'HIGH',
+      dueDate: today,
+      dueTime: null,
+      isImportantDay: false,
+      repeatType: 'NONE',
+    });
+    triggerNudge('Đã thêm vào lịch hôm nay', cleanTitle);
+  };
+
   const toggleShiftDayNight = () => {
     const nextShift = isNightShift ? SHIFT_PRESETS.DAY : SHIFT_PRESETS.NIGHT;
     void handleUpdateSettings({
@@ -557,8 +603,10 @@ export function Dashboard() {
           onCreateSession={async () => { setActiveTab('today'); setMobileDockTab('ai'); setDesktopView('ai'); await chatSessions.createSession(user?.uid ?? null); }}
           onSelectSession={async (id) => { setActiveTab('today'); setMobileDockTab('ai'); setDesktopView('ai'); await chatSessions.selectSession(id); }}
           onRenameSession={chatSessions.renameSession}
-          onDeleteSession={chatSessions.deleteSession}
+          onDeleteSession={async (id) => { await chatSessions.deleteSession(id); void refreshPinned(); }}
           onToggleSettingsPopover={() => setSettingsPopoverOpen((v) => !v)}
+          pinnedMessages={pinnedMessages}
+          onJumpToPinnedMessage={(item) => void handleJumpToPinnedMessage(item)}
         />
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -636,10 +684,16 @@ export function Dashboard() {
                     onOpenStudio={() => setOnboardingOpen(true)}
                     onSendMessage={handleSendMessage} onRegenerateMessage={handleRegenerateMessage} onEditAndResend={handleEditAndResend}
                     onSelectSession={chatSessions.selectSession} onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
-                    onRenameSession={chatSessions.renameSession} onDeleteSession={chatSessions.deleteSession}
-                    onAbortAgent={handleAbortAgent} onUndoAgent={handleUndoAgent} onClearMessages={handleClearMessages}
+                    onRenameSession={chatSessions.renameSession} onDeleteSession={async (id) => { await chatSessions.deleteSession(id); void refreshPinned(); }}
+                    onAbortAgent={handleAbortAgent} onUndoAgent={handleUndoAgent} onClearMessages={async () => { await handleClearMessages(); void refreshPinned(); }}
                     onBatchAddTasks={handleApplyAiSchedule}
                     onViewSchedule={() => navigateToSchedule('timeline')}
+                    pinnedMessages={pinnedMessages}
+                    highlightedMessageId={highlightedMessageId}
+                    onTogglePinMessage={handleTogglePinMessage}
+                    onUnpinMessage={(id) => void unpinMessage(id)}
+                    onJumpToPinnedMessage={(item) => void handleJumpToPinnedMessage(item)}
+                    onConvertPinnedToTask={(item) => void handleConvertPinnedToTask(item)}
                   />
                 </div>
 

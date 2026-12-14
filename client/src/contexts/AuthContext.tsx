@@ -25,7 +25,53 @@ import { getActiveTranslations } from '../i18n/I18nContext';
 import { apiFetch } from '../lib/api';
 import { reconnectAuthenticatedSocket } from '../lib/socket';
 import { readApiError } from '../lib/apiErrors';
+import type { BillingCycle, PlanTier } from '../types/models';
 import { identifyAnalyticsUser, resetAnalyticsUser } from '../utils/analytics';
+
+export interface AccountPlanState {
+  plan: PlanTier;
+  planCycle: BillingCycle | null;
+  planExpiresAt: string | null;
+  isStudentVerified: boolean;
+}
+
+const DEFAULT_ACCOUNT_PLAN: AccountPlanState = {
+  plan: 'FREE',
+  planCycle: null,
+  planExpiresAt: null,
+  isStudentVerified: false,
+};
+
+function readCachedAccountPlan(uid?: string | null): AccountPlanState {
+  if (typeof window === 'undefined' || !uid) return DEFAULT_ACCOUNT_PLAN;
+  try {
+    const raw = window.localStorage.getItem(`pp_auth_plan_v1_${uid}`);
+    if (!raw) return DEFAULT_ACCOUNT_PLAN;
+    const parsed = JSON.parse(raw) as Partial<AccountPlanState>;
+    const plan: PlanTier = parsed.plan === 'PRO' || parsed.plan === 'ULTRA_PRO' ? parsed.plan : 'FREE';
+    if (plan !== 'FREE' && parsed.planExpiresAt) {
+      const exp = new Date(parsed.planExpiresAt).getTime();
+      if (Number.isFinite(exp) && exp < Date.now()) return DEFAULT_ACCOUNT_PLAN;
+    }
+    return {
+      plan,
+      planCycle: parsed.planCycle ?? null,
+      planExpiresAt: parsed.planExpiresAt ?? null,
+      isStudentVerified: Boolean(parsed.isStudentVerified),
+    };
+  } catch {
+    return DEFAULT_ACCOUNT_PLAN;
+  }
+}
+
+function writeCachedAccountPlan(uid: string | null | undefined, next: AccountPlanState): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    window.localStorage.setItem(`pp_auth_plan_v1_${uid}`, JSON.stringify(next));
+  } catch {
+    /* ignore storage limits */
+  }
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -35,6 +81,8 @@ interface AuthContextValue {
   isAdmin: boolean;
   adminChecking: boolean;
   twoFactorPending: boolean;
+  accountPlan: AccountPlanState;
+  updateAccountPlan: (patch: Partial<AccountPlanState>) => void;
   verifyLoginTwoFactor: (code: string) => Promise<void>;
   refreshAuthMe: (targetUser?: User | null) => Promise<boolean>;
   signInWithGoogle: (rememberMe?: boolean) => Promise<void>;
@@ -69,6 +117,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [adminChecking, setAdminChecking] = useState(false);
   const [twoFactorPending, setTwoFactorPending] = useState(false);
   const [sessionVer, setSessionVer] = useState<number>(1);
+  const [accountPlan, setAccountPlan] = useState<AccountPlanState>(DEFAULT_ACCOUNT_PLAN);
+
+  const updateAccountPlan = useCallback((patch: Partial<AccountPlanState>) => {
+    setAccountPlan((prev) => {
+      const next: AccountPlanState = {
+        plan: patch.plan ?? prev.plan,
+        planCycle: patch.planCycle !== undefined ? patch.planCycle : prev.planCycle,
+        planExpiresAt: patch.planExpiresAt !== undefined ? patch.planExpiresAt : prev.planExpiresAt,
+        isStudentVerified: patch.isStudentVerified !== undefined ? patch.isStudentVerified : prev.isStudentVerified,
+      };
+      const uid = auth?.currentUser?.uid;
+      if (uid) writeCachedAccountPlan(uid, next);
+      return next;
+    });
+  }, []);
 
   const refreshAuthMe = useCallback(async (targetUser?: User | null): Promise<boolean> => {
     setAdminChecking(true);
@@ -87,9 +150,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsAdmin(false);
         return false;
       }
-      const data = (await res.json().catch(() => ({}))) as { isAdmin?: boolean };
+      const data = (await res.json().catch(() => ({}))) as {
+        isAdmin?: boolean;
+        plan?: PlanTier;
+        planCycle?: BillingCycle | null;
+        planExpiresAt?: string | null;
+        isStudentVerified?: boolean;
+      };
       const verified = data.isAdmin === true;
       setIsAdmin(verified);
+      if (current?.uid) {
+        const normalizedPlan: PlanTier = data.plan === 'PRO' || data.plan === 'ULTRA_PRO' ? data.plan : 'FREE';
+        const nextPlanState: AccountPlanState = {
+          plan: normalizedPlan,
+          planCycle: data.planCycle ?? null,
+          planExpiresAt: data.planExpiresAt ?? null,
+          isStudentVerified: Boolean(data.isStudentVerified),
+        };
+        setAccountPlan(nextPlanState);
+        writeCachedAccountPlan(current.uid, nextPlanState);
+      } else {
+        setAccountPlan(DEFAULT_ACCOUNT_PLAN);
+      }
       return verified;
     } catch {
       setIsAdmin(false);
@@ -120,6 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsAuthInitializing(false);
         reconnectAuthenticatedSocket();
         if (nextUser) {
+          setAccountPlan(readCachedAccountPlan(nextUser.uid));
           identifyAnalyticsUser(nextUser.uid, { email: nextUser.email, displayName: nextUser.displayName });
           void refreshAuthMe(nextUser);
           void apiFetch('/api/account/status')
@@ -137,6 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setIsAdmin(false);
           setAdminChecking(false);
           setTwoFactorPending(false);
+          setAccountPlan(DEFAULT_ACCOUNT_PLAN);
           resetAnalyticsUser();
         }
       },
@@ -215,6 +299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     setTwoFactorPending(false);
     setIsAdmin(false);
+    setAccountPlan(DEFAULT_ACCOUNT_PLAN);
     if (!auth) return;
     await signOut(auth);
   }, []);
@@ -247,6 +332,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       adminChecking,
       twoFactorPending,
+      accountPlan,
+      updateAccountPlan,
       verifyLoginTwoFactor,
       refreshAuthMe,
       signInWithGoogle,
@@ -261,6 +348,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       adminChecking,
       twoFactorPending,
+      accountPlan,
+      updateAccountPlan,
       verifyLoginTwoFactor,
       refreshAuthMe,
       signInWithGoogle,

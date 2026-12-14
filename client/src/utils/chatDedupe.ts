@@ -51,7 +51,10 @@ export function deduplicateMessages(messages: ChatMessage[]): ChatMessage[] {
       const candNorm = String(candidate.content ?? '').trim();
       const dt = Math.abs(ts - toTimestampMs(candidate.createdAt));
 
-      if (normContent && candNorm === normContent && dt <= 5000) {
+      const bothCanonical = !isTempMessageId(candidate.id) && !isTempMessageId(msg.id);
+      if (bothCanonical) continue;
+
+      if (normContent && candNorm === normContent && dt <= 30_000) {
         dupIdx = i;
         break;
       }

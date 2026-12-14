@@ -4,6 +4,7 @@ import { getVietnamToday, prisma } from '../lib/prisma';
 import { createRateLimiter } from '../lib/rateLimit';
 import { requireTurnstile } from '../lib/verifyTurnstile';
 import { isEmailInAdminAllowlist } from '../middlewares/adminGuard';
+import { getOrCreateBillingUser, normalizePlanTier } from '../services/subscriptionService';
 import {
   AuthOtpError,
   precheckEmailLogin,
@@ -87,6 +88,7 @@ authOtpRouter.get('/me', async (req: Request, res: Response, next: NextFunction)
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
+    res.setHeader('Vary', 'Authorization');
 
     if (!req.verifiedUid) {
       res.json({
@@ -97,35 +99,27 @@ authOtpRouter.get('/me', async (req: Request, res: Response, next: NextFunction)
         plan: 'FREE',
         planCycle: null,
         planExpiresAt: null,
+        isStudentVerified: false,
       });
       return;
     }
 
     const email = req.verifiedEmail ? req.verifiedEmail.trim().toLowerCase() : null;
-    const today = getVietnamToday();
-    const dbUser = await prisma.user.upsert({
-      where: { id: req.verifiedUid },
-      update: email ? { email } : {},
-      create: {
-        id: req.verifiedUid,
-        email,
-        plan: 'FREE',
-        aiUsageDate: today,
-        aiUsageCount: 0,
-      },
-    });
+    const dbUser = await getOrCreateBillingUser(req.verifiedUid, email);
 
     const canonicalEmail = dbUser.email ? dbUser.email.trim().toLowerCase() : null;
     const isAdmin = Boolean(canonicalEmail && email && canonicalEmail === email && isEmailInAdminAllowlist(canonicalEmail));
+    const effectivePlan = normalizePlanTier(dbUser.plan);
 
     res.json({
       authenticated: true,
       uid: dbUser.id,
       email: canonicalEmail,
       isAdmin,
-      plan: dbUser.plan,
+      plan: effectivePlan,
       planCycle: dbUser.planCycle,
       planExpiresAt: dbUser.planExpiresAt ? dbUser.planExpiresAt.toISOString() : null,
+      isStudentVerified: Boolean(dbUser.isStudentVerified),
     });
   } catch (err) {
     next(err);

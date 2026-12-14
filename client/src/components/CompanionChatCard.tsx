@@ -9,13 +9,14 @@ import type { PlanGateNotice } from '../hooks/useBilling';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import type {
-  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, AiUsageSnapshot, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, PlanTier, Profession, QuotaExhaustedNotice, ReasoningModeId,
+  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, AiUsageSnapshot, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, PinnedMessageItem, PlanTier, Profession, QuotaExhaustedNotice, ReasoningModeId,
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
 import { AgentActionReceipt } from './companion/AgentConsoleBar';
 import { ChatHistoryDrawer } from './companion/ChatHistoryDrawer';
 import { ChatInputForm, ChatMessageStream } from './companion/ChatWidgets';
+import { PinnedRemindersBar } from './companion/PinnedRemindersBar';
 import { ProactiveStudioCanvas } from './companion/ProactiveStudioCanvas';
 import type { PlanTaskCandidate } from './companion/ResearchSourceCard';
 
@@ -56,6 +57,12 @@ interface CompanionChatCardProps {
   onAbortAgent: () => Promise<void>; onUndoAgent: () => Promise<void>; onClearMessages: () => Promise<void>;
   onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
   onViewSchedule?: () => void;
+  pinnedMessages?: PinnedMessageItem[];
+  highlightedMessageId?: string | null;
+  onTogglePinMessage?: (msg: ChatMessage) => void;
+  onUnpinMessage?: (messageId: string) => void;
+  onJumpToPinnedMessage?: (item: PinnedMessageItem) => void;
+  onConvertPinnedToTask?: (item: PinnedMessageItem) => void;
 }
 
 const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const;
@@ -88,6 +95,12 @@ export function CompanionChatCard({
   onChangeProvider, onSelectCompanion, onOpenStudio, onSendMessage, onRegenerateMessage,
   onEditAndResend, onSelectSession, onCreateSession, onRenameSession, onDeleteSession,
   onAbortAgent, onUndoAgent, onClearMessages, onBatchAddTasks, onViewSchedule,
+  pinnedMessages = [],
+  highlightedMessageId = null,
+  onTogglePinMessage,
+  onUnpinMessage,
+  onJumpToPinnedMessage,
+  onConvertPinnedToTask,
 }: CompanionChatCardProps) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -424,7 +437,15 @@ export function CompanionChatCard({
           onDeleteSession={onDeleteSession}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden">
+          {pinnedMessages.length > 0 && onJumpToPinnedMessage && onUnpinMessage && (
+            <PinnedRemindersBar
+              pinnedMessages={pinnedMessages}
+              onJumpToMessage={onJumpToPinnedMessage}
+              onUnpinMessage={onUnpinMessage}
+              onConvertToTask={onConvertPinnedToTask}
+            />
+          )}
           {isEmptyStage ? (
             <>
               {/* Desktop Proactive Studio Stage */}
@@ -497,6 +518,8 @@ export function CompanionChatCard({
                   onDismissQuotaNotice={onDismissQuotaNotice}
                   onFallbackLowMode={onSelectReasoningMode ? () => onSelectReasoningMode('LOW') : undefined}
                   onOpenPlanUpgrade={onOpenPlanUpgrade}
+                  onTogglePin={onTogglePinMessage}
+                  highlightedMessageId={highlightedMessageId}
                 />
               </div>
             </>
@@ -531,6 +554,8 @@ export function CompanionChatCard({
               onDismissQuotaNotice={onDismissQuotaNotice}
               onFallbackLowMode={onSelectReasoningMode ? () => onSelectReasoningMode('LOW') : undefined}
               onOpenPlanUpgrade={onOpenPlanUpgrade}
+              onTogglePin={onTogglePinMessage}
+              highlightedMessageId={highlightedMessageId}
             />
           )}
 

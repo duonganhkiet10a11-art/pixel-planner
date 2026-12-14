@@ -115,29 +115,62 @@ export function resolveBillingUserId(req: Request): string {
 
 export async function getOrCreateBillingUser(userId: string, email?: string | null) {
   const today = getVietnamToday();
+  const normalizedEmail = email ? email.trim().toLowerCase() : null;
   let user = await prisma.user.upsert({
     where: { id: userId },
-    update: email ? { email } : {},
+    update: normalizedEmail ? { email: normalizedEmail } : {},
     create: {
       id: userId,
-      email: email ?? null,
+      email: normalizedEmail,
       plan: 'FREE',
       aiUsageDate: today,
       aiUsageCount: 0,
     },
   });
 
+  const now = new Date();
   const isExpired =
     user.plan !== 'FREE' &&
     user.planExpiresAt !== null &&
-    user.planExpiresAt.getTime() < Date.now();
+    user.planExpiresAt.getTime() < now.getTime();
   const needsUsageReset = user.aiUsageDate !== today;
 
-  if (isExpired || needsUsageReset) {
+  // Self-heal plan if user has a valid active PAID transaction that hasn't expired
+  let recoveredPlanData: { plan: PlanTier; planCycle: string; planExpiresAt: Date | null } | null = null;
+  if ((user.plan === 'FREE' || isExpired) && userId !== LOCAL_GUEST_UID && !userId.startsWith('guest:')) {
+    const activePaidTx = await prisma.billingTransaction.findFirst({
+      where: {
+        status: 'PAID',
+        OR: [{ userId }, ...(normalizedEmail ? [{ userEmailSnapshot: normalizedEmail }] : [])],
+        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
+      },
+      orderBy: { paidAt: 'desc' },
+    });
+    if (activePaidTx) {
+      const txPlan = normalizePlanTier(activePaidTx.plan);
+      if (txPlan !== 'FREE') {
+        recoveredPlanData = {
+          plan: txPlan,
+          planCycle: activePaidTx.billingCycle,
+          planExpiresAt: activePaidTx.expiresAt,
+        };
+      }
+    }
+  }
+
+  if (recoveredPlanData || isExpired || needsUsageReset) {
     user = await prisma.user.update({
       where: { id: userId },
       data: {
-        ...(isExpired ? { plan: 'FREE', planCycle: null, planExpiresAt: null } : {}),
+        ...(recoveredPlanData
+          ? {
+              plan: recoveredPlanData.plan,
+              planCycle: recoveredPlanData.planCycle,
+              planExpiresAt: recoveredPlanData.planExpiresAt,
+            }
+          : isExpired
+            ? { plan: 'FREE', planCycle: null, planExpiresAt: null }
+            : {}),
         ...(needsUsageReset ? { aiUsageDate: today, aiUsageCount: 0 } : {}),
       },
     });

@@ -53,6 +53,10 @@ const checkoutSchema = z.object({
 // GET /api/billing/plans
 billingRouter.get('/plans', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Vary', 'Authorization');
     const userId = resolveBillingUserId(req);
     const summary = await getBillingSummary(userId, req.verifiedEmail);
     res.json(summary);

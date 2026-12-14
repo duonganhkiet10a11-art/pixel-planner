@@ -25,7 +25,18 @@ export interface OutboxTicketPayload {
 export type OfflineOutboxItem =
   | { id: string; kind: 'task_op'; op: OfflineTaskOp; createdAt: string }
   | { id: string; kind: 'support_ticket'; payload: OutboxTicketPayload; createdAt: string }
-  | { id: string; kind: 'chat_note'; localId: string; sessionId?: string | null; message: string; createdAt: string };
+  | {
+      id: string;
+      kind: 'chat_note';
+      localId: string;
+      sessionId?: string | null;
+      message: string;
+      assistantContent?: string;
+      actionReceiptJson?: string | null;
+      attachmentMetaJson?: string | null;
+      vibe?: string;
+      createdAt: string;
+    };
 
 const syncedIdsInMemory = new Set<string>();
 let flushingOutbox = false;
@@ -150,14 +161,35 @@ export async function flushOfflineOutbox(): Promise<{ flushedCount: number; rema
             remaining.push(item);
           }
         } else if (item.kind === 'chat_note') {
-          // Verify backend health before marking offline AI exchange as cloud-synced
-          const ping = await apiFetch('/api/health', { method: 'GET', cache: 'no-store' });
-          if (ping.ok) {
-            flushedCount += 1;
-            syncedIdsInMemory.add(item.id);
-            syncedIdsInMemory.add(item.localId);
+          if (item.assistantContent) {
+            const targetSid = item.sessionId || 'default';
+            const syncRes = await apiFetch(`/api/chat/sessions/${encodeURIComponent(targetSid)}/messages/local`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userContent: item.message,
+                assistantContent: item.assistantContent,
+                actionReceiptJson: item.actionReceiptJson ?? null,
+                attachmentMetaJson: item.attachmentMetaJson ?? null,
+                vibe: item.vibe,
+              }),
+            });
+            if (syncRes.ok) {
+              flushedCount += 1;
+              syncedIdsInMemory.add(item.id);
+              syncedIdsInMemory.add(item.localId);
+            } else {
+              remaining.push(item);
+            }
           } else {
-            remaining.push(item);
+            const ping = await apiFetch('/api/health', { method: 'GET', cache: 'no-store' });
+            if (ping.ok) {
+              flushedCount += 1;
+              syncedIdsInMemory.add(item.id);
+              syncedIdsInMemory.add(item.localId);
+            } else {
+              remaining.push(item);
+            }
           }
         }
       } catch {

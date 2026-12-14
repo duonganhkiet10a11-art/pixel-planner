@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCircle2, Clock, Copy, Gauge, Lock, LogIn, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { ArrowDown, Check, CheckCircle2, Clock, Copy, Gauge, Lock, LogIn, Pencil, Pin, RefreshCw, Send, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
@@ -47,6 +47,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onDismissQuotaNotice,
   onFallbackLowMode,
   onOpenPlanUpgrade,
+  onTogglePin,
+  highlightedMessageId = null,
 }: {
   messages: ChatMessage[];
   streamingText?: string;
@@ -77,6 +79,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   onDismissQuotaNotice?: () => void;
   onFallbackLowMode?: () => void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
+  onTogglePin?: (msg: ChatMessage) => void;
+  highlightedMessageId?: string | null;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -106,8 +110,19 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   };
 
   useEffect(() => {
+    if (!highlightedMessageId) return;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const el = container.querySelector<HTMLElement>(`[data-msg-id="${CSS.escape(highlightedMessageId)}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightedMessageId, messages.length]);
+
+  useEffect(() => {
+    if (highlightedMessageId) return;
     scrollToBottom('smooth');
-  }, [messages.length, messages[messages.length - 1]?.id, streamingText, receiptKey]);
+  }, [highlightedMessageId, messages.length, messages[messages.length - 1]?.id, streamingText, receiptKey]);
 
   const handleStreamScroll = () => {
     const el = scrollContainerRef.current;
@@ -179,6 +194,10 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           (msg as unknown as { message?: unknown }).message;
         const msgContent = typeof rawText === 'string' ? rawText : rawText != null ? String(rawText) : '';
         const isPraise = msg.triggerType === 'TASK_PRAISE';
+        const isLiveStreamEmpty = !isUser && disabled && msg.id.startsWith('stream-') && !msgContent.trim();
+        if (isLiveStreamEmpty) return null;
+        const isHighlighted = highlightedMessageId === msg.id;
+        const isPinned = Boolean(msg.isPinned);
 
         if (!isUser && isPraise) {
           return (
@@ -195,7 +214,14 @@ export const ChatMessageStream = memo(function ChatMessageStream({
           const isEditing = editingId === msg.id;
           const attachmentMeta = parseAttachmentMeta(msg.attachmentMetaJson);
           return (
-            <div key={msg.id} className="group flex flex-col items-end gap-1">
+            <div
+              key={msg.id}
+              data-msg-id={msg.id}
+              data-role="user"
+              className={`group flex flex-col items-end gap-1 rounded-2xl transition-all ${
+                isHighlighted ? 'ring-2 ring-[#D96B38]/60 ring-offset-2 ring-offset-[var(--bg-canvas)]' : ''
+              }`}
+            >
               {isEditing ? (
                 <div className="w-full max-w-[92%] space-y-2 rounded-2xl border border-[var(--accent-primary)] bg-[var(--surface-elevated)] p-3 shadow-xs">
                   <textarea
@@ -229,7 +255,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                 </div>
               ) : (
                 <>
-                  <div className="max-w-[88%] break-words whitespace-pre-line rounded-2xl rounded-br-md bg-[#D96B38] px-4 py-2.5 text-sm leading-[1.6] text-white shadow-2xs">
+                  <div className="max-w-[88%] break-words whitespace-pre-line rounded-2xl rounded-br-md bg-[#D96B38] px-4 py-2.5 text-sm leading-[1.6] text-white shadow-2xs dark:bg-[#D96B38] dark:text-white">
                     {attachmentMeta && (
                       <div className="mb-1">
                         <AttachmentChip attachment={attachmentMeta} variant="bubble" />
@@ -237,18 +263,36 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                     )}
                     <span>{msgContent}</span>
                   </div>
-                  {onEditResend && (
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => { setEditingId(msg.id); setEditDraft(msgContent); }}
-                      aria-label="Sửa và gửi lại"
-                      className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium opacity-80 disabled:opacity-40 sm:min-h-[32px] sm:px-2 sm:opacity-0 sm:group-hover:opacity-100"
-                    >
-                      <Pencil className="h-3 w-3" />
-                      <span>Sửa</span>
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {onTogglePin && (
+                      <button
+                        type="button"
+                        onClick={() => onTogglePin(msg)}
+                        aria-label={isPinned ? 'Bỏ nhắc tin nhắn' : 'Nhắc / Ghim tin nhắn'}
+                        data-testid={`pin-msg-${msg.id}`}
+                        className={`tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[11px] font-medium sm:min-h-[32px] ${
+                          isPinned
+                            ? 'text-[#D96B38] opacity-100'
+                            : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100'
+                        }`}
+                      >
+                        <Pin className="h-3 w-3" strokeWidth={isPinned ? 2.2 : 1.75} />
+                        <span>{isPinned ? 'Đã nhắc' : 'Nhắc'}</span>
+                      </button>
+                    )}
+                    {onEditResend && (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => { setEditingId(msg.id); setEditDraft(msgContent); }}
+                        aria-label="Sửa và gửi lại"
+                        className="tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium opacity-80 disabled:opacity-40 sm:min-h-[32px] sm:px-2 sm:opacity-0 sm:group-hover:opacity-100"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span>Sửa</span>
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </div>
@@ -274,7 +318,14 @@ export const ChatMessageStream = memo(function ChatMessageStream({
         const outboxState = getOutboxSyncState(msg.id);
         const isLiveStreamMsg = disabled && msg.id.startsWith('stream-');
         return (
-          <div key={msg.id} className="group flex flex-col items-start gap-1">
+          <div
+            key={msg.id}
+            data-msg-id={msg.id}
+            data-role="assistant"
+            className={`group flex flex-col items-start gap-1 rounded-2xl transition-all ${
+              isHighlighted ? 'ring-2 ring-[#D96B38]/60 ring-offset-2 ring-offset-[var(--bg-canvas)]' : ''
+            }`}
+          >
             {receiptMeta.executionSteps && receiptMeta.executionSteps.length > 0 && (
               <AiThinkingTimeline variant="summary" steps={receiptMeta.executionSteps} />
             )}
@@ -369,6 +420,23 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                       <span>Nghe</span>
                     </>
                   )}
+                </button>
+              )}
+
+              {onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(msg)}
+                  aria-label={isPinned ? 'Bỏ nhắc tin nhắn' : 'Nhắc / Ghim tin nhắn'}
+                  data-testid={`pin-msg-${msg.id}`}
+                  className={`tactile-btn tactile-btn-ghost inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11px] font-medium sm:min-h-[32px] sm:px-2 ${
+                    isPinned
+                      ? 'bg-[#D96B38]/12 text-[#D96B38]'
+                      : 'hover:text-[var(--accent-primary)]'
+                  }`}
+                >
+                  <Pin className="h-3 w-3" strokeWidth={isPinned ? 2.2 : 1.75} />
+                  <span>{isPinned ? 'Đã nhắc' : 'Nhắc'}</span>
                 </button>
               )}
             </div>
