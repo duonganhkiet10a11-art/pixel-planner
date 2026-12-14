@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import { auth } from '../config/firebase';
-import { API_BASE_URL } from './api';
+import { API_BASE_URL, canAccessProtectedApi } from './api';
 
 let socketInstance: Socket | null = null;
 
@@ -12,7 +12,7 @@ export function getSocket(): Socket {
     socketInstance = io(targetUrl, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
-      autoConnect: true,
+      autoConnect: false,
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
@@ -36,5 +36,7 @@ export function getSocket(): Socket {
 export function reconnectAuthenticatedSocket(): void {
   if (!socketInstance) return;
   socketInstance.disconnect();
-  socketInstance.connect();
+  if (canAccessProtectedApi()) {
+    socketInstance.connect();
+  }
 }

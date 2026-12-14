@@ -3,7 +3,7 @@ import { Bot, Eye, EyeOff, KeyRound, Save } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { getStudioCopy } from '../../i18n/studioCopy';
 import type { UserSetting } from '../../types/models';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, canAccessProtectedApi } from '../../lib/api';
 import { COMPANION_PERSONA_PRESETS } from '../../utils/companionPresets';
 import { AI_PROVIDER_OPTIONS, USER_ADDRESSING_OPTIONS } from '../../utils/taskSelectOptions';
 import { BentoCard, LuxurySelect, ShimmerButton, SpotlightBadge } from '../ui';
@@ -36,6 +36,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
   }, [settings.companionName, settings.companionPersona, settings.localAiUrl, settings.localAiModel]);
 
   useEffect(() => {
+    if (!canAccessProtectedApi()) return;
     void apiFetch('/api/settings/api-key-status')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => { if (data) setKeyStatus(data); })

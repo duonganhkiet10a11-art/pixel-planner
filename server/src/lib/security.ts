@@ -14,8 +14,11 @@ export function isLocalhostOriginOrHost(host: string): boolean {
 }
 
 export function isAllowedOrigin(origin?: string): boolean {
-  if (!origin || origin === 'null' || origin.startsWith('file://') || origin.startsWith('app://')) {
+  if (!origin || origin.startsWith('file://') || origin.startsWith('app://')) {
     return true;
+  }
+  if (origin === 'null') {
+    return false;
   }
   try {
     const url = new URL(origin);

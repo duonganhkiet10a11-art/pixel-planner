@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getActiveLanguage, type AppLanguage } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
-import { apiFetch } from '../lib/api';
+import { apiFetch, canAccessProtectedApi } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
 import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, PlanGateErrorCode, PlanTier, QuotaExhaustedNotice, ReasoningModeId, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds, type AppliedActionsSummary } from '../utils/agentSseClient';
@@ -146,6 +146,7 @@ export function useAgentExecution({
   }, [activeSessionId, isAuthenticated]);
 
   const refreshProviderStatus = useCallback(async () => {
+    if (!canAccessProtectedApi()) return;
     try {
       const res = await apiFetch('/api/settings/ai-provider-status');
       if (res.ok) setProviderStatus((await res.json()) as AiProviderStatusMap);

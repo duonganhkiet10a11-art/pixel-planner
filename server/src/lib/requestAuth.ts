@@ -137,7 +137,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   next();
 }
 
-const SENSITIVE_PATH_PREFIXES = ['/account', '/tasks', '/settings', '/backup', '/ai/messages', '/ai/undo', '/ai/add-plan-tasks', '/ai/auto-schedule'];
+const SENSITIVE_PATH_PREFIXES = ['/account', '/tasks', '/settings', '/backup', '/push/subscriptions', '/push/subscribe', '/push/unsubscribe', '/push/test', '/ai/messages', '/ai/undo', '/ai/add-plan-tasks', '/ai/auto-schedule'];
 
 export async function enforceTenantAndSecurity(req: Request, res: Response, next: NextFunction): Promise<void> {
   const ownerUid = resolveOwnerUid(req);

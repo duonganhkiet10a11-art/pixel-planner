@@ -58,6 +58,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 app.use(
   helmet({
+    hidePoweredBy: true,
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
@@ -91,9 +92,12 @@ app.use(
 );
 app.use(morgan('dev'));
 app.use('/api/support', express.json({ limit: '8mb' }));
-app.use(express.json({ limit: '5mb' }));
+app.use('/api/backup', express.json({ limit: '4mb' }));
+app.use(express.json({ limit: '1mb' }));
 
 const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 180 });
+const authRouteLimiter = createRateLimiter({ windowMs: 60_000, max: 35, message: 'Thao tác xác thực quá nhanh, vui lòng đợi 1 phút.' });
+const billingLimiter = createRateLimiter({ windowMs: 60_000, max: 40, message: 'Thao tác thanh toán quá nhanh, vui lòng đợi 1 phút.' });
 const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 40, message: 'Bạn gửi yêu cầu AI hơi nhanh, vui lòng đợi vài giây.' });
 const uploadLimiter = createRateLimiter({ windowMs: 60_000, max: 20, message: 'Giới hạn tải tệp tối đa 20 lần/phút.' });
 const feedbackLimiter = createRateLimiter({ windowMs: 60_000, max: 10, message: 'Bạn gửi góp ý quá nhanh, vui lòng đợi 1 phút.' });
@@ -117,10 +121,10 @@ app.use('/api/chat', uploadLimiter, fileParseRouter);
 app.use('/api/feedback', feedbackLimiter, feedbackRouter);
 app.use('/api/support', feedbackLimiter, supportRouter);
 app.use('/api/account', apiLimiter, accountSecurityRouter);
-app.use('/api/auth', authOtpRouter);
+app.use('/api/auth', authRouteLimiter, authOtpRouter);
 app.use('/api/system', systemRouter);
 app.use('/api/admin', apiLimiter, requireAdmin, adminOpsRouter, adminBroadcastRouter);
-app.use('/api/billing', apiLimiter, billingRouter);
+app.use('/api/billing', billingLimiter, billingRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   const candidates = [

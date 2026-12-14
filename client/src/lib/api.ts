@@ -28,6 +28,18 @@ function resolveApiBaseUrl(): string {
 
 export const API_BASE_URL = resolveApiBaseUrl();
 
+export function hasClientAuthSession(): boolean {
+  return Boolean(auth?.currentUser);
+}
+
+export function isLocalBackendTarget(): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(API_BASE_URL || '');
+}
+
+export function canAccessProtectedApi(): boolean {
+  return hasClientAuthSession() || isLocalBackendTarget();
+}
+
 export function getDeviceSessionId(): string {
   if (typeof window === 'undefined') return 'ssr-session';
   try {

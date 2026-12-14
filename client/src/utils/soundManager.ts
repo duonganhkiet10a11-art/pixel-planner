@@ -1,4 +1,4 @@
-import { apiFetch } from '../lib/api';
+import { apiFetch, canAccessProtectedApi } from '../lib/api';
 
 export type SoundKey = 'task-done' | 'all-clear' | 'gym-flex';
 
@@ -64,7 +64,7 @@ class SoundManager {
   }
 
   public async initFromSettings(): Promise<void> {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !canAccessProtectedApi()) return;
     try {
       const res = await apiFetch('/api/settings');
       if (!res.ok) return;

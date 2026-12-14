@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
+import { resolveOwnerUid } from '../lib/requestAuth';
 import { getVapidPublicKey, sendPushToAll } from '../lib/vapid';
 import { pushSubscribeSchema, pushUnsubscribeSchema } from '../schemas/apiSchemas';
 
@@ -12,9 +13,11 @@ pushRouter.get('/vapid-public-key', (_req: Request, res: Response) => {
 });
 
 // GET /api/push/subscriptions
-pushRouter.get('/subscriptions', async (_req: Request, res: Response, next: NextFunction) => {
+pushRouter.get('/subscriptions', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const list = await prisma.pushSubscription.findMany({
+      where: { ownerUid },
       orderBy: { createdAt: 'desc' },
     });
     res.json(
@@ -33,8 +36,9 @@ pushRouter.get('/subscriptions', async (_req: Request, res: Response, next: Next
 // DELETE /api/push/subscriptions/:id
 pushRouter.delete('/subscriptions/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     await prisma.pushSubscription.deleteMany({
-      where: { id: String(req.params.id) },
+      where: { id: String(req.params.id), ownerUid },
     });
     res.json({ deleted: true });
   } catch (err) {
@@ -45,6 +49,7 @@ pushRouter.delete('/subscriptions/:id', async (req: Request, res: Response, next
 // POST /api/push/subscribe
 pushRouter.post('/subscribe', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const parsed = pushSubscribeSchema.parse(req.body);
     const p256dh = 'keys' in parsed ? parsed.keys.p256dh : parsed.p256dh;
     const auth = 'keys' in parsed ? parsed.keys.auth : parsed.auth;
@@ -52,8 +57,8 @@ pushRouter.post('/subscribe', async (req: Request, res: Response, next: NextFunc
 
     const saved = await prisma.pushSubscription.upsert({
       where: { endpoint: parsed.endpoint },
-      update: { p256dh, auth, deviceType },
-      create: { endpoint: parsed.endpoint, p256dh, auth, deviceType },
+      update: { ownerUid, p256dh, auth, deviceType },
+      create: { ownerUid, endpoint: parsed.endpoint, p256dh, auth, deviceType },
     });
 
     res.status(201).json({ subscribed: true, id: saved.id });
@@ -65,9 +70,10 @@ pushRouter.post('/subscribe', async (req: Request, res: Response, next: NextFunc
 // DELETE /api/push/unsubscribe
 pushRouter.delete('/unsubscribe', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    const ownerUid = resolveOwnerUid(req);
     const parsed = pushUnsubscribeSchema.parse(req.body);
     await prisma.pushSubscription.deleteMany({
-      where: { endpoint: parsed.endpoint },
+      where: { endpoint: parsed.endpoint, ownerUid },
     });
     res.json({ unsubscribed: true });
   } catch (err) {

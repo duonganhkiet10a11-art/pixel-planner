@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, canAccessProtectedApi } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { flushOfflineOutbox } from '../utils/offlineOutbox';
 import { deduplicateMessages } from '../utils/chatDedupe';
@@ -120,6 +120,7 @@ export function useRealtimeSync(
   }, []);
 
   const fetchTasks = useCallback(async () => {
+    if (!canAccessProtectedApi()) return;
     const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
     const [tasksRes, importantRes] = await Promise.all([
       apiFetch(`/api/tasks${query}`),
@@ -152,7 +153,7 @@ export function useRealtimeSync(
       if (navigator.onLine) {
         await flushOfflineOutbox();
       }
-      if (autoFetch) {
+      if (autoFetch && canAccessProtectedApi()) {
         const query = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
         const sid = activeSessionRef.current;
         const msgQuery = sid ? `?sessionId=${encodeURIComponent(sid)}` : '';
@@ -201,8 +202,10 @@ export function useRealtimeSync(
 
   useEffect(() => {
     const socket = getSocket();
-    if (!socket.connected) {
+    if (autoFetch && canAccessProtectedApi() && !socket.connected) {
       socket.connect();
+    } else if ((!autoFetch || !canAccessProtectedApi()) && socket.connected) {
+      socket.disconnect();
     }
 
     const handleConnect = () => setIsConnected(true);
@@ -287,23 +290,25 @@ export function useRealtimeSync(
       hiddenAtRef.current = null;
 
       // Force-reset potential half-open TCP socket after >10s background sleep on iOS
-      if (hiddenForMs > STALE_SLEEP_MS) {
-        socket.disconnect().connect();
-      } else if (!socket.connected) {
-        socket.connect();
+      if (autoFetch && canAccessProtectedApi()) {
+        if (hiddenForMs > STALE_SLEEP_MS) {
+          socket.disconnect().connect();
+        } else if (!socket.connected) {
+          socket.connect();
+        }
       }
       void syncNow();
     };
 
     const handleWakeEvent = () => {
       if (document.visibilityState === 'visible') {
-        if (!socket.connected) socket.connect();
+        if (autoFetch && canAccessProtectedApi() && !socket.connected) socket.connect();
         void syncNow();
       }
     };
 
     const handleNetworkRecovered = () => {
-      if (!socket.connected) socket.connect();
+      if (autoFetch && canAccessProtectedApi() && !socket.connected) socket.connect();
       void flushOfflineOutbox().then(() => syncNow());
     };
 

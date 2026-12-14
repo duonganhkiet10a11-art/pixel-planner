@@ -16,6 +16,7 @@ import { LuxuryButton, ShimmerButton } from '../ui';
 interface WorkspaceToolsModalProps {
   activeTab: DesktopToolModalTab;
   tasks: Task[];
+  canWebScan?: boolean;
   onClose: () => void;
   onChangeTab: (tab: Exclude<DesktopToolModalTab, null>) => void;
   onSendAuditPrompt: (prompt: string) => Promise<void>;
@@ -26,6 +27,7 @@ interface WorkspaceToolsModalProps {
 export function WorkspaceToolsModal({
   activeTab,
   tasks,
+  canWebScan = true,
   onClose,
   onChangeTab,
   onSendAuditPrompt,
@@ -129,7 +131,7 @@ export function WorkspaceToolsModal({
 
         {activeTab === 'disk' && <DiskOrganizerPanel tasks={tasks} onDeleteTask={onDeleteTask} />}
 
-        {activeTab === 'audit' && <WebAuditorPanel onSendAuditPrompt={onSendAuditPrompt} onClose={onClose} />}
+        {activeTab === 'audit' && <WebAuditorPanel canWebScan={canWebScan} onSendAuditPrompt={onSendAuditPrompt} onClose={onClose} />}
 
         {activeTab === 'notifications' && (
           <div className="space-y-4 text-xs">

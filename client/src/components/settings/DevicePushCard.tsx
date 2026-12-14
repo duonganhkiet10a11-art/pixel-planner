@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { PRODUCTION_APP_URL } from '../../config/appLinks';
 import { Bell, Check, Copy, Rocket, Smartphone, Trash2 } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, canAccessProtectedApi } from '../../lib/api';
 import {
   getCurrentPushSubscription,
   isPushSupported,
@@ -54,6 +54,7 @@ export function DevicePushCard() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const loadDevices = useCallback(async () => {
+    if (!canAccessProtectedApi()) return;
     const res = await apiFetch('/api/push/subscriptions');
     if (res.ok) {
       setDevices((await res.json()) as SubscribedDevice[]);

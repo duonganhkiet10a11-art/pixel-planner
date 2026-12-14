@@ -4,7 +4,7 @@ import { deleteUser } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
 import { db } from '../../config/firebase';
 import { useAuth } from '../../contexts/AuthContext';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, canAccessProtectedApi } from '../../lib/api';
 import type { AccountSecurityStatus } from '../../types/models';
 import { BentoCard, BottomSheetModal, LuxuryButton } from '../ui';
 import { TotpCodeInput } from './TotpCodeInput';
@@ -30,6 +30,7 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
   const [delete2faCode, setDelete2faCode] = useState('');
   const [releaseEmailsOptIn, setReleaseEmailsOptIn] = useState(true);
   const loadStatus = useCallback(async () => {
+    if (!canAccessProtectedApi()) return;
     const r = await apiFetch('/api/account/status');
     if (r.ok) setStatus((await r.json()) as AccountSecurityStatus);
     const prefRes = await apiFetch('/api/auth/email-preferences').catch(() => null);

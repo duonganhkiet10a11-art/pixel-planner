@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Database, Download, ShieldCheck, Upload } from 'lucide-react';
-import { apiFetch, apiUrl } from '../../lib/api';
+import { apiFetch, apiUrl, canAccessProtectedApi } from '../../lib/api';
 import { BentoCard, ShimmerButton, SpotlightBadge } from '../ui';
 import { SettingsRow } from './SettingsAccordion';
 
@@ -21,6 +21,7 @@ export function BackupRestoreCard({ onRestored }: BackupRestoreCardProps) {
   const [status, setStatus] = useState<string | null>(null);
 
   const loadBackups = async () => {
+    if (!canAccessProtectedApi()) return;
     const res = await apiFetch('/api/backup/list');
     if (res.ok) {
       setBackups((await res.json()) as BackupEntry[]);

@@ -17,7 +17,7 @@ import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useTranslation } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
-import { apiFetch } from '../lib/api';
+import { apiFetch, isLocalBackendTarget } from '../lib/api';
 import type { AgentReceipt, BillingCycle, ChatMessage, PinnedMessageItem, PlanTier, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
@@ -77,7 +77,10 @@ export function Dashboard() {
   const { user, isAuthInitializing, isAdmin, adminChecking } = useAuth();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setSettings, setMessages, syncNow, highlightTasks } =
-    useRealtimeSync({ activeSessionId });
+    useRealtimeSync({
+      activeSessionId,
+      autoFetch: !isAuthInitializing && (Boolean(user) || isLocalBackendTarget()),
+    });
   const authScopeKey = user?.uid ?? (isAuthInitializing ? 'init' : 'guest');
   const receiptRestoreRef = useRef<(r: AgentReceipt | null) => void>(() => {});
   const chatSessions = useChatSessions({
@@ -871,6 +874,7 @@ export function Dashboard() {
       <WorkspaceToolsModal
         activeTab={toolModalTab}
         tasks={activeTasks}
+        canWebScan={entitlements.canWebScan}
         onClose={() => setToolModalTab(null)}
         onChangeTab={setToolModalTab}
         onSendAuditPrompt={async (prompt) => { setActiveTab('today'); setDesktopView('ai'); setMobileDockTab('ai'); await handleSendMessage(prompt, null); }}

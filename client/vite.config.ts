@@ -57,6 +57,9 @@ function emitVersionJsonPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
+  build: {
+    sourcemap: false,
+  },
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),

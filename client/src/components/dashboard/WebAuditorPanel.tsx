@@ -86,9 +86,11 @@ function validatePublicAuditUrlClient(raw: string): string | null {
 }
 
 export function WebAuditorPanel({
+  canWebScan = true,
   onSendAuditPrompt,
   onClose,
 }: {
+  canWebScan?: boolean;
   onSendAuditPrompt: (prompt: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -108,6 +110,11 @@ export function WebAuditorPanel({
     if (preflightError) {
       setError(preflightError);
       setReport(null);
+      return;
+    }
+    if (!canWebScan) {
+      setError('Tính năng Quét web chuyên sâu yêu cầu gói Pro trở lên.');
+      window.dispatchEvent(new CustomEvent('pp:open-upgrade-modal', { detail: { plan: 'PRO' } }));
       return;
     }
     setBusy(true);
