@@ -199,20 +199,23 @@ model EmailOtpCode {
 }
 
 model User {
-  id              String               @id
-  email           String?
-  plan            String               @default("FREE")
-  planCycle       String?
-  planExpiresAt   DateTime?
-  aiUsageDate     String?
-  aiUsageCount    Int                  @default(0)
-  window5hStartAt DateTime?
-  window5hUsed    Int                  @default(0)
-  weeklyStartAt   DateTime?
-  weeklyUsed      Int                  @default(0)
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  transactions    BillingTransaction[]
+  id                   String               @id
+  email                String?
+  plan                 String               @default("FREE")
+  planCycle            String?
+  planExpiresAt        DateTime?
+  aiUsageDate          String?
+  aiUsageCount         Int                  @default(0)
+  window5hStartAt      DateTime?
+  window5hUsed         Int                  @default(0)
+  weeklyStartAt        DateTime?
+  weeklyUsed           Int                  @default(0)
+  isStudentVerified    Boolean              @default(false)
+  studentEmail         String?
+  studentFreeClaimedAt DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  transactions         BillingTransaction[]
 }
 
 model BillingTransaction {
@@ -220,8 +223,10 @@ model BillingTransaction {
   orderCode         String    @unique
   userId            String
   user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userEmailSnapshot String?
   plan              String
   billingCycle      String
+  planDurationDays  Int       @default(30)
   amountVnd         Int
   paymentMethod     String
   status            String    @default("PENDING")
@@ -236,6 +241,20 @@ model BillingTransaction {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+model ProductFeedback {
+  id        String   @id @default(uuid())
+  userId    String
+  userEmail String?
+  userPlan  String   @default("FREE")
+  category  String   @default("FEATURE")
+  rating    Int      @default(5)
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }
 
 model SystemErrorLog {

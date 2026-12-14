@@ -105,7 +105,7 @@ export function PaymentSuccessModal({ receipt, onClose, onOpenHistory }: Payment
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-[#6E655F] dark:text-[#A89F96]">{copy.success.method}</dt>
                 <dd className="font-medium">
-                  {receipt.paymentMethod === 'VIETQR' ? copy.success.methodQr : copy.success.methodInstant}
+                  {copy.methodLabels[receipt.paymentMethod] ?? copy.success.methodInstant}
                 </dd>
               </div>
             </dl>

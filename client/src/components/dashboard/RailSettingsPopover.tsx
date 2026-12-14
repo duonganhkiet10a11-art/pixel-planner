@@ -5,8 +5,10 @@ import {
   ChevronRight,
   Keyboard,
   Lock,
+  MessageSquarePlus,
   Moon,
   MoonStar,
+  Receipt,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -33,6 +35,9 @@ export interface RailSettingsPopoverProps {
   onOpenCommandPalette: () => void;
   onToggleLocalLock: () => void;
   onOpenWhatsNew: () => void;
+  onOpenProductFeedback?: () => void;
+  onOpenBillingHistory?: () => void;
+  isStudentVerified?: boolean;
 }
 
 function useIsMobileViewport() {
@@ -65,6 +70,9 @@ export function RailSettingsPopover({
   onOpenCommandPalette,
   onToggleLocalLock,
   onOpenWhatsNew,
+  onOpenProductFeedback,
+  onOpenBillingHistory,
+  isStudentVerified = false,
 }: RailSettingsPopoverProps) {
   const { lang, t } = useTranslation();
   const pc = getPanelsCopy(lang);
@@ -171,6 +179,34 @@ export function RailSettingsPopover({
           <span>{fmtCopy(pop.whatsNew, { version: __APP_VERSION__ })}</span>
         </span>
       </button>
+      {onOpenBillingHistory && (
+        <button type="button" data-attr="popover-billing-history" onClick={() => { onClose(); onOpenBillingHistory(); }} className={rowCls}>
+          <span className="inline-flex items-center gap-2.5">
+            <Receipt className="h-4 w-4 text-[var(--accent-primary)]" strokeWidth={1.75} />
+            <span>Lịch sử thanh toán</span>
+          </span>
+          <ChevronRight className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+        </button>
+      )}
+      {onOpenProductFeedback && (
+        <button
+          type="button"
+          data-attr="popover-product-feedback"
+          data-testid="open-product-feedback-btn"
+          onClick={() => { onClose(); onOpenProductFeedback(); }}
+          className={`${rowCls} ${isStudentVerified ? 'border border-[#C85A28]/30 bg-[#C85A28]/8' : ''}`}
+        >
+          <span className="inline-flex items-center gap-2.5">
+            <MessageSquarePlus className="h-4 w-4 text-[#C85A28]" strokeWidth={1.75} />
+            <span>Góp ý cải thiện</span>
+          </span>
+          {isStudentVerified && (
+            <span className="rounded-full bg-[#C85A28]/15 px-2 py-0.5 text-[10px] font-bold text-[#C85A28]">
+              Pro SV
+            </span>
+          )}
+        </button>
+      )}
       <button
         type="button"
         data-attr="popover-full-settings"
@@ -229,7 +265,7 @@ export function RailSettingsPopover({
       <div style={{ zIndex: 998 }} className="animate-backdrop-fade fixed inset-0 bg-black/15" onClick={onClose} />
       <div
         role="menu"
-        aria-label="Menu Cài đặt nhanh Gemini"
+        aria-label="Menu Cài đặt nhanh Pixel Planner"
         data-testid="rail-settings-popover"
         style={{ zIndex: 999 }}
         onClick={(e) => e.stopPropagation()}

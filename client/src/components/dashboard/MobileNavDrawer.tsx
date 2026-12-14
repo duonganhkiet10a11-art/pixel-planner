@@ -9,6 +9,7 @@ import {
   Globe,
   HardDrive,
   MessageSquarePlus,
+  MessageSquarePlus as ChatNewIcon,
   Moon,
   Pencil,
   Search,
@@ -51,7 +52,9 @@ interface MobileNavDrawerProps {
   userPhotoUrl?: string | null;
   accountTierLabel?: string;
   currentPlan?: PlanTier;
+  isStudentVerified?: boolean;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
+  onOpenProductFeedback?: () => void;
   onCreateSession: () => Promise<void>;
   onSelectSession: (id: string) => Promise<void>;
   onRenameSession: (id: string, title: string) => Promise<void>;
@@ -78,7 +81,9 @@ export function MobileNavDrawer({
   userPhotoUrl = null,
   accountTierLabel = 'Local Mode',
   currentPlan = 'FREE',
+  isStudentVerified = false,
   onOpenPlanUpgrade,
+  onOpenProductFeedback,
   onCreateSession,
   onSelectSession,
   onRenameSession,
@@ -257,7 +262,7 @@ export function MobileNavDrawer({
                   onClick={() => { void onCreateSession(); onNavigate('ai'); onClose(); }}
                   className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 text-[11px] font-semibold text-[var(--accent-primary)]"
                 >
-                  <MessageSquarePlus className="h-3 w-3" />
+                  <ChatNewIcon className="h-3 w-3" />
                   <span>Mới</span>
                 </button>
               </div>
@@ -412,6 +417,21 @@ export function MobileNavDrawer({
                   {isDark ? <Moon className="h-3.5 w-3.5 text-[var(--accent-primary)]" /> : <Sun className="h-3.5 w-3.5 text-[var(--accent-primary)]" />}
                   <span>{isDark ? 'Obsidian' : 'Kem Ấm'}</span>
                 </button>
+                {onOpenProductFeedback && (
+                  <button
+                    type="button"
+                    data-attr="drawer-product-feedback"
+                    onClick={() => { onClose(); onOpenProductFeedback(); }}
+                    className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold ${
+                      isStudentVerified
+                        ? 'border-[#C85A28]/45 bg-[#C85A28]/10 text-[#C85A28]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <MessageSquarePlus className="h-3.5 w-3.5 text-[#C85A28]" strokeWidth={1.75} />
+                    <span>Góp ý cải thiện</span>
+                  </button>
+                )}
                 <AuthHeaderControl compact />
               </div>
             </div>

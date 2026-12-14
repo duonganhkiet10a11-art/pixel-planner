@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { resolveOwnerUid } from '../lib/requestAuth';
 import { requireTurnstile } from '../lib/verifyTurnstile';
 import { buildSupportTicketEmailHtml, escapeHtml } from '../services/emailTemplates';
 import { resolveSupportInbox, sendEmailSafely, type MailAttachmentPayload } from '../services/mailerService';
@@ -60,6 +61,44 @@ function parseBase64Images(items: Array<z.infer<typeof attachmentSchema>>): Mail
   }
   return out;
 }
+
+const productFeedbackSchema = z.object({
+  category: z.enum(['FEATURE', 'BUG', 'UX', 'OTHER']).default('FEATURE'),
+  rating: z.number().int().min(1).max(5).default(5),
+  message: z.string().trim().min(4, 'Vui lòng chia sẻ cảm nhận tối thiểu 4 ký tự.').max(2000),
+});
+
+// POST /api/feedback/product — Save structured rating + product feedback to ProductFeedback table
+feedbackRouter.post('/product', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = productFeedbackSchema.parse(req.body ?? {});
+    const userId = req.verifiedUid || resolveOwnerUid(req);
+    const userRow = req.verifiedUid
+      ? await prisma.user.findUnique({ where: { id: req.verifiedUid }, select: { email: true, plan: true } })
+      : null;
+
+    const created = await prisma.productFeedback.create({
+      data: {
+        userId,
+        userEmail: req.verifiedEmail ?? userRow?.email ?? null,
+        userPlan: userRow?.plan ?? 'FREE',
+        category: parsed.category,
+        rating: parsed.rating,
+        message: parsed.message,
+      },
+    });
+
+    res.status(201).json({
+      ok: true,
+      feedback: {
+        ...created,
+        createdAt: created.createdAt.toISOString(),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // GET /api/feedback
 feedbackRouter.get('/', async (_req: Request, res: Response, next: NextFunction) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertTriangle, Bell, Check, Copy, Download, Laptop, LogOut, RotateCcw, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { AlertTriangle, Bell, Check, Copy, CreditCard, Download, Laptop, LogOut, Receipt, RotateCcw, ShieldAlert, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { deleteUser } from 'firebase/auth';
 import { collection, deleteDoc, doc, getDocs } from 'firebase/firestore';
 import { db } from '../../config/firebase';
@@ -298,6 +298,36 @@ export function SecurityAccountTab({ onSyncAll, onAccountDeleted }: { onSyncAll:
         >
           <span className={`h-5 w-5 rounded-full bg-white shadow-2xs transition-transform ${releaseEmailsOptIn ? 'translate-x-5' : 'translate-x-0'}`} />
         </button>
+      </BentoCard>
+
+      {/* Membership & Billing History Entry */}
+      <BentoCard hoverable={false} className="flex flex-wrap items-center justify-between gap-3 !border-[var(--border-hairline)] !bg-[var(--bg-surface)]">
+        <div className="flex items-center gap-2.5">
+          <CreditCard className="h-5 w-5 text-[#C85A28]" strokeWidth={1.75} />
+          <div>
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">Gói thành viên & Hóa đơn</h2>
+            <p className="text-xs text-[var(--text-muted)]">Quản lý chu kỳ tháng/năm, ưu đãi sinh viên và hóa đơn điện tử</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <LuxuryButton
+            variant="secondary"
+            size="sm"
+            data-attr="settings-billing-history-btn"
+            onClick={() => window.dispatchEvent(new CustomEvent('pp:open-billing-history'))}
+            leftIcon={<Receipt className="h-3.5 w-3.5 text-[#C85A28]" />}
+          >
+            Lịch sử thanh toán
+          </LuxuryButton>
+          <LuxuryButton
+            variant="primary"
+            size="sm"
+            data-attr="settings-manage-plan-btn"
+            onClick={() => window.dispatchEvent(new CustomEvent('pp:open-upgrade-modal'))}
+          >
+            Quản lý gói
+          </LuxuryButton>
+        </div>
       </BentoCard>
 
       {/* Danger Zone — adaptive light/dark rose surface (no glare in Obsidian Dark) */}

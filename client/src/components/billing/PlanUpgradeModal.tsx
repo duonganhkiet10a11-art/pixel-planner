@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Crown, History, ShieldCheck, Sparkles, X, Zap } from 'lucide-react';
+import { Check, Crown, GraduationCap, History, ShieldCheck, Sparkles, X, Zap } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { formatVndPrice, getBillingCopy } from '../../i18n/billingCopy';
 import type { BillingCycle, BillingSummary, PlanTier } from '../../types/models';
@@ -12,6 +12,7 @@ interface PlanUpgradeModalProps {
   initialPlan?: PlanTier;
   onClose: () => void;
   onSelectCheckout: (plan: Exclude<PlanTier, 'FREE'>, cycle: BillingCycle) => Promise<void>;
+  onOpenStudentOffer?: () => void;
   onOpenHistory: () => void;
 }
 
@@ -24,6 +25,7 @@ export function PlanUpgradeModal({
   initialPlan = 'PRO',
   onClose,
   onSelectCheckout,
+  onOpenStudentOffer,
   onOpenHistory,
 }: PlanUpgradeModalProps) {
   const { lang } = useTranslation();
@@ -33,7 +35,10 @@ export function PlanUpgradeModal({
   const [busyPlan, setBusyPlan] = useState<PlanTier | null>(null);
 
   useEffect(() => {
-    if (open) setMobileTab(initialPlan);
+    if (open) {
+      setCycle('MONTHLY');
+      setMobileTab(initialPlan);
+    }
   }, [initialPlan, open]);
 
   useEffect(() => {
@@ -48,17 +53,31 @@ export function PlanUpgradeModal({
   if (typeof document === 'undefined') return null;
 
   const currentPlan: PlanTier = summary?.currentPlan ?? 'FREE';
+  const currentPlanCycle: BillingCycle | null = summary?.planCycle ?? (currentPlan === 'FREE' ? null : 'MONTHLY');
+  const currentExpiresStr = summary?.planExpiresAt
+    ? new Date(summary.planExpiresAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })
+    : null;
   const usedToday = summary?.usedToday ?? 0;
   const dailyLimit = summary?.dailyAiLimit;
 
   const getPriceDisplay = (tier: PlanTier) => {
-    if (tier === 'FREE') return { main: copy.modal.freePrice, suffix: copy.modal.perMonth };
+    if (tier === 'FREE') {
+      return { main: copy.modal.freePrice, suffix: copy.modal.perForever, subHint: copy.modal.freeSubHint };
+    }
     const planItem = summary?.plans?.find((p) => p.id === tier);
     const monthly = planItem?.monthlyVnd ?? (tier === 'PRO' ? 79000 : 169000);
     const yearly = planItem?.yearlyVnd ?? (tier === 'PRO' ? 690000 : 1490000);
     return cycle === 'YEARLY'
-      ? { main: formatVndPrice(yearly), suffix: copy.modal.perYear }
-      : { main: formatVndPrice(monthly), suffix: copy.modal.perMonth };
+      ? {
+          main: formatVndPrice(yearly),
+          suffix: copy.modal.perYear,
+          subHint: copy.modal.yearlySubHints[tier],
+        }
+      : {
+          main: formatVndPrice(monthly),
+          suffix: copy.modal.perMonth,
+          subHint: copy.modal.monthlySubHint,
+        };
   };
 
   const handleChoose = async (tier: Exclude<PlanTier, 'FREE'>) => {
@@ -74,7 +93,11 @@ export function PlanUpgradeModal({
   const renderPlanCard = (tier: PlanTier, mobileOnly = false) => {
     const isPopular = tier === 'PRO';
     const isUltra = tier === 'ULTRA_PRO';
-    const isCurrent = currentPlan === tier;
+    const isSameTier = currentPlan === tier;
+    const isSameTierAndCycle = isSameTier && (tier === 'FREE' || currentPlanCycle === cycle);
+    const isMonthlyUpgradeToYearly = isSameTier && tier !== 'FREE' && currentPlanCycle === 'MONTHLY' && cycle === 'YEARLY';
+    const isAlreadyOnYearly = isSameTier && tier !== 'FREE' && currentPlanCycle === 'YEARLY' && cycle === 'MONTHLY';
+    const isStudentConvertingPaid = isSameTier && tier === 'PRO' && currentPlanCycle === 'STUDENT_6M';
     const isLowerThanCurrent = PLAN_RANK[tier] < PLAN_RANK[currentPlan];
     const price = getPriceDisplay(tier);
     const features = copy.modal.features[tier];
@@ -116,11 +139,14 @@ export function PlanUpgradeModal({
             )}
           </div>
 
-          <div className="mt-4 flex items-baseline gap-1.5">
-            <span className="font-mono-num text-2xl font-bold tracking-tight text-[#1C1917] dark:text-[#FAF7F2]">
-              {price.main}
-            </span>
-            <span className="text-xs text-[#6E655F] dark:text-[#A89F96]">{price.suffix}</span>
+          <div className="mt-4">
+            <div className="flex items-baseline gap-1.5">
+              <span className="font-mono-num text-2xl font-bold tracking-tight text-[#1C1917] dark:text-[#FAF7F2]">
+                {price.main}
+              </span>
+              <span className="text-xs text-[#6E655F] dark:text-[#A89F96]">{price.suffix}</span>
+            </div>
+            <p className="mt-1 text-[11px] leading-snug text-[#6E655F] dark:text-[#A89F96]">{price.subHint}</p>
           </div>
 
           <div className="mt-4 border-t border-[#EFEAE2] pt-3.5 dark:border-[#2E2924]">
@@ -139,7 +165,7 @@ export function PlanUpgradeModal({
         </div>
 
         <div className="mt-5 pt-2">
-          {isCurrent ? (
+          {isSameTierAndCycle ? (
             <button
               type="button"
               disabled
@@ -147,6 +173,15 @@ export function PlanUpgradeModal({
               className="flex min-h-[40px] w-full items-center justify-center rounded-xl border border-[#E6DDD0] bg-[#FAF7F2] px-4 text-xs font-semibold text-[#6E655F] dark:border-[#2E2924] dark:bg-[#26221E] dark:text-[#A89F96]"
             >
               {copy.modal.currentBtn}
+            </button>
+          ) : isAlreadyOnYearly ? (
+            <button
+              type="button"
+              disabled
+              data-attr={`plan-cta-${tier.toLowerCase()}`}
+              className="flex min-h-[40px] w-full items-center justify-center rounded-xl border border-[#E6DDD0] bg-[#FAF7F2] px-4 text-xs font-semibold text-[#6E655F] dark:border-[#2E2924] dark:bg-[#26221E] dark:text-[#A89F96]"
+            >
+              {copy.modal.activeYearlyBtn}
             </button>
           ) : isLowerThanCurrent || tier === 'FREE' ? (
             <button
@@ -169,7 +204,15 @@ export function PlanUpgradeModal({
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>{tier === 'PRO' ? copy.modal.upgradeProBtn : copy.modal.upgradeUltraBtn}</span>
+              <span>
+                {isMonthlyUpgradeToYearly
+                  ? copy.modal.renewYearlyBtn
+                  : isStudentConvertingPaid
+                    ? copy.modal.convertPaidBtn
+                    : tier === 'PRO'
+                      ? copy.modal.upgradeProBtn
+                      : copy.modal.upgradeUltraBtn}
+              </span>
             </button>
           )}
         </div>
@@ -251,7 +294,17 @@ export function PlanUpgradeModal({
                 </button>
               </div>
 
-              <div className="flex items-center gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span
+                  data-testid="current-plan-status-pill"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#C85A28]/35 bg-[#C85A28]/10 px-3 py-1 text-[11px] font-semibold text-[#C85A28]"
+                >
+                  <span>
+                    {copy.modal.statusPrefix}: {copy.tierNames[currentPlan]}
+                    {currentPlan !== 'FREE' && currentPlanCycle ? ` · ${copy.cycleBadges[currentPlanCycle]}` : ''}
+                    {currentExpiresStr ? ` · ${copy.modal.expiryPrefix} ${currentExpiresStr}` : ''}
+                  </span>
+                </span>
                 <span className="font-mono-num rounded-full border border-[#E6DDD0] bg-[#FFFFFF] px-3 py-1 text-[11px] font-medium text-[#574F49] dark:border-[#2E2924] dark:bg-[#1C1917] dark:text-[#CFC6BC]">
                   {copy.modal.quotaToday}: {usedToday} / {dailyLimit ?? copy.modal.unlimited}
                 </span>
@@ -292,6 +345,44 @@ export function PlanUpgradeModal({
             <div className="mt-5 hidden gap-4 md:grid md:grid-cols-3">
               {PLAN_ORDER.map((tier) => renderPlanCard(tier, false))}
             </div>
+
+            {/* Minimal Luxury Student Pro 6-Month Banner */}
+            {onOpenStudentOffer && (
+              <div
+                data-testid="student-offer-banner"
+                className="mt-5 flex flex-col justify-between gap-3 rounded-2xl border border-[#C85A28]/35 bg-[#FFFFFF] p-4 dark:border-[#C85A28]/40 dark:bg-[#1C1917] sm:flex-row sm:items-center"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#C85A28]/12 text-[#C85A28]">
+                    <GraduationCap className="h-5 w-5" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1C1917] dark:text-[#FAF7F2]">
+                      {copy.modal.studentBannerTitle}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[#6E655F] dark:text-[#A89F96]">
+                      {summary?.isStudentVerified ? copy.modal.studentVerifiedBadge : copy.modal.studentBannerDesc}
+                    </p>
+                  </div>
+                </div>
+                {summary?.isStudentVerified ? (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3 py-2 text-xs font-bold text-[#15803D] dark:text-emerald-400">
+                    <Check className="h-3.5 w-3.5" strokeWidth={2} />
+                    <span>{copy.modal.studentVerifiedBadge}</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="open-student-offer-btn"
+                    onClick={onOpenStudentOffer}
+                    className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#C85A28] bg-[#C85A28]/10 px-3.5 py-2 text-xs font-bold text-[#C85A28] transition-colors hover:bg-[#C85A28] hover:text-white"
+                  >
+                    <GraduationCap className="h-4 w-4" strokeWidth={1.75} />
+                    <span>{copy.modal.studentBannerBtn}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </motion.div>
         </div>
       )}

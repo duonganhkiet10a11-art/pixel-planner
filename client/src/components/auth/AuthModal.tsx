@@ -14,6 +14,7 @@ import { VerifyOtpView } from './VerifyOtpView';
 
 interface AuthModalProps {
   open: boolean;
+  authNotice?: string | null;
   onClose: () => void;
   onContinueAsGuest?: () => void;
 }
@@ -41,7 +42,7 @@ function GoogleMark() {
 const REMEMBER_ME_KEY = 'pp_remember_me_v1';
 const REMEMBERED_EMAIL_KEY = 'pp_remembered_email_v1';
 
-export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) {
+export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest }: AuthModalProps) {
   const { t, lang } = useTranslation();
   const { isConfigured, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword } =
     useAuth();
@@ -335,6 +336,15 @@ export function AuthModal({ open, onClose, onContinueAsGuest }: AuthModalProps) 
               </button>
             </div>
           </div>
+          {authNotice && (
+            <div
+              data-testid="auth-billing-notice"
+              className="rounded-2xl border border-[#C85A28]/35 bg-[#C85A28]/10 px-3.5 py-2.5 text-xs leading-relaxed text-[var(--text-primary)]"
+            >
+              {authNotice}
+            </div>
+          )}
+
           {!isConfigured && (
             <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700">
               Firebase chưa được cấu hình. Kiểm tra các biến VITE_FIREBASE_* trong client/.env.

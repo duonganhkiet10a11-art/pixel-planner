@@ -1,8 +1,10 @@
 import type { AppLanguage } from './I18nContext';
-import type { PlanGateErrorCode, PlanTier } from '../types/models';
+import type { BillingCycle, PaymentMethod, PlanGateErrorCode, PlanTier } from '../types/models';
 
 export interface BillingCopy {
   tierNames: Record<PlanTier, string>;
+  cycleBadges: Record<BillingCycle, string>;
+  methodLabels: Record<PaymentMethod, string>;
   modal: {
     eyebrow: string;
     title: string;
@@ -12,15 +14,28 @@ export interface BillingCopy {
     saveBadge: string;
     perMonth: string;
     perYear: string;
+    perForever: string;
     freePrice: string;
+    monthlySubHint: string;
+    yearlySubHints: Record<Exclude<PlanTier, 'FREE'>, string>;
+    freeSubHint: string;
+    statusPrefix: string;
+    expiryPrefix: string;
     quotaToday: string;
     unlimited: string;
     popularBadge: string;
     currentBtn: string;
     includedLowerBtn: string;
+    renewYearlyBtn: string;
+    activeYearlyBtn: string;
+    convertPaidBtn: string;
     upgradeProBtn: string;
     upgradeUltraBtn: string;
     historyLink: string;
+    studentBannerTitle: string;
+    studentBannerDesc: string;
+    studentBannerBtn: string;
+    studentVerifiedBadge: string;
     deltaHeaders: Record<PlanTier, string>;
     features: Record<PlanTier, string[]>;
   };
@@ -70,6 +85,11 @@ export interface BillingCopy {
     empty: string;
     paid: string;
     pending: string;
+    cancelled: string;
+    viewInvoice: string;
+    currentSummaryLabel: string;
+    expiresOn: string;
+    noExpiry: string;
     close: string;
   };
   touchpoints: {
@@ -89,6 +109,14 @@ export interface BillingCopy {
 
 const VI_BILLING: BillingCopy = {
   tierNames: { FREE: 'Free', PRO: 'Pro', ULTRA_PRO: 'Ultra Pro' },
+  cycleBadges: { MONTHLY: 'Chu kỳ tháng', YEARLY: 'Chu kỳ năm', STUDENT_6M: 'Sinh viên 6 tháng' },
+  methodLabels: {
+    VIETQR: 'VietQR',
+    SEPAY: 'SePay',
+    DEMO_INSTANT: '1-Chạm',
+    STUDENT_PASS: 'Student Pass',
+    ADMIN_MANUAL: 'Admin đối soát',
+  },
   modal: {
     eyebrow: 'Pixel Planner · Gói thành viên',
     title: 'Nâng cấp không gian làm việc của bạn',
@@ -98,15 +126,31 @@ const VI_BILLING: BillingCopy = {
     saveBadge: 'Tiết kiệm 25%',
     perMonth: '/ tháng',
     perYear: '/ năm',
+    perForever: '/ mãi mãi',
     freePrice: '0đ',
+    monthlySubHint: 'Thanh toán linh hoạt từng tháng, hủy bất cứ lúc nào',
+    yearlySubHints: {
+      PRO: 'Chỉ ~57.500đ/tháng · Tiết kiệm 258.000đ',
+      ULTRA_PRO: 'Chỉ ~124.000đ/tháng · Tiết kiệm 538.000đ',
+    },
+    freeSubHint: 'Trải nghiệm cốt lõi miễn phí trọn đời',
+    statusPrefix: 'Gói hiện tại',
+    expiryPrefix: 'HSD',
     quotaToday: 'Hôm nay đã dùng',
     unlimited: 'Không giới hạn',
     popularBadge: 'Phổ biến nhất',
     currentBtn: 'Đang sử dụng',
     includedLowerBtn: 'Đã bao gồm trong gói cao hơn',
+    renewYearlyBtn: 'Gia hạn gói năm (Tiết kiệm 25%)',
+    activeYearlyBtn: 'Đang dùng chu kỳ Năm',
+    convertPaidBtn: 'Gia hạn gói trả phí',
     upgradeProBtn: 'Nâng cấp Pro',
     upgradeUltraBtn: 'Lên Ultra Pro',
     historyLink: 'Lịch sử thanh toán',
+    studentBannerTitle: 'Ưu đãi Sinh viên (Miễn phí 6 tháng Pro)',
+    studentBannerDesc: 'Bạn là sinh viên? Nhận miễn phí 6 tháng gói Pro để trải nghiệm đầy đủ tính năng và đồng hành góp ý cải thiện Pixel Planner.',
+    studentBannerBtn: 'Nhận ưu đãi sinh viên',
+    studentVerifiedBadge: 'Đã kích hoạt gói Pro Sinh viên (180 ngày)',
     deltaHeaders: {
       FREE: 'Khởi đầu tối giản:',
       PRO: 'Mọi quyền lợi Free, mở khóa thêm:',
@@ -178,6 +222,11 @@ const VI_BILLING: BillingCopy = {
     empty: 'Chưa có giao dịch nâng cấp nào.',
     paid: 'Đã thanh toán',
     pending: 'Đang chờ',
+    cancelled: 'Đã hủy',
+    viewInvoice: 'Xem hóa đơn',
+    currentSummaryLabel: 'Gói đang sử dụng',
+    expiresOn: 'Hết hạn',
+    noExpiry: 'Không thời hạn',
     close: 'Đóng',
   },
   touchpoints: {
@@ -204,6 +253,14 @@ const VI_BILLING: BillingCopy = {
 
 const EN_BILLING: BillingCopy = {
   tierNames: { FREE: 'Free', PRO: 'Pro', ULTRA_PRO: 'Ultra Pro' },
+  cycleBadges: { MONTHLY: 'Monthly cycle', YEARLY: 'Yearly cycle', STUDENT_6M: 'Student 6M Pass' },
+  methodLabels: {
+    VIETQR: 'VietQR',
+    SEPAY: 'SePay',
+    DEMO_INSTANT: '1-Tap Instant',
+    STUDENT_PASS: 'Student Pass',
+    ADMIN_MANUAL: 'Admin Manual',
+  },
   modal: {
     eyebrow: 'Pixel Planner · Membership',
     title: 'Upgrade your workspace',
@@ -213,15 +270,31 @@ const EN_BILLING: BillingCopy = {
     saveBadge: 'Save 25%',
     perMonth: '/ month',
     perYear: '/ year',
+    perForever: '/ forever',
     freePrice: '0đ',
+    monthlySubHint: 'Flexible monthly billing, cancel anytime',
+    yearlySubHints: {
+      PRO: 'Just ~57.500đ/mo · Save 258.000đ',
+      ULTRA_PRO: 'Just ~124.000đ/mo · Save 538.000đ',
+    },
+    freeSubHint: 'Core planning free forever',
+    statusPrefix: 'Current plan',
+    expiryPrefix: 'Exp',
     quotaToday: 'Used today',
     unlimited: 'Unlimited',
     popularBadge: 'Most Popular',
     currentBtn: 'Current Plan',
     includedLowerBtn: 'Included in your plan',
+    renewYearlyBtn: 'Switch to Yearly (Save 25%)',
+    activeYearlyBtn: 'Active on Yearly plan',
+    convertPaidBtn: 'Renew Paid Plan',
     upgradeProBtn: 'Upgrade to Pro',
     upgradeUltraBtn: 'Go Ultra Pro',
     historyLink: 'Billing history',
+    studentBannerTitle: 'Student Offer (Free 6 Months Pro)',
+    studentBannerDesc: 'Are you a student? Claim 6 months of Pro for free to unlock full capabilities and share feedback to improve Pixel Planner.',
+    studentBannerBtn: 'Claim Student Offer',
+    studentVerifiedBadge: 'Student Pro Pass Activated (180 days)',
     deltaHeaders: {
       FREE: 'Essential foundation:',
       PRO: 'Everything in Free, plus:',
@@ -293,6 +366,11 @@ const EN_BILLING: BillingCopy = {
     empty: 'No upgrade transactions yet.',
     paid: 'Paid',
     pending: 'Pending',
+    cancelled: 'Cancelled',
+    viewInvoice: 'View invoice',
+    currentSummaryLabel: 'Active plan',
+    expiresOn: 'Expires',
+    noExpiry: 'Lifetime',
     close: 'Close',
   },
   touchpoints: {
@@ -319,6 +397,14 @@ const EN_BILLING: BillingCopy = {
 
 const JA_BILLING: BillingCopy = {
   tierNames: { FREE: 'Free', PRO: 'Pro', ULTRA_PRO: 'Ultra Pro' },
+  cycleBadges: { MONTHLY: '月払い', YEARLY: '年払い', STUDENT_6M: '学生6ヶ月特典' },
+  methodLabels: {
+    VIETQR: 'VietQR',
+    SEPAY: 'SePay',
+    DEMO_INSTANT: '即時決済',
+    STUDENT_PASS: 'Student Pass',
+    ADMIN_MANUAL: '管理者承認',
+  },
   modal: {
     eyebrow: 'Pixel Planner · プラン',
     title: 'ワークスペースをアップグレード',
@@ -328,15 +414,31 @@ const JA_BILLING: BillingCopy = {
     saveBadge: '25%お得',
     perMonth: '/ 月',
     perYear: '/ 年',
+    perForever: '/ 永久無料',
     freePrice: '0đ',
+    monthlySubHint: '柔軟な月額払い・いつでも解約可能',
+    yearlySubHints: {
+      PRO: '月額換算 約57.500đ · 258.000đお得',
+      ULTRA_PRO: '月額換算 約124.000đ · 538.000đお得',
+    },
+    freeSubHint: '基本プランは永久無料',
+    statusPrefix: '現在のプラン',
+    expiryPrefix: '期限',
     quotaToday: '本日の利用数',
     unlimited: '無制限',
     popularBadge: '一番人気',
-    currentBtn: '現在のプラン',
+    currentBtn: '利用中',
     includedLowerBtn: '現在のプランに含まれています',
+    renewYearlyBtn: '年額プランへ変更 (25%お得)',
+    activeYearlyBtn: '年額プラン利用中',
+    convertPaidBtn: '有料プランを更新',
     upgradeProBtn: 'Proへアップグレード',
     upgradeUltraBtn: 'Ultra Proへ',
     historyLink: '支払い履歴',
+    studentBannerTitle: '学生応援プログラム（Pro 6ヶ月無料）',
+    studentBannerDesc: '学生の方へ：6ヶ月間のProプランを無料で解放し、フィードバックでPixel Plannerの進化にご協力ください。',
+    studentBannerBtn: '学生特典を受け取る',
+    studentVerifiedBadge: '学生Pro特典が有効です（180日間）',
     deltaHeaders: {
       FREE: '基本機能:',
       PRO: 'Freeの全機能に加え:',
@@ -408,6 +510,11 @@ const JA_BILLING: BillingCopy = {
     empty: '決済履歴はまだありません。',
     paid: '支払済み',
     pending: '保留中',
+    cancelled: 'キャンセル',
+    viewInvoice: '領収書を見る',
+    currentSummaryLabel: '利用中のプラン',
+    expiresOn: '有効期限',
+    noExpiry: '無期限',
     close: '閉じる',
   },
   touchpoints: {

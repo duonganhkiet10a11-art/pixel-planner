@@ -241,8 +241,8 @@ export interface AccountSecurityStatus {
 }
 
 export type PlanTier = 'FREE' | 'PRO' | 'ULTRA_PRO';
-export type BillingCycle = 'MONTHLY' | 'YEARLY';
-export type PaymentMethod = 'VIETQR' | 'DEMO_INSTANT';
+export type BillingCycle = 'MONTHLY' | 'YEARLY' | 'STUDENT_6M';
+export type PaymentMethod = 'VIETQR' | 'DEMO_INSTANT' | 'STUDENT_PASS' | 'SEPAY' | 'ADMIN_MANUAL';
 
 export interface PlanEntitlements {
   dailyAiLimit: number | null;
@@ -269,6 +269,9 @@ export interface BillingSummary {
   currentPlan: PlanTier;
   planCycle: BillingCycle | null;
   planExpiresAt: string | null;
+  isStudentVerified?: boolean;
+  studentEmail?: string | null;
+  studentFreeClaimedAt?: string | null;
   usedToday: number;
   dailyAiLimit: number | null;
   entitlements: PlanEntitlements;
@@ -280,9 +283,12 @@ export interface BillingTransactionItem {
   orderCode: string;
   plan: PlanTier;
   billingCycle: BillingCycle;
+  planDurationDays?: number;
   amountVnd: number;
   paymentMethod: PaymentMethod;
+  activatedBy?: string | null;
   status: string;
+  userEmailSnapshot?: string | null;
   paidAt: string | null;
   expiresAt: string | null;
   createdAt: string;
@@ -293,6 +299,7 @@ export interface PaymentReceipt {
   plan: PlanTier;
   planName: string;
   billingCycle: BillingCycle;
+  planDurationDays?: number;
   amountVnd: number;
   paymentMethod: PaymentMethod;
   status: string;
@@ -407,5 +414,18 @@ export interface SystemErrorLogItem {
   occurrenceCount: number;
   resolved: boolean;
   lastSeenAt: string;
+  createdAt: string;
+}
+
+export type FeedbackCategory = 'FEATURE' | 'BUG' | 'UX' | 'OTHER';
+
+export interface ProductFeedbackItem {
+  id: string;
+  userId: string;
+  userEmail: string | null;
+  userPlan: string;
+  category: FeedbackCategory | string;
+  rating: number;
+  message: string;
   createdAt: string;
 }

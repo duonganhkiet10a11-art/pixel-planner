@@ -78,6 +78,7 @@ export function useBilling(authScopeKey: string) {
   const [checkoutTarget, setCheckoutTarget] = useState<CheckoutTargetState | null>(null);
   const [successReceipt, setSuccessReceipt] = useState<PaymentReceipt | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [studentModalOpen, setStudentModalOpen] = useState(false);
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [gateNotice, setGateNotice] = useState<PlanGateNotice | null>(null);
   const [quotaNotice, setQuotaNotice] = useState<QuotaExhaustedNotice | null>(null);
@@ -157,7 +158,23 @@ export function useBilling(authScopeKey: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan, billingCycle: cycle, paymentMethod }),
       });
-      if (!res.ok) throw new Error('Không thể khởi tạo đơn thanh toán.');
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
+        if (res.status === 401 || errData.code === 'AUTH_REQUIRED_FOR_BILLING') {
+          setUpgradeModalOpen(false);
+          window.dispatchEvent(
+            new CustomEvent('pp:open-auth-modal', {
+              detail: {
+                reason:
+                  errData.error ||
+                  'Đăng nhập tài khoản Pixel Planner để đảm bảo gói dịch vụ & hóa đơn của bạn được lưu trữ an toàn và đồng bộ đa thiết bị.',
+              },
+            })
+          );
+          throw new Error(errData.code || 'AUTH_REQUIRED_FOR_BILLING');
+        }
+        throw new Error(errData.error || 'Không thể khởi tạo đơn thanh toán.');
+      }
       const data = (await res.json()) as {
         transaction: { orderCode: string; amountVnd: number };
         planDefinition: PlanCatalogItem;
@@ -196,12 +213,54 @@ export function useBilling(authScopeKey: string) {
 
   const loadHistory = useCallback(async () => {
     const res = await apiFetch('/api/billing/history');
+    if (res.status === 401) {
+      setUpgradeModalOpen(false);
+      window.dispatchEvent(
+        new CustomEvent('pp:open-auth-modal', {
+          detail: {
+            reason:
+              'Đăng nhập tài khoản Pixel Planner để xem toàn bộ lịch sử thanh toán và hóa đơn điện tử của bạn.',
+          },
+        })
+      );
+      return;
+    }
     if (res.ok) {
       const data = (await res.json()) as { transactions: BillingTransactionItem[] };
       setTransactions(data.transactions ?? []);
     }
     setHistoryOpen(true);
   }, []);
+
+  const inspectTransactionReceipt = useCallback((tx: BillingTransactionItem) => {
+    const planLabel = tx.plan === 'ULTRA_PRO' ? 'Ultra Pro' : tx.plan === 'PRO' ? 'Pro' : 'Free';
+    const planObj = summary?.plans?.find((p) => p.id === tx.plan);
+    setHistoryOpen(false);
+    setSuccessReceipt({
+      orderCode: tx.orderCode,
+      plan: tx.plan,
+      planName: tx.billingCycle === 'STUDENT_6M' ? 'Pro (Sinh viên 6 tháng)' : planLabel,
+      billingCycle: tx.billingCycle,
+      planDurationDays: tx.planDurationDays,
+      amountVnd: tx.amountVnd,
+      paymentMethod: tx.paymentMethod,
+      status: tx.status,
+      paidAt: tx.paidAt || tx.createdAt,
+      expiresAt: tx.expiresAt || tx.createdAt,
+      unlockedFeatures: planObj?.unlockedLabelsVi ?? [],
+    });
+  }, [summary?.plans]);
+
+  const applyStudentClaimResult = useCallback((data: { receipt: PaymentReceipt; summary: BillingSummary }) => {
+    setSummary(data.summary);
+    setStudentModalOpen(false);
+    setUpgradeModalOpen(false);
+    setGateNotice(null);
+    setQuotaNotice(null);
+    setSuccessReceipt(data.receipt);
+    void refreshAiUsage();
+    window.dispatchEvent(new CustomEvent('pp:billing-refresh'));
+  }, [refreshAiUsage]);
 
   const triggerGateError = useCallback((code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => {
     const resolvedPlan: PlanTier =
@@ -237,6 +296,8 @@ export function useBilling(authScopeKey: string) {
     setSuccessReceipt,
     historyOpen,
     setHistoryOpen,
+    studentModalOpen,
+    setStudentModalOpen,
     transactions,
     gateNotice,
     setGateNotice,
@@ -248,6 +309,8 @@ export function useBilling(authScopeKey: string) {
     startCheckout,
     confirmPayment,
     loadHistory,
+    inspectTransactionReceipt,
+    applyStudentClaimResult,
     triggerGateError,
     triggerQuotaError,
   };

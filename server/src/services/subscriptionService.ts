@@ -6,8 +6,8 @@ import { buildPlanUpgradeEmailHtml, buildPlanUpgradeEmailText } from './billingE
 import { sendEmailSafely } from './mailerService';
 
 export type PlanTier = 'FREE' | 'PRO' | 'ULTRA_PRO';
-export type BillingCycle = 'MONTHLY' | 'YEARLY';
-export type PaymentMethod = 'VIETQR' | 'DEMO_INSTANT';
+export type BillingCycle = 'MONTHLY' | 'YEARLY' | 'STUDENT_6M';
+export type PaymentMethod = 'VIETQR' | 'DEMO_INSTANT' | 'STUDENT_PASS' | 'SEPAY' | 'ADMIN_MANUAL';
 
 export interface PlanEntitlements {
   dailyAiLimit: number | null;
@@ -159,6 +159,9 @@ export async function getBillingSummary(userId: string, email?: string | null) {
     currentPlan,
     planCycle: user.planCycle as BillingCycle | null,
     planExpiresAt: user.planExpiresAt ? user.planExpiresAt.toISOString() : null,
+    isStudentVerified: Boolean(user.isStudentVerified),
+    studentEmail: user.studentEmail ?? null,
+    studentFreeClaimedAt: user.studentFreeClaimedAt ? user.studentFreeClaimedAt.toISOString() : null,
     usedToday: user.aiUsageCount,
     dailyAiLimit: entitlements.dailyAiLimit,
     entitlements,
@@ -216,18 +219,33 @@ export async function createCheckoutOrder(params: {
   billingCycle: BillingCycle;
   paymentMethod: PaymentMethod;
 }) {
-  await getOrCreateBillingUser(params.userId, params.email);
+  const userRow = await getOrCreateBillingUser(params.userId, params.email);
   const def = PLAN_CATALOG[params.plan];
-  const amountVnd = params.billingCycle === 'YEARLY' ? def.yearlyVnd : def.monthlyVnd;
+  const amountVnd =
+    params.billingCycle === 'STUDENT_6M'
+      ? 0
+      : params.billingCycle === 'YEARLY'
+        ? def.yearlyVnd
+        : def.monthlyVnd;
+  const planDurationDays =
+    params.billingCycle === 'STUDENT_6M' ? 180 : params.billingCycle === 'YEARLY' ? 365 : 30;
   const orderCode = buildOrderCode(params.plan);
   const nowIso = new Date().toISOString();
+  const cycleLabel =
+    params.billingCycle === 'STUDENT_6M'
+      ? 'Sinh viên 6 tháng'
+      : params.billingCycle === 'YEARLY'
+        ? 'Theo năm'
+        : 'Theo tháng';
 
   const tx = await prisma.billingTransaction.create({
     data: {
       orderCode,
       userId: params.userId,
+      userEmailSnapshot: params.email ?? userRow.email ?? null,
       plan: params.plan,
       billingCycle: params.billingCycle,
+      planDurationDays,
       amountVnd,
       paymentMethod: params.paymentMethod,
       status: 'PENDING',
@@ -235,7 +253,7 @@ export async function createCheckoutOrder(params: {
         {
           step: 'ORDER_CREATED',
           at: nowIso,
-          detail: `Khởi tạo đơn ${orderCode} (${def.name} · ${params.billingCycle === 'YEARLY' ? 'Theo năm' : 'Theo tháng'} · ${params.paymentMethod})`,
+          detail: `Khởi tạo đơn ${orderCode} (${def.name} · ${cycleLabel} · ${params.paymentMethod})`,
         },
       ],
     },
@@ -268,7 +286,14 @@ export async function activateOrderTransaction(params: {
 
   const now = new Date();
   const nowIso = now.toISOString();
-  const durationDays = tx.billingCycle === 'YEARLY' ? 365 : 30;
+  const durationDays =
+    tx.planDurationDays > 0
+      ? tx.planDurationDays
+      : tx.billingCycle === 'STUDENT_6M'
+        ? 180
+        : tx.billingCycle === 'YEARLY'
+          ? 365
+          : 30;
   const expiresAt = tx.expiresAt ?? new Date(now.getTime() + durationDays * 24 * 60 * 60_000);
   const paidAt = tx.paidAt ?? now;
   const def = PLAN_CATALOG[plan];
@@ -292,10 +317,15 @@ export async function activateOrderTransaction(params: {
     },
   });
 
-  const targetEmail = params.emailOverride || userRow.email;
+  const targetEmail = params.emailOverride || tx.userEmailSnapshot || userRow.email;
   let emailSent = false;
   if (targetEmail) {
-    const cycleLabel = tx.billingCycle === 'YEARLY' ? 'Theo năm' : 'Theo tháng';
+    const cycleLabel =
+      tx.billingCycle === 'STUDENT_6M'
+        ? 'Sinh viên 6 tháng (180 ngày)'
+        : tx.billingCycle === 'YEARLY'
+          ? 'Theo năm'
+          : 'Theo tháng';
     const mailRes = await sendEmailSafely({
       to: targetEmail,
       subject: `[Pixel Planner] Xác nhận nâng cấp gói ${def.name} (${tx.orderCode})`,
@@ -344,6 +374,7 @@ export async function activateOrderTransaction(params: {
             paidAt,
             expiresAt,
             activatedBy: params.activatedBy,
+            userEmailSnapshot: tx.userEmailSnapshot || targetEmail || null,
             ...(params.gatewayReference ? { gatewayReference: params.gatewayReference } : {}),
             ...(params.rawWebhookPayload ? { rawWebhookPayload: params.rawWebhookPayload as object } : {}),
             ...(params.adminNote ? { adminNote: params.adminNote } : {}),
@@ -486,9 +517,29 @@ export async function processSepayWebhook(payload: SepayWebhookPayload) {
 }
 
 export async function listBillingHistory(userId: string) {
-  return prisma.billingTransaction.findMany({
+  const rows = await prisma.billingTransaction.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },
-    take: 30,
+    take: 50,
   });
+  return rows.map((tx) => ({
+    id: tx.id,
+    orderCode: tx.orderCode,
+    plan: normalizePlanTier(tx.plan),
+    billingCycle: tx.billingCycle as BillingCycle,
+    planDurationDays: tx.planDurationDays,
+    amountVnd: tx.amountVnd,
+    paymentMethod:
+      tx.activatedBy === 'WEBHOOK_AUTO'
+        ? 'SEPAY'
+        : tx.activatedBy?.startsWith('ADMIN_MANUAL:')
+          ? 'ADMIN_MANUAL'
+          : (tx.paymentMethod as PaymentMethod),
+    activatedBy: tx.activatedBy,
+    status: tx.status,
+    userEmailSnapshot: tx.userEmailSnapshot,
+    paidAt: tx.paidAt ? tx.paidAt.toISOString() : null,
+    expiresAt: tx.expiresAt ? tx.expiresAt.toISOString() : null,
+    createdAt: tx.createdAt.toISOString(),
+  }));
 }

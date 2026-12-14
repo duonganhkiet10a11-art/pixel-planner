@@ -17,10 +17,15 @@ export function AuthHeaderControl({
   const { user, loading, logout } = useAuth();
   const { lang } = useTranslation();
   const [modalOpen, setModalOpen] = useState(false);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    const onOpenAuth = () => setModalOpen(true);
+    const onOpenAuth = (ev: Event) => {
+      const reason = (ev as CustomEvent<{ reason?: string }> | undefined)?.detail?.reason;
+      setAuthNotice(typeof reason === 'string' && reason.trim() ? reason : null);
+      setModalOpen(true);
+    };
     window.addEventListener('pp:open-auth-modal', onOpenAuth);
     return () => window.removeEventListener('pp:open-auth-modal', onOpenAuth);
   }, []);
@@ -179,7 +184,14 @@ export function AuthHeaderControl({
         </LuxuryButton>
       )}
 
-      <AuthModal open={modalOpen} onClose={() => setModalOpen(false)} />
+      <AuthModal
+        open={modalOpen}
+        authNotice={authNotice}
+        onClose={() => {
+          setModalOpen(false);
+          setAuthNotice(null);
+        }}
+      />
     </>
   );
 }

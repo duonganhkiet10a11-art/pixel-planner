@@ -155,3 +155,24 @@ adminOpsRouter.delete('/errors/resolved', async (_req: Request, res: Response, n
     next(err);
   }
 });
+
+// GET /api/admin/feedbacks — Community & student product feedback feed
+adminOpsRouter.get('/feedbacks', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const rawCategory = typeof req.query.category === 'string' ? req.query.category.toUpperCase() : undefined;
+    const category = rawCategory && ['FEATURE', 'BUG', 'UX', 'OTHER'].includes(rawCategory) ? rawCategory : undefined;
+    const items = await prisma.productFeedback.findMany({
+      where: category ? { category } : {},
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    res.json({
+      items: items.map((f) => ({
+        ...f,
+        createdAt: f.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});

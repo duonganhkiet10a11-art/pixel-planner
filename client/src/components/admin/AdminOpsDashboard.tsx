@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, CreditCard, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Activity, CreditCard, MessageSquarePlus, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
-import type { AdminOverviewData, AdminTransactionItem, SystemErrorLogItem } from '../../types/models';
+import type { AdminOverviewData, AdminTransactionItem, ProductFeedbackItem, SystemErrorLogItem } from '../../types/models';
 import { AdminErrorsPanel } from './AdminErrorsPanel';
+import { AdminFeedbackPanel } from './AdminFeedbackPanel';
 import { AdminKpiGrid } from './AdminKpiGrid';
 import { AdminTransactionDrawer } from './AdminTransactionDrawer';
 import { AdminTransactionsPanel, type TransactionFilterType } from './AdminTransactionsPanel';
@@ -13,7 +14,7 @@ interface AdminOpsDashboardProps {
   onBadgeCountChange?: (count: number) => void;
 }
 
-type OpsSubTab = 'overview' | 'transactions' | 'errors';
+type OpsSubTab = 'overview' | 'transactions' | 'errors' | 'feedbacks';
 
 export function AdminOpsDashboard({
   adminEmail,
@@ -24,6 +25,7 @@ export function AdminOpsDashboard({
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [transactions, setTransactions] = useState<AdminTransactionItem[]>([]);
   const [errors, setErrors] = useState<SystemErrorLogItem[]>([]);
+  const [feedbacks, setFeedbacks] = useState<ProductFeedbackItem[]>([]);
   const [selectedTx, setSelectedTx] = useState<AdminTransactionItem | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<TransactionFilterType>('ALL');
@@ -35,16 +37,18 @@ export function AdminOpsDashboard({
       const txParams = new URLSearchParams({ filter, pageSize: '50' });
       if (search.trim()) txParams.set('search', search.trim());
 
-      const [ovRes, txRes, errRes] = await Promise.all([
+      const [ovRes, txRes, errRes, fbRes] = await Promise.all([
         apiFetch('/api/admin/overview'),
         apiFetch(`/api/admin/transactions?${txParams.toString()}`),
         apiFetch('/api/admin/errors'),
+        apiFetch('/api/admin/feedbacks'),
       ]);
 
       if (
         ovRes.status === 401 || ovRes.status === 403 ||
         txRes.status === 401 || txRes.status === 403 ||
-        errRes.status === 401 || errRes.status === 403
+        errRes.status === 401 || errRes.status === 403 ||
+        fbRes.status === 401 || fbRes.status === 403
       ) {
         onUnauthorized();
         return;
@@ -62,6 +66,10 @@ export function AdminOpsDashboard({
       if (errRes.ok) {
         const errData = (await errRes.json()) as { items?: SystemErrorLogItem[] };
         setErrors(errData.items ?? []);
+      }
+      if (fbRes.ok) {
+        const fbData = (await fbRes.json()) as { items?: ProductFeedbackItem[] };
+        setFeedbacks(fbData.items ?? []);
       }
     } finally {
       setLoading(false);
@@ -88,6 +96,12 @@ export function AdminOpsDashboard({
       label: 'Nhật ký lỗi',
       Icon: ShieldAlert,
       badge: overview?.unresolvedErrors || undefined,
+    },
+    {
+      id: 'feedbacks',
+      label: 'Góp ý cộng đồng',
+      Icon: MessageSquarePlus,
+      badge: feedbacks.length > 0 ? feedbacks.length : undefined,
     },
   ];
 
@@ -188,6 +202,10 @@ export function AdminOpsDashboard({
           onRefresh={fetchAll}
           onUnauthorized={onUnauthorized}
         />
+      )}
+
+      {subTab === 'feedbacks' && (
+        <AdminFeedbackPanel items={feedbacks} loading={loading} />
       )}
 
       <AdminTransactionDrawer

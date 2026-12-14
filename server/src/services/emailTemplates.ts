@@ -13,7 +13,7 @@ export interface OtpEmailTemplateParams {
   fullName: string;
   email: string;
   otpCode: string;
-  purpose: 'register' | 'reset';
+  purpose: 'register' | 'reset' | 'student';
   expiresMinutes?: number;
   language?: EmailLanguage;
 }
@@ -83,8 +83,13 @@ const OTP_COPY: Record<
   },
 };
 
-export function getOtpEmailSubject(purpose: 'register' | 'reset', otpCode: string, language: EmailLanguage = 'vi'): string {
+export function getOtpEmailSubject(purpose: 'register' | 'reset' | 'student', otpCode: string, language: EmailLanguage = 'vi'): string {
   const copy = OTP_COPY[language] ?? OTP_COPY.vi;
+  if (purpose === 'student') {
+    if (language === 'en') return `[Pixel Planner] Student Pro verification code: ${otpCode}`;
+    if (language === 'ja') return `[Pixel Planner] 学生向けProプラン認証コード: ${otpCode}`;
+    return `[Pixel Planner] Mã xác minh gói Pro Sinh viên: ${otpCode}`;
+  }
   return purpose === 'reset' ? copy.subjectReset(otpCode) : copy.subjectReg(otpCode);
 }
 
@@ -100,7 +105,16 @@ export function buildOtpEmailText({
   const copy = OTP_COPY[language] ?? OTP_COPY.vi;
   const cleanName = (fullName || email.split('@')[0] || 'there').trim();
   const cleanOtp = otpCode.trim();
-  const actionLine = purpose === 'reset' ? copy.resetLead : copy.regLead;
+  const actionLine =
+    purpose === 'reset'
+      ? copy.resetLead
+      : purpose === 'student'
+        ? language === 'en'
+          ? 'Verify your academic email to unlock 6 months of Pixel Planner Pro for free.'
+          : language === 'ja'
+            ? '学生メールアドレスを認証して、Pixel Planner Pro（6ヶ月無料）を有効化してください。'
+            : 'Xác minh email sinh viên để kích hoạt miễn phí 6 tháng gói Pixel Planner Pro.'
+        : copy.regLead;
   if (language === 'ja') {
     return [
       `Pixel Planner — ${copy.headerSub}`,
@@ -154,8 +168,25 @@ export function buildOtpEmailHtml({
   const safeEmail = escapeHtml(email);
   const safeOtp = escapeHtml(otpCode.trim());
   const isReset = purpose === 'reset';
-  const headline = isReset ? copy.resetHeadline : copy.regHeadline;
-  const lead = isReset ? copy.resetLead : copy.regLead;
+  const isStudent = purpose === 'student';
+  const headline = isReset
+    ? copy.resetHeadline
+    : isStudent
+      ? language === 'en'
+        ? 'Student Pro Pass Verification'
+        : language === 'ja'
+          ? '学生向けProプラン認証'
+          : 'Xác minh ưu đãi Pro Sinh viên (6 tháng)'
+      : copy.regHeadline;
+  const lead = isReset
+    ? copy.resetLead
+    : isStudent
+      ? language === 'en'
+        ? 'You requested to verify your academic email for 6 months of Pixel Planner Pro (0đ).'
+        : language === 'ja'
+          ? '学生メール認証による Pixel Planner Pro 6ヶ月無料特典のリクエストを受け付けました。'
+          : 'Bạn vừa yêu cầu xác minh email trường học để nhận 6 tháng miễn phí gói Pixel Planner Pro.'
+      : copy.regLead;
   const greeting = language === 'ja' ? `${safeName} 様、` : language === 'en' ? `Hi ${safeName},` : `Xin chào ${safeName},`;
   const targetSuffix = language === 'ja' ? '）：' : ':';
 

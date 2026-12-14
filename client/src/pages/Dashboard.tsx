@@ -17,7 +17,7 @@ import { useTranslation } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
 import { apiFetch } from '../lib/api';
-import type { AgentReceipt, Task } from '../types/models';
+import type { AgentReceipt, BillingCycle, PlanTier, Task } from '../types/models';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
 import { buildSampleTasks } from '../utils/sampleTasks';
@@ -55,6 +55,8 @@ import { PlanUpgradeModal } from '../components/billing/PlanUpgradeModal';
 import { CheckoutModal } from '../components/billing/CheckoutModal';
 import { PaymentSuccessModal } from '../components/billing/PaymentSuccessModal';
 import { BillingHistoryModal } from '../components/billing/BillingHistoryModal';
+import { StudentOfferModal } from '../components/billing/StudentOfferModal';
+import { ProductFeedbackModal } from '../components/common/ProductFeedbackModal';
 
 const CalendarView = lazy(() => import('./CalendarView').then((m) => ({ default: m.CalendarView })));
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
@@ -101,7 +103,11 @@ export function Dashboard() {
   const [brainDumpOpen, setBrainDumpOpen] = useState(false);
   const [settingsPopoverOpen, setSettingsPopoverOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [commandPaletteSignal, setCommandPaletteSignal] = useState(0);
+  const pendingBillingIntentRef = useRef<
+    { type: 'checkout'; plan: Exclude<PlanTier, 'FREE'>; cycle: BillingCycle } | { type: 'student' } | null
+  >(null);
   const [settingsTabRequest, setSettingsTabRequest] = useState<{ tab: SettingsTabId; seq: number }>({ tab: 'profile', seq: 0 });
   const [expandChatSignal, setExpandChatSignal] = useState(0);
   const messagesRef = useRef(messages);
@@ -183,6 +189,8 @@ export function Dashboard() {
     setSuccessReceipt,
     historyOpen,
     setHistoryOpen,
+    studentModalOpen,
+    setStudentModalOpen,
     transactions: billingTransactions,
     gateNotice,
     setGateNotice,
@@ -194,9 +202,33 @@ export function Dashboard() {
     startCheckout,
     confirmPayment,
     loadHistory,
+    inspectTransactionReceipt,
+    applyStudentClaimResult,
     triggerGateError,
     triggerQuotaError,
   } = useBilling(user?.uid ?? (isAuthInitializing ? 'init' : 'guest'));
+
+  useEffect(() => {
+    const onHistory = () => void loadHistory();
+    const onFeedback = () => setFeedbackOpen(true);
+    window.addEventListener('pp:open-billing-history', onHistory);
+    window.addEventListener('pp:open-product-feedback', onFeedback);
+    return () => {
+      window.removeEventListener('pp:open-billing-history', onHistory);
+      window.removeEventListener('pp:open-product-feedback', onFeedback);
+    };
+  }, [loadHistory]);
+
+  useEffect(() => {
+    if (!user || !pendingBillingIntentRef.current) return;
+    const intent = pendingBillingIntentRef.current;
+    pendingBillingIntentRef.current = null;
+    if (intent.type === 'checkout') {
+      void startCheckout(intent.plan, intent.cycle, 'DEMO_INSTANT').catch(() => {});
+    } else if (intent.type === 'student') {
+      setStudentModalOpen(true);
+    }
+  }, [setStudentModalOpen, startCheckout, user]);
 
   const {
     isAgentExecuting, localFallbackMode, setLocalFallbackMode, guestLimitReached, setGuestLimitReached, prefillDraft, prefillSeq, requestPrefillDraft, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
@@ -739,7 +771,9 @@ export function Dashboard() {
         userPhotoUrl={user?.photoURL ?? null}
         accountTierLabel={accountTierLabel}
         currentPlan={currentPlan}
+        isStudentVerified={Boolean(billingSummary?.isStudentVerified)}
         onOpenPlanUpgrade={openUpgradeModal}
+        onOpenProductFeedback={() => setFeedbackOpen(true)}
         onCreateSession={async () => { await chatSessions.createSession(user?.uid ?? null); }}
         onSelectSession={chatSessions.selectSession}
         onRenameSession={chatSessions.renameSession}
@@ -762,6 +796,9 @@ export function Dashboard() {
         onOpenCommandPalette={() => setCommandPaletteSignal((n) => n + 1)}
         onToggleLocalLock={() => void handleUpdateSettings({ localOnlyLock: !activeSettings.localOnlyLock })}
         onOpenWhatsNew={() => setWhatsNewOpen(true)}
+        onOpenBillingHistory={() => void loadHistory()}
+        onOpenProductFeedback={() => setFeedbackOpen(true)}
+        isStudentVerified={Boolean(billingSummary?.isStudentVerified)}
       />
 
       <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
@@ -832,9 +869,52 @@ export function Dashboard() {
         initialPlan={preselectedPlan}
         onClose={() => setUpgradeModalOpen(false)}
         onSelectCheckout={async (plan, cycle) => {
+          if (!user) {
+            pendingBillingIntentRef.current = { type: 'checkout', plan, cycle };
+            setUpgradeModalOpen(false);
+            window.dispatchEvent(
+              new CustomEvent('pp:open-auth-modal', {
+                detail: {
+                  reason:
+                    'Đăng nhập tài khoản Pixel Planner để đảm bảo gói dịch vụ & hóa đơn của bạn được lưu trữ an toàn và đồng bộ đa thiết bị.',
+                },
+              })
+            );
+            return;
+          }
           await startCheckout(plan, cycle, 'DEMO_INSTANT');
         }}
+        onOpenStudentOffer={() => {
+          if (!user) {
+            pendingBillingIntentRef.current = { type: 'student' };
+            setUpgradeModalOpen(false);
+            window.dispatchEvent(
+              new CustomEvent('pp:open-auth-modal', {
+                detail: {
+                  reason:
+                    'Đăng nhập tài khoản Pixel Planner để nhận và lưu gói Pro Sinh viên 6 tháng miễn phí vào hồ sơ của bạn.',
+                },
+              })
+            );
+            return;
+          }
+          setUpgradeModalOpen(false);
+          setStudentModalOpen(true);
+        }}
         onOpenHistory={() => void loadHistory()}
+      />
+
+      <StudentOfferModal
+        open={studentModalOpen}
+        userEmail={user?.email ?? null}
+        onClose={() => setStudentModalOpen(false)}
+        onSuccess={applyStudentClaimResult}
+      />
+
+      <ProductFeedbackModal
+        open={feedbackOpen}
+        isStudentVerified={Boolean(billingSummary?.isStudentVerified)}
+        onClose={() => setFeedbackOpen(false)}
       />
 
       <CheckoutModal
@@ -858,8 +938,10 @@ export function Dashboard() {
 
       <BillingHistoryModal
         open={historyOpen}
+        summary={billingSummary}
         transactions={billingTransactions}
         onClose={() => setHistoryOpen(false)}
+        onViewReceipt={inspectTransactionReceipt}
       />
     </motion.div>
   );

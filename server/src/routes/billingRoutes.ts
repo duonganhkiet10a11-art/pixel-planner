@@ -6,6 +6,11 @@ import { timingSafeStringEqual } from '../lib/security';
 import { assertReportExportAllowed, PlanGuardError } from '../middlewares/planGuard';
 import { recordSystemError } from '../services/errorLogService';
 import {
+  claimStudentProOffer,
+  sendStudentVerificationOtp,
+  StudentOfferError,
+} from '../services/studentOfferService';
+import {
   confirmCheckoutOrder,
   createCheckoutOrder,
   getBillingSummary,
@@ -16,6 +21,28 @@ import {
 } from '../services/subscriptionService';
 
 export const billingRouter = Router();
+
+function requireBillingAuth(req: Request, res: Response, next: NextFunction): void {
+  if (!req.verifiedUid || !req.verifiedEmail) {
+    res.status(401).json({
+      code: 'AUTH_REQUIRED_FOR_BILLING',
+      error: 'Vui lòng đăng nhập tài khoản để đảm bảo quyền lợi gói dịch vụ được gắn chính xác vào hồ sơ của bạn.',
+    });
+    return;
+  }
+  next();
+}
+
+const studentSendOtpSchema = z.object({
+  studentEmail: z.string().trim().email('Định dạng email sinh viên không hợp lệ.').max(160),
+  language: z.enum(['vi', 'en', 'ja']).optional(),
+});
+
+const studentClaimSchema = z.object({
+  studentEmail: z.string().trim().email().max(160).optional(),
+  otpCode: z.string().trim().max(10).optional(),
+  language: z.enum(['vi', 'en', 'ja']).optional(),
+});
 
 const checkoutSchema = z.object({
   plan: z.enum(['PRO', 'ULTRA_PRO']),
@@ -34,11 +61,11 @@ billingRouter.get('/plans', async (req: Request, res: Response, next: NextFuncti
   }
 });
 
-// POST /api/billing/checkout
-billingRouter.post('/checkout', async (req: Request, res: Response, next: NextFunction) => {
+// POST /api/billing/checkout — Strict authenticated account required
+billingRouter.post('/checkout', requireBillingAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const parsed = checkoutSchema.parse(req.body ?? {});
-    const userId = resolveBillingUserId(req);
+    const userId = req.verifiedUid!;
     const created = await createCheckoutOrder({
       userId,
       email: req.verifiedEmail,
@@ -52,10 +79,10 @@ billingRouter.post('/checkout', async (req: Request, res: Response, next: NextFu
   }
 });
 
-// POST /api/billing/confirm/:orderCode
-billingRouter.post('/confirm/:orderCode', async (req: Request, res: Response, next: NextFunction) => {
+// POST /api/billing/confirm/:orderCode — Strict authenticated account required
+billingRouter.post('/confirm/:orderCode', requireBillingAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userId = resolveBillingUserId(req);
+    const userId = req.verifiedUid!;
     const orderCode = String(req.params.orderCode || '').trim();
     const result = await confirmCheckoutOrder({
       userId,
@@ -72,10 +99,51 @@ billingRouter.post('/confirm/:orderCode', async (req: Request, res: Response, ne
   }
 });
 
-// GET /api/billing/history
-billingRouter.get('/history', async (req: Request, res: Response, next: NextFunction) => {
+// POST /api/billing/student-send-otp — Send 6-digit OTP to .edu.vn / .edu student email
+billingRouter.post('/student-send-otp', requireBillingAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const userId = resolveBillingUserId(req);
+    const parsed = studentSendOtpSchema.parse(req.body ?? {});
+    const out = await sendStudentVerificationOtp({
+      userId: req.verifiedUid!,
+      studentEmail: parsed.studentEmail,
+      language: parsed.language,
+    });
+    res.json(out);
+  } catch (err) {
+    if (err instanceof StudentOfferError) {
+      if (err.retryAfterSeconds) res.setHeader('Retry-After', String(err.retryAfterSeconds));
+      res.status(err.status).json({ code: err.code, error: err.message, retryAfterSeconds: err.retryAfterSeconds });
+      return;
+    }
+    next(err);
+  }
+});
+
+// POST /api/billing/student-claim — Claim free 6-month Student Pro Pass (instant .edu or verified OTP)
+billingRouter.post('/student-claim', requireBillingAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const parsed = studentClaimSchema.parse(req.body ?? {});
+    const result = await claimStudentProOffer({
+      userId: req.verifiedUid!,
+      verifiedAccountEmail: req.verifiedEmail!,
+      studentEmailInput: parsed.studentEmail,
+      otpCode: parsed.otpCode,
+      language: parsed.language,
+    });
+    res.status(201).json(result);
+  } catch (err) {
+    if (err instanceof StudentOfferError) {
+      res.status(err.status).json({ code: err.code, error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
+// GET /api/billing/history — Strict authenticated account required
+billingRouter.get('/history', requireBillingAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.verifiedUid!;
     const transactions = await listBillingHistory(userId);
     res.json({ transactions });
   } catch (err) {
