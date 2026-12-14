@@ -56,6 +56,7 @@ interface TaskListCardProps {
   onEdit: (task: Task) => void;
   onDelete: (id: string) => Promise<void>;
   onReorder: (nextOrderedTasks: Task[]) => Promise<void>;
+  onRescheduleTask?: (task: Task, nextDueTime: string, nextDurationMin: number) => void;
 }
 
 const FILTER_TABS: { id: TaskFilterTab; label: string; hasStar?: boolean }[] = [
@@ -92,6 +93,7 @@ export const TaskListCard = memo(function TaskListCard({
   onEdit,
   onDelete,
   onReorder,
+  onRescheduleTask,
 }: TaskListCardProps) {
   const { t } = useTranslation();
   const [selectedDate, setSelectedDate] = useState(defaultDate);
@@ -260,6 +262,7 @@ export const TaskListCard = memo(function TaskListCard({
               onToggle={(t) => void handleToggle(t)}
               onEdit={handleEditOrAdd}
               onFocusTask={(t) => onFocusTask?.(t)}
+              onRescheduleTask={isSampleMode ? undefined : onRescheduleTask}
             />
           </div>
         ) : (

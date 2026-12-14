@@ -64,6 +64,9 @@ export const createTaskSchema = z.object({
 export const updateTaskSchema = createTaskSchema.partial().extend({
   isCompleted: z.boolean().optional(),
   isNotified: z.boolean().optional(),
+  startTime: z.string().regex(timeRegex, 'Expected HH:mm').nullable().optional(),
+  endTime: z.string().regex(timeRegex, 'Expected HH:mm').nullable().optional(),
+  durationMinutes: z.number().int().min(15).max(360).optional(),
 });
 
 export const reorderTasksSchema = z.union([

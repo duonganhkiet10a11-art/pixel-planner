@@ -153,39 +153,93 @@ taskRouter.patch(
   }
 );
 
+function computeMinutesFromHHmm(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function upsertDurationTag(description: string | null | undefined, durationMin: number): string {
+  const clean = (description ?? '').trim();
+  const tag = `[${durationMin}p]`;
+  if (!clean) return tag;
+  if (/\[\d{2,3}p\]/.test(clean)) {
+    return clean.replace(/\[\d{2,3}p\]/, tag);
+  }
+  return `${clean} ${tag}`;
+}
+
+async function applyTaskPatch(
+  id: string,
+  ownerUid: string,
+  rawBody: unknown
+) {
+  const parsed = updateTaskSchema.parse(rawBody);
+  const existing = await prisma.task.findFirst({ where: { id, ownerUid } });
+  if (!existing) return null;
+
+  const { startTime, endTime, durationMinutes, ...rest } = parsed;
+  const data: Record<string, unknown> = { ...rest };
+
+  const resolvedDueTime = startTime !== undefined ? startTime : parsed.dueTime;
+  if (resolvedDueTime !== undefined) {
+    data.dueTime = resolvedDueTime;
+  }
+
+  let resolvedDur = durationMinutes;
+  if (resolvedDur === undefined && resolvedDueTime && endTime) {
+    const sMin = computeMinutesFromHHmm(resolvedDueTime);
+    const eMin = computeMinutesFromHHmm(endTime);
+    const diff = eMin >= sMin ? eMin - sMin : 1440 - sMin + eMin;
+    if (diff >= 15 && diff <= 360) resolvedDur = diff;
+  }
+  if (resolvedDur !== undefined && parsed.description === undefined) {
+    data.description = upsertDurationTag(existing.description, resolvedDur);
+  }
+
+  if (parsed.reminderAt !== undefined) {
+    data.reminderAt = parsed.reminderAt ? new Date(parsed.reminderAt) : null;
+    data.isNotified = false;
+  } else if (parsed.dueDate !== undefined || resolvedDueTime !== undefined) {
+    const nextDate = parsed.dueDate ?? existing.dueDate;
+    const nextTime = resolvedDueTime !== undefined ? resolvedDueTime : existing.dueTime;
+    data.reminderAt = buildVietnamReminderDate(nextDate, nextTime);
+    data.isNotified = false;
+  }
+  if (parsed.isCompleted !== undefined && parsed.isCompleted !== existing.isCompleted) {
+    data.completedAt = parsed.isCompleted ? new Date() : null;
+  }
+
+  const updated = await prisma.task.update({
+    where: { id },
+    data,
+  });
+
+  emitTasksSync('updated', updated.id, ownerUid);
+  return updated;
+}
+
 // PUT /api/tasks/:id
 taskRouter.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const ownerUid = resolveOwnerUid(req);
-    const id = String(req.params.id);
-    const parsed = updateTaskSchema.parse(req.body);
-
-    const existing = await prisma.task.findFirst({ where: { id, ownerUid } });
-    if (!existing) {
+    const updated = await applyTaskPatch(String(req.params.id), resolveOwnerUid(req), req.body);
+    if (!updated) {
       res.status(404).json({ error: 'Task not found' });
       return;
     }
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
 
-    const data: Record<string, unknown> = { ...parsed };
-    if (parsed.reminderAt !== undefined) {
-      data.reminderAt = parsed.reminderAt ? new Date(parsed.reminderAt) : null;
-      data.isNotified = false;
-    } else if (parsed.dueDate !== undefined || parsed.dueTime !== undefined) {
-      const nextDate = parsed.dueDate ?? existing.dueDate;
-      const nextTime = parsed.dueTime !== undefined ? parsed.dueTime : existing.dueTime;
-      data.reminderAt = buildVietnamReminderDate(nextDate, nextTime);
-      data.isNotified = false;
+// PATCH /api/tasks/:id
+taskRouter.patch('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const updated = await applyTaskPatch(String(req.params.id), resolveOwnerUid(req), req.body);
+    if (!updated) {
+      res.status(404).json({ error: 'Task not found' });
+      return;
     }
-    if (parsed.isCompleted !== undefined && parsed.isCompleted !== existing.isCompleted) {
-      data.completedAt = parsed.isCompleted ? new Date() : null;
-    }
-
-    const updated = await prisma.task.update({
-      where: { id },
-      data,
-    });
-
-    emitTasksSync('updated', updated.id, ownerUid);
     res.json(updated);
   } catch (err) {
     next(err);

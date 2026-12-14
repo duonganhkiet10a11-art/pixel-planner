@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { AlertTriangle, ChevronDown, Clock, MoonStar, Play, Sprout, Sun, Utensils } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AlertTriangle, ChevronDown, Clock, GripVertical, MoonStar, Play, Sprout, Sun, Utensils } from 'lucide-react';
+import { useTimelineDragDrop } from '../../hooks/useTimelineDragDrop';
 import { useTranslation } from '../../i18n/I18nContext';
 import type { BreakPreference, EnergyPeak, Task, TaskCategory } from '../../types/models';
 import {
@@ -11,6 +13,7 @@ import {
   isCrossMidnightShift,
   parseMinutes,
   parseRestWindows,
+  parseTaskDurationMinutes,
   toShiftRelativeMinutes,
 } from '../../utils/timeScheduleUtils';
 import { AnimatedCheckbox } from '../ui';
@@ -25,6 +28,7 @@ interface TimeBlockTimelineProps {
   onToggle: (task: Task) => void;
   onEdit: (task: Task) => void;
   onFocusTask: (task: Task) => void;
+  onRescheduleTask?: (task: Task, nextDueTime: string, nextDurationMin: number) => void;
 }
 
 const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string; label: string }> = {
@@ -50,15 +54,6 @@ const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string; label
   },
 };
 
-function parseDurationMin(task: Task, fallback: number): number {
-  const m = task.description?.match(/\[(\d{2,3})p\]/);
-  if (m) {
-    const val = Number(m[1]);
-    if (val >= 10 && val <= 360) return val;
-  }
-  return fallback;
-}
-
 const fmtRange = (start: string, durMin: number) => {
   const m = parseMinutes(start);
   if (m === null) return start;
@@ -80,6 +75,7 @@ export function TimeBlockTimeline({
   onToggle,
   onEdit,
   onFocusTask,
+  onRescheduleTask,
 }: TimeBlockTimelineProps) {
   const { t, fmt } = useTranslation();
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
@@ -91,6 +87,14 @@ export function TimeBlockTimeline({
   const conflicts = detectTimeConflicts(tasks, Math.min(focus, 30), workStartHour, workEndHour);
   const unscheduled = tasks.filter((tk) => parseMinutes(tk.dueTime) === null);
   const firstGoldenOffset = Math.floor(golden.start / 60) * 60;
+  const { dragState, startTaskPointerDown, shouldSuppressClick } = useTimelineDragDrop({
+    workStartHour,
+    workEndHour,
+    defaultDurationMin: focus,
+    onCommitReschedule: (task, nextDueTime, nextDurationMin) => {
+      onRescheduleTask?.(task, nextDueTime, nextDurationMin);
+    },
+  });
 
   return (
     <div className="space-y-3" data-testid="timeblock-timeline">
@@ -153,13 +157,24 @@ export function TimeBlockTimeline({
                 </div>
               )}
 
+              {!crossMidnight && slot.hour === 18 && (
+                <div className="flex items-center gap-2 border-y border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  <MoonStar className="h-3 w-3 text-[#C85A28]" strokeWidth={1.75} />
+                  <span>Ca Tối (18:00 – 23:00)</span>
+                </div>
+              )}
+
               <div
-                className={`flex min-h-[54px] items-stretch gap-3 px-3.5 py-2 ${
-                  restHit
-                    ? 'rest-hatched-bg'
-                    : isGolden
-                      ? 'border-l-2 border-l-amber-400 bg-amber-500/10'
-                      : ''
+                data-slot-offset={slotStart}
+                data-testid={`timeline-slot-${slot.label}`}
+                className={`flex min-h-[54px] items-stretch gap-3 px-3.5 py-2 transition-colors ${
+                  dragState?.mode === 'move' && dragState.targetHourSlotOffset === slotStart
+                    ? 'bg-[#C85A28]/[0.08] ring-1 ring-inset ring-[#C85A28]/40'
+                    : restHit
+                      ? 'rest-hatched-bg'
+                      : isGolden
+                        ? 'border-l-2 border-l-amber-400 bg-amber-500/10'
+                        : ''
                 }`}
               >
                 <div className="w-12 shrink-0 pt-1">
@@ -197,6 +212,18 @@ export function TimeBlockTimeline({
                     </div>
                   )}
 
+                  {dragState?.mode === 'move' && dragState.targetHourSlotOffset === slotStart && (
+                    <div
+                      data-testid="timeline-ghost-preview"
+                      className="flex items-center justify-between gap-2 rounded-2xl border-2 border-dashed border-[#C85A28] bg-[#C85A28]/10 px-3.5 py-2 text-xs font-semibold text-[#C85A28]"
+                    >
+                      <span className="truncate">{dragState.task.title}</span>
+                      <span className="font-mono-num shrink-0">
+                        {fmtRange(formatMinutes(dragState.targetOffsetMin), dragState.durationMin)}
+                      </span>
+                    </div>
+                  )}
+
                   {hourTasks.length === 0 ? (
                     restHit && slotStart === Math.floor(restHit.start / 60) * 60 ? (
                       <div className="flex flex-wrap items-center justify-between gap-2 py-1 text-xs text-[var(--text-muted)]">
@@ -212,12 +239,23 @@ export function TimeBlockTimeline({
                   ) : (
                     hourTasks.map((task) => {
                       const hasConflict = conflicts.has(task.id);
-                      const durMin = parseDurationMin(task, focus);
+                      const isDraggingThis = dragState?.task.id === task.id;
+                      const durMin =
+                        isDraggingThis && dragState?.mode === 'resize'
+                          ? dragState.durationMin
+                          : parseTaskDurationMinutes(task, focus);
                       const style = CATEGORY_STYLES[task.category] ?? CATEGORY_STYLES.WORK;
                       return (
                         <div
                           key={task.id}
-                          className={`flex flex-col justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-2xs sm:flex-row sm:items-center ${
+                          data-task-id={task.id}
+                          data-testid={`timeline-task-${task.id}`}
+                          onPointerDown={(e) => {
+                            if (onRescheduleTask) startTaskPointerDown(e, task, 'move', false);
+                          }}
+                          className={`group relative flex flex-col justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-2xs transition-opacity sm:flex-row sm:items-center ${
+                            isDraggingThis && dragState?.mode === 'move' ? 'opacity-40' : ''
+                          } ${
                             hasConflict
                               ? 'border-amber-400 bg-amber-500/15'
                               : task.priority === 'HIGH'
@@ -225,13 +263,33 @@ export function TimeBlockTimeline({
                                 : style.card
                           }`}
                         >
-                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            {onRescheduleTask && (
+                              <span
+                                data-drag-handle="true"
+                                title="Kéo để đổi khung giờ"
+                                onPointerDown={(e) => {
+                                  e.stopPropagation();
+                                  startTaskPointerDown(e, task, 'move', true);
+                                }}
+                                className="flex h-7 w-5 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[#C85A28] active:cursor-grabbing"
+                              >
+                                <GripVertical className="h-4 w-4" strokeWidth={1.75} />
+                              </span>
+                            )}
                             <AnimatedCheckbox
                               checked={task.isCompleted}
                               label={`Hoàn thành ${task.title}`}
                               onChange={() => onToggle(task)}
                             />
-                            <button type="button" onClick={() => onEdit(task)} className="min-w-0 flex-1 cursor-pointer text-left">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (shouldSuppressClick()) return;
+                                onEdit(task);
+                              }}
+                              className="min-w-0 flex-1 cursor-pointer text-left"
+                            >
                               <div className="font-mono-num text-[11px] font-medium text-[var(--text-muted)]">
                                 {fmtRange(task.dueTime ?? '09:00', durMin)}
                               </div>
@@ -268,6 +326,7 @@ export function TimeBlockTimeline({
                               </span>
                               <button
                                 type="button"
+                                data-no-drag="true"
                                 data-attr="timeline-focus-start"
                                 onClick={() => onFocusTask(task)}
                                 className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--accent-contrast)] shadow-2xs transition-colors hover:bg-[var(--accent-hover)]"
@@ -275,6 +334,20 @@ export function TimeBlockTimeline({
                                 <Play className="h-3 w-3 fill-current" />
                                 <span>{t.workspace.schedule.focusBtn}</span>
                               </button>
+                            </div>
+                          )}
+
+                          {onRescheduleTask && !task.isCompleted && (
+                            <div
+                              data-resize-handle="true"
+                              title="Kéo mép dưới để đổi thời lượng (bước 15 phút)"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                startTaskPointerDown(e, task, 'resize', true);
+                              }}
+                              className="absolute inset-x-3 bottom-0 z-10 flex h-3 touch-none cursor-ns-resize items-center justify-center opacity-0 transition-opacity group-hover:opacity-100"
+                            >
+                              <span className="h-1 w-10 rounded-full bg-[#C85A28]/80" />
                             </div>
                           )}
                         </div>
@@ -287,6 +360,21 @@ export function TimeBlockTimeline({
           );
         })}
       </div>
+
+      {dragState && typeof document !== 'undefined' && createPortal(
+        <div
+          data-testid="timeline-floating-time-badge"
+          style={{
+            left: Math.min(window.innerWidth - 175, Math.max(8, dragState.pointerX + 14)),
+            top: Math.max(8, dragState.pointerY - 34),
+          }}
+          className="font-mono-num pointer-events-none fixed z-[140] inline-flex items-center gap-1.5 rounded-full border border-[#C85A28] bg-[#1C1917] px-3 py-1 text-[11px] font-bold text-white shadow-xl"
+        >
+          <span>{fmtRange(formatMinutes(dragState.targetOffsetMin), dragState.durationMin)}</span>
+          <span className="text-[#F08A5D]">({dragState.durationMin}p)</span>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

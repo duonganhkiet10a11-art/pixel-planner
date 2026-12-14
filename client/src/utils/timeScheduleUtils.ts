@@ -34,6 +34,29 @@ export function formatMinutes(mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+export function snapMinutesTo15(mins: number): number {
+  return Math.round(mins / 15) * 15;
+}
+
+export function parseTaskDurationMinutes(task: Pick<Task, 'description'>, fallback: number): number {
+  const m = task.description?.match(/\[(\d{2,3})p\]/);
+  if (m) {
+    const val = Number(m[1]);
+    if (val >= 15 && val <= 360) return val;
+  }
+  return fallback;
+}
+
+export function upsertTaskDurationTag(description: string | null | undefined, durationMin: number): string {
+  const clean = (description ?? '').trim();
+  const tag = `[${durationMin}p]`;
+  if (!clean) return tag;
+  if (/\[\d{2,3}p\]/.test(clean)) {
+    return clean.replace(/\[\d{2,3}p\]/, tag);
+  }
+  return `${clean} ${tag}`;
+}
+
 export function detectShiftMode(workStartHour = '09:00', workEndHour = '18:00'): ShiftMode {
   if (workStartHour === '06:00' && workEndHour === '23:00') return 'DAY';
   if (workStartHour === '18:00' && workEndHour === '06:00') return 'NIGHT';
@@ -82,7 +105,7 @@ export function buildTimelineHourSlots(workStartHour = '09:00', workEndHour = '1
   const eMin = parseMinutes(workEndHour) ?? 1080;
   const cross = sMin > eMin;
   const startH = cross ? Math.floor(sMin / 60) : Math.min(6, Math.floor(sMin / 60));
-  const endH = cross ? Math.floor(eMin / 60) : Math.max(22, Math.min(23, Math.ceil(eMin / 60)));
+  const endH = cross ? Math.floor(eMin / 60) : Math.max(23, Math.min(23, Math.ceil(eMin / 60)));
 
   const slots: TimelineHourSlot[] = [];
   if (!cross) {

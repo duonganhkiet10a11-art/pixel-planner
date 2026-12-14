@@ -48,6 +48,7 @@ import { MobileFloatingHeader } from '../components/dashboard/MobileFloatingHead
 import { MobileNavDrawer, type MobileDrawerDestination } from '../components/dashboard/MobileNavDrawer';
 import { MobileFloatingAiBar } from '../components/dashboard/MobileWorkspaceNav';
 import { TaskListCard } from '../components/dashboard/TaskListCard';
+import { RescheduleUndoToast } from '../components/dashboard/RescheduleUndoToast';
 import type { ScheduleViewMode } from '../components/dashboard/TaskListToolbar';
 import { WorkspaceToolsModal } from '../components/dashboard/WorkspaceToolsModal';
 import { PlanUpgradeModal } from '../components/billing/PlanUpgradeModal';
@@ -183,6 +184,7 @@ export function Dashboard() {
 
   const {
     isAgentExecuting, localFallbackMode, setLocalFallbackMode, guestLimitReached, setGuestLimitReached, prefillDraft, prefillSeq, requestPrefillDraft, agentStage, liveSteps, thinkingStartedAt, streamingText, followUpChips, latestReceipt, appliedPlanIds, setLatestReceipt, providerStatus,
+    rescheduleToast, dismissRescheduleToast, handleRescheduleTaskTime,
     handleUpdateSettings, handleCreateTask, handleEditSave, handleToggleTask, handleToggleImportant,
     handleDeleteTask, handleReorderTasks, handleSendMessage, handleRegenerateMessage, handleEditAndResend, handleBatchAddPlanTasks, handleReschedulePendingToTomorrow, handleAbortAgent,
     handleUndoAgent, handleClearMessages,
@@ -562,6 +564,7 @@ export function Dashboard() {
                     onFocusTask={openFocusForTask} onQuickCreateDate={(d) => setCreateDateModal(d)} onOpenBrainDump={() => setBrainDumpOpen(true)}
                     onOpenAi={() => handleDockSelect('ai')}
                     onToggle={handleToggleTask} onToggleImportant={handleToggleImportant} onEdit={setEditingTask} onDelete={handleDeleteTask} onReorder={handleReorderTasks}
+                    onRescheduleTask={(task, nextDueTime, nextDurationMin) => void handleRescheduleTaskTime(task, nextDueTime, nextDurationMin)}
                   />
                 </div>
               </main>
@@ -659,6 +662,7 @@ export function Dashboard() {
       />
 
       <InAppNudgeToast nudge={nudge} onDismiss={dismissNudge} onFocusTask={openFocusForTask} />
+      <RescheduleUndoToast toast={rescheduleToast} onDismiss={dismissRescheduleToast} />
       <TwoFactorGateModal />
       <CommandPaletteHost actions={paletteActions} openSignal={commandPaletteSignal} />
       <MobileFloatingAiBar visible={false} busy={isAgentExecuting} onSend={(text) => handleSendMessage(text, null)} onOpenAiTab={() => handleDockSelect('ai')} onOpenLiveVoice={() => { unlockSpeechAndAudio(); setLiveVoiceOpen(true); }} />

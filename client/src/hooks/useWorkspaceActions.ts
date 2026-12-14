@@ -1,7 +1,9 @@
-﻿import { useCallback, useRef } from 'react';
+﻿import { useCallback, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { applyThemeToDocument } from '../styles/themes';
+import { formatMinutes, parseMinutes, parseTaskDurationMinutes, upsertTaskDurationTag } from '../utils/timeScheduleUtils';
+import type { RescheduleToastState } from '../components/dashboard/RescheduleUndoToast';
 import type { ChatMessage, PlanGateErrorCode, PlanTier, Task, UserSetting } from '../types/models';
 import type { AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
@@ -69,6 +71,27 @@ export function useWorkspaceActions({
   onBillingUsed,
 }: WorkspaceActionsParams) {
   const applyEffectsRef = useRef<(applied: AppliedActionsSummary) => Promise<void>>(async () => {});
+  const [rescheduleToast, setRescheduleToast] = useState<RescheduleToastState | null>(null);
+  const rescheduleToastTimerRef = useRef<number | null>(null);
+
+  const dismissRescheduleToast = useCallback(() => {
+    if (rescheduleToastTimerRef.current) {
+      window.clearTimeout(rescheduleToastTimerRef.current);
+      rescheduleToastTimerRef.current = null;
+    }
+    setRescheduleToast(null);
+  }, []);
+
+  const showRescheduleToast = useCallback((next: RescheduleToastState, durationMs = 4000) => {
+    if (rescheduleToastTimerRef.current) {
+      window.clearTimeout(rescheduleToastTimerRef.current);
+    }
+    setRescheduleToast(next);
+    rescheduleToastTimerRef.current = window.setTimeout(() => {
+      rescheduleToastTimerRef.current = null;
+      setRescheduleToast(null);
+    }, durationMs);
+  }, []);
 
   const agent = useAgentExecution({
     isAuthenticated,
@@ -256,6 +279,89 @@ export function useWorkspaceActions({
     }
   }, [activeTasks, cloud, setTasks]);
 
+  const handleRescheduleTaskTime = useCallback(
+    async (task: Task, nextDueTime: string, nextDurationMin: number, skipUndoToast = false) => {
+      const prevTask = { ...task };
+      const prevSnapshot = activeTasks;
+      const startMin = parseMinutes(nextDueTime) ?? 540;
+      const nextEndTime = formatMinutes(startMin + nextDurationMin);
+      const nextDescription = upsertTaskDurationTag(task.description, nextDurationMin);
+      const nowIso = new Date().toISOString();
+
+      setTasks((prev) => {
+        const next = prev.map((t) =>
+          t.id === task.id
+            ? { ...t, dueTime: nextDueTime, description: nextDescription, updatedAt: nowIso }
+            : t
+        );
+        writeOfflineTasksCache(next);
+        return next;
+      });
+      highlightTasks([task.id]);
+
+      if (!skipUndoToast) {
+        const prevDur = parseTaskDurationMinutes(prevTask, nextDurationMin);
+        showRescheduleToast(
+          {
+            id: `undo-${task.id}-${Date.now()}`,
+            variant: 'undo',
+            message: `Đã dời ${task.title} sang ${nextDueTime} – ${nextEndTime}`,
+            onUndo: () => {
+              if (prevTask.dueTime) {
+                void handleRescheduleTaskTime(
+                  { ...task, dueTime: nextDueTime, description: nextDescription },
+                  prevTask.dueTime,
+                  prevDur,
+                  true
+                );
+              } else {
+                void handleEditSave(task.id, { dueTime: null, description: prevTask.description });
+              }
+            },
+          },
+          4000
+        );
+      }
+
+      try {
+        if (cloud.cloudEnabled) {
+          await cloud.updateCloudTask(task.id, {
+            dueTime: nextDueTime,
+            description: nextDescription,
+          });
+          return;
+        }
+        if (task.id.startsWith('local-')) return;
+        const res = await apiFetch(`/api/tasks/${task.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dueTime: nextDueTime,
+            startTime: nextDueTime,
+            endTime: nextEndTime,
+            durationMinutes: nextDurationMin,
+            description: nextDescription,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+      } catch {
+        setTasks(prevSnapshot);
+        writeOfflineTasksCache(prevSnapshot);
+        showRescheduleToast(
+          {
+            id: `err-${task.id}-${Date.now()}`,
+            variant: 'error',
+            message: 'Không thể lưu khung giờ mới, đã khôi phục giờ cũ.',
+          },
+          4000
+        );
+      }
+    },
+    [activeTasks, cloud, handleEditSave, highlightTasks, setTasks, showRescheduleToast]
+  );
+
   const handleToggleTask = useCallback(async (task: Task) => {
     if (!task.isCompleted) recordUserStyleSignal(task.category, true, activeSettings);
     if (cloud.cloudEnabled) {
@@ -377,6 +483,9 @@ export function useWorkspaceActions({
   return {
     schedulingAi: agent.isAgentExecuting,
     ...agent,
+    rescheduleToast,
+    dismissRescheduleToast,
+    handleRescheduleTaskTime,
     handleBatchAddPlanTasks,
     handleReschedulePendingToTomorrow,
     handleUpdateSettings,
