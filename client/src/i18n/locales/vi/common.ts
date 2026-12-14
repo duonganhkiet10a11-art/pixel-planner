@@ -16,7 +16,7 @@ export const viCommon = {
   copy: 'Sao chép',
   copyShort: 'Chép',
   copied: 'Đã chép',
-  copiedTick: 'Đã chép ✓',
+  copiedTick: 'Đã chép',
   download: 'Tải xuống',
   back: 'Quay lại',
   next: 'Tiếp theo',

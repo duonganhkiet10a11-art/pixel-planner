@@ -1,9 +1,10 @@
+import { Globe } from 'lucide-react';
 import { useTranslation, type AppLanguage } from '../../i18n/I18nContext';
 
-const OPTIONS: Array<{ code: AppLanguage; flag: string; label: string; aria: string }> = [
-  { code: 'vi', flag: '🇻🇳', label: 'VI', aria: 'Tiếng Việt' },
-  { code: 'en', flag: '🇺🇸', label: 'EN', aria: 'English' },
-  { code: 'ja', flag: '🇯🇵', label: 'JA', aria: '日本語' },
+const OPTIONS: Array<{ code: AppLanguage; label: string; aria: string }> = [
+  { code: 'vi', label: 'VI', aria: 'Tiếng Việt' },
+  { code: 'en', label: 'EN', aria: 'English' },
+  { code: 'ja', label: 'JA', aria: '日本語' },
 ];
 
 interface LanguageSwitcherProps {
@@ -42,6 +43,7 @@ export function LanguageSwitcher({
       style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       className={`inline-flex shrink-0 items-center gap-0.5 rounded-full border p-0.5 ${containerCls} ${className}`}
     >
+      <Globe className="ml-1.5 mr-0.5 h-3 w-3 shrink-0 opacity-70" strokeWidth={1.75} aria-hidden="true" />
       {OPTIONS.map((opt) => {
         const active = lang === opt.code;
         return (
@@ -55,11 +57,10 @@ export function LanguageSwitcher({
               setLang(opt.code);
               onAfterChange?.(opt.code);
             }}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-full font-semibold transition-colors ${
+            className={`inline-flex cursor-pointer items-center justify-center rounded-full font-semibold transition-colors ${
               compact ? 'min-h-[26px] px-2 text-[10px]' : 'min-h-[30px] px-2.5 text-[11px]'
             } ${active ? activeCls : idleCls}`}
           >
-            <span aria-hidden="true" className="leading-none">{opt.flag}</span>
             <span>{opt.label}</span>
           </button>
         );

@@ -109,7 +109,7 @@ export function useWorkReminderNudge(tasks: Task[], settings: UserSetting, today
             markKeySent(key);
             const ai = settings.companionName?.trim() || 'Claude';
             triggerNudge(
-              `⏰ Đến giờ (${t.dueTime}): ${t.title}`,
+              `Đến giờ (${t.dueTime}): ${t.title}`,
               `${ai} nhắc nhẹ: đã đến khung giờ dự kiến — hãy bắt đầu 5 phút đầu tiên thật nhẹ nhàng nhé.`,
               t
             );

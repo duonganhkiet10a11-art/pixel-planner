@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Briefcase, Clock, FileDown, Flame, Plus, Sun, Target } from 'lucide-react';
+import { Briefcase, Check, Clock, FileDown, Flame, Plus, Sun, Target } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { getStudioCopy } from '../../i18n/studioCopy';
 import type { Profession, UserSetting } from '../../types/models';
@@ -122,11 +122,12 @@ export function ProfessionProfileCard({ settings, onUpdate }: ProfessionProfileC
                 type="button"
                 aria-pressed={active}
                 onClick={() => togglePriority(goal)}
-                className={`tactile-btn min-h-[44px] whitespace-nowrap rounded-full border px-3.5 text-xs font-medium active:scale-[0.98] sm:min-h-[36px] ${
+                className={`tactile-btn inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-xs font-medium active:scale-[0.98] sm:min-h-[36px] ${
                   active ? 'border-[var(--accent-primary)] bg-[var(--accent-soft)] text-[var(--accent-primary)]' : 'tactile-btn-secondary'
                 }`}
               >
-                {active ? '✓ ' : '+ '}{goal}
+                {active ? <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} /> : <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />}
+                <span>{goal}</span>
               </button>
             );
           })}

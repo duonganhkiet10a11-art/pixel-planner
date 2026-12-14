@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCircle2, Copy, Lock, LogIn, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, Check, CheckCircle2, Clock, Copy, Lock, LogIn, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
@@ -272,7 +272,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                   data-testid="local-fallback-badge"
                   className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300"
                 >
-                  {offCopy.localFallbackBadge}
+                  <Zap className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                  <span>{offCopy.localFallbackBadge.replace(/^[⚡]\s*/u, '')}</span>
                 </span>
                 {outboxState && (
                   <span
@@ -283,7 +284,12 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                         : 'border-[#D96B38]/35 bg-[#D96B38]/12 text-[#D96B38]'
                     }`}
                   >
-                    {outboxState === 'synced' ? offCopy.outboxSynced : offCopy.outboxPending}
+                    {outboxState === 'synced' ? (
+                      <Check className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                    ) : (
+                      <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+                    )}
+                    <span>{(outboxState === 'synced' ? offCopy.outboxSynced : offCopy.outboxPending).replace(/^[✓⏳]\s*/u, '')}</span>
                   </span>
                 )}
               </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, FileDown, X } from 'lucide-react';
+import { ArrowRight, Check, FileDown, X } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import type { UserSetting } from '../../types/models';
 import { downloadPersonalizedDocxGuide } from '../../utils/clientDocxFallback';
@@ -217,10 +217,11 @@ export function OnboardingWizard({
                 variant="primary"
                 size="md"
                 loading={saving}
+                leftIcon={saving ? undefined : <Check className="h-4 w-4" strokeWidth={1.75} />}
                 onClick={() => void handleFinish()}
                 className="flex-1 sm:flex-none"
               >
-                {saving ? 'Đang lưu...' : '✓ Hoàn tất'}
+                {saving ? 'Đang lưu...' : 'Hoàn tất'}
               </LuxuryButton>
             )}
           </div>

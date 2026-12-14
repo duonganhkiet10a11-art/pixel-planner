@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Moon, RefreshCw, Sun } from 'lucide-react';
+import { Check, Moon, RefreshCw, Sun } from 'lucide-react';
 import { isElectronApp } from '../../hooks/useAppVersionCheck';
 import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
 import { useTranslation } from '../../i18n/I18nContext';
@@ -35,7 +35,7 @@ export function DesktopStatusBar({
     otaCheckStatus === 'checking'
       ? (lang === 'ja' ? '確認中...' : lang === 'en' ? 'Checking...' : 'Đang kiểm tra...')
       : otaCheckStatus === 'latest'
-        ? (lang === 'ja' ? '✓ 最新版' : lang === 'en' ? '✓ Up to date' : '✓ Mới nhất')
+        ? (lang === 'ja' ? '最新版' : lang === 'en' ? 'Up to date' : 'Mới nhất')
         : (lang === 'ja' ? '更新を確認' : lang === 'en' ? 'Check updates' : 'Kiểm tra cập nhật');
 
   return (
@@ -69,7 +69,11 @@ export function DesktopStatusBar({
               onClick={onCheckForUpdate}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38] disabled:opacity-60"
             >
-              <RefreshCw className={`h-2.5 w-2.5 ${otaCheckStatus === 'checking' ? 'animate-spin text-[#D96B38]' : ''}`} />
+              {otaCheckStatus === 'latest' ? (
+                <Check className="h-2.5 w-2.5 text-emerald-500" strokeWidth={1.75} />
+              ) : (
+                <RefreshCw className={`h-2.5 w-2.5 ${otaCheckStatus === 'checking' ? 'animate-spin text-[#D96B38]' : ''}`} strokeWidth={1.75} />
+              )}
               <span>{checkUpdateLabel}</span>
             </button>
           )}

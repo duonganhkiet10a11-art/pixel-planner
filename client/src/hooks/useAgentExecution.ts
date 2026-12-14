@@ -356,10 +356,10 @@ export function useAgentExecution({
         const offlineAppliedBanner =
           createdOfflineTasks.length > 0 || fb.shiftUpdate
             ? activeLang === 'en'
-              ? `✓ Added ${createdOfflineTasks.length} block(s) to Today's Plan${shiftSuffix}`
+              ? `Added ${createdOfflineTasks.length} block(s) to Today's Plan${shiftSuffix}`
               : activeLang === 'ja'
-                ? `✓ 本日の予定に ${createdOfflineTasks.length} 件追加${shiftSuffix}`
-                : `✓ Đã thêm ${createdOfflineTasks.length} khung giờ vào Kế hoạch hôm nay${shiftSuffix}`
+                ? `本日の予定に ${createdOfflineTasks.length} 件追加${shiftSuffix}`
+                : `Đã thêm ${createdOfflineTasks.length} khung giờ vào Kế hoạch hôm nay${shiftSuffix}`
             : undefined;
         if (fb.shiftUpdate || createdOfflineTasks.length > 0) {
           void onApplyServerEffects?.({
@@ -412,9 +412,9 @@ export function useAgentExecution({
         recordReceipt(
           reqId,
           createdOfflineTasks.length > 0
-            ? [{ tool: 'create_tasks', summary: `⚡ Dự phòng Cục bộ: +${createdOfflineTasks.length} đầu việc`, affectedTaskIds: createdOfflineTasks.map((t) => t.id) }]
+            ? [{ tool: 'create_tasks', summary: `Dự phòng Cục bộ: +${createdOfflineTasks.length} đầu việc`, affectedTaskIds: createdOfflineTasks.map((t) => t.id) }]
             : [],
-          [{ step: 1, phase: 'fallback', detail: '⚡ Dự phòng Cục bộ (Mất kết nối máy chủ)' }],
+          [{ step: 1, phase: 'fallback', detail: 'Dự phòng Cục bộ (Mất kết nối máy chủ)' }],
           null,
           fb.providerUsed,
           fb.modelUsed
@@ -570,10 +570,10 @@ export function useAgentExecution({
               const summaryLabel =
                 localTasks.length > 0 || clientShift
                   ? activeLang === 'en'
-                    ? `✓ Added ${localTasks.length} block(s) to Today's Plan${shiftSuffix}`
+                    ? `Added ${localTasks.length} block(s) to Today's Plan${shiftSuffix}`
                     : activeLang === 'ja'
-                      ? `✓ 本日の予定に ${localTasks.length} 件追加${shiftSuffix}`
-                      : `✓ Đã thêm ${localTasks.length} khung giờ vào Kế hoạch hôm nay${shiftSuffix}`
+                      ? `本日の予定に ${localTasks.length} 件追加${shiftSuffix}`
+                      : `Đã thêm ${localTasks.length} khung giờ vào Kế hoạch hôm nay${shiftSuffix}`
                   : undefined;
               effectiveProposed = fallbackCandidates;
               effectiveApplied = {

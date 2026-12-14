@@ -201,8 +201,8 @@ export function WebAuditorPanel({
                 <span>{a.secGroup}</span>
               </div>
               <div className="mt-1 space-y-0.5 text-[11px] text-[var(--text-muted)]">
-                <div>CSP: {report.securityHeaders.csp ? '✓' : '✗'} · HSTS: {report.securityHeaders.hsts ? '✓' : '✗'}</div>
-                <div>X-Frame: {report.securityHeaders.xFrameOptions ? '✓' : '✗'} · Nosniff: {report.securityHeaders.xContentTypeOptions ? '✓' : '✗'}</div>
+                <div>CSP: {report.securityHeaders.csp ? a.seoHas : a.seoMissing} · HSTS: {report.securityHeaders.hsts ? a.seoHas : a.seoMissing}</div>
+                <div>X-Frame: {report.securityHeaders.xFrameOptions ? a.seoHas : a.seoMissing} · Nosniff: {report.securityHeaders.xContentTypeOptions ? a.seoHas : a.seoMissing}</div>
               </div>
             </div>
 

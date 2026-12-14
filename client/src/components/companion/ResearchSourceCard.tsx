@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarPlus, Check, ExternalLink, FileText, Globe } from 'lucide-react';
+import { CalendarPlus, Check, CheckCircle2, ExternalLink, FileText, Globe } from 'lucide-react';
 import type { ExecutionStepItem, TaskCategory, TaskPriority, WebSourceMeta } from '../../types/models';
 import { LuxuryButton } from '../ui';
 
@@ -175,14 +175,15 @@ export function ResearchSourceBar({
           data-testid="chat-applied-banner"
           className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
         >
-          <span>{appliedBanner}</span>
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+          <span>{appliedBanner.replace(/^[✓✔⚡⏳✦]\s*/u, '')}</span>
         </div>
       )}
 
       {planTasks.length > 0 && onBatchAddTasks && (
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 shadow-2xs">
           <div className="mb-2 flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
-            <Check className="h-4 w-4 rounded-full bg-[var(--accent-primary)] p-0.5 text-[var(--accent-contrast)]" />
+            <Check className="h-4 w-4 rounded-full bg-[var(--accent-primary)] p-0.5 text-[var(--accent-contrast)]" strokeWidth={1.75} />
             <span>Kế hoạch đề xuất ({planTasks.length} đầu việc)</span>
           </div>
           <ul className="space-y-1.5 text-xs">
@@ -218,9 +219,9 @@ export function ResearchSourceBar({
                 data-attr="research-view-schedule"
                 onClick={onViewSchedule}
                 className="flex-1 sm:flex-none"
-                leftIcon={<CalendarPlus className="h-3.5 w-3.5" />}
+                leftIcon={<CalendarPlus className="h-4 w-4" strokeWidth={1.75} />}
               >
-                📅 Xem Lịch trình
+                Xem Lịch trình
               </LuxuryButton>
             ) : (
               <LuxuryButton
@@ -231,9 +232,15 @@ export function ResearchSourceBar({
                 data-attr="research-add-all-tasks"
                 onClick={() => void handleAddAll()}
                 className="flex-1 sm:flex-none"
-                leftIcon={added ? undefined : <CalendarPlus className="h-3.5 w-3.5" />}
+                leftIcon={
+                  added ? (
+                    <Check className="h-4 w-4" strokeWidth={1.75} />
+                  ) : (
+                    <CalendarPlus className="h-4 w-4" strokeWidth={1.75} />
+                  )
+                }
               >
-                {added ? '✓ Đã áp dụng lịch' : '📅 Áp dụng vào Lịch trình'}
+                {added ? 'Đã áp dụng lịch' : 'Áp dụng vào Lịch trình'}
               </LuxuryButton>
             )}
             <button

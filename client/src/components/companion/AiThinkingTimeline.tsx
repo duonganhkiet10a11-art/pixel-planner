@@ -127,8 +127,8 @@ export function AiThinkingTimeline(props: AiThinkingTimelineProps) {
         data-attr="toggle-thinking-accordion"
         className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-semibold text-[#D96B38] transition-colors hover:border-[#D96B38]/50"
       >
-        <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.8} />
-        <span>{fmtCopy(tCopy.collapsedTitle, { secs: secsLabel })}</span>
+        <Sparkles className="h-3 w-3 shrink-0" strokeWidth={1.75} />
+        <span>{fmtCopy(tCopy.collapsedTitle, { secs: secsLabel }).replace(/^[✦]\s*/u, '')}</span>
         <ChevronDown
           className={`h-3 w-3 shrink-0 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
         />

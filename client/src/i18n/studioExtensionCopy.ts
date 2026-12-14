@@ -114,7 +114,7 @@ const VI_EXT: ExtensionCopy = {
   },
   thinking: {
     liveTitle: 'AI đang suy nghĩ & xử lý',
-    collapsedTitle: '✦ Đã suy nghĩ & xử lý · {secs}s',
+    collapsedTitle: 'Đã suy nghĩ & xử lý · {secs}s',
     stopBtn: 'Dừng',
     steps: {
       intent_analysis: 'Phân tích ý định',
@@ -138,10 +138,10 @@ const VI_EXT: ExtensionCopy = {
     },
   },
   offline: {
-    localFallbackBadge: '⚡ Dự phòng Cục bộ (Mất kết nối máy chủ)',
+    localFallbackBadge: 'Dự phòng Cục bộ (Mất kết nối máy chủ)',
     localModeChip: 'Cục bộ',
-    outboxPending: '⏳ Đã lưu cục bộ · Tự động gửi khi có mạng',
-    outboxSynced: '✓ Đã đồng bộ đám mây',
+    outboxPending: 'Đã lưu cục bộ · Tự động gửi khi có mạng',
+    outboxSynced: 'Đã đồng bộ đám mây',
     turnstileNotice: 'Cloudflare Turnstile phản hồi chậm — đã mở khóa gửi an toàn dự phòng.',
     turnstileRetry: 'Thử tải lại xác thực',
   },
@@ -205,7 +205,7 @@ const EN_EXT: ExtensionCopy = {
   },
   thinking: {
     liveTitle: 'AI is thinking & executing',
-    collapsedTitle: '✦ Thought & processed · {secs}s',
+    collapsedTitle: 'Thought & processed · {secs}s',
     stopBtn: 'Stop',
     steps: {
       intent_analysis: 'Analyzing intent',
@@ -221,10 +221,10 @@ const EN_EXT: ExtensionCopy = {
     roles: VI_EXT.persona.roles,
   },
   offline: {
-    localFallbackBadge: '⚡ Local Fallback (Server Unreachable)',
+    localFallbackBadge: 'Local Fallback (Server Unreachable)',
     localModeChip: 'Local',
-    outboxPending: '⏳ Saved locally · Auto-syncs when online',
-    outboxSynced: '✓ Synced to cloud',
+    outboxPending: 'Saved locally · Auto-syncs when online',
+    outboxSynced: 'Synced to cloud',
     turnstileNotice: 'Cloudflare Turnstile timed out — safe fallback verification unlocked.',
     turnstileRetry: 'Retry verification',
   },
@@ -288,7 +288,7 @@ const JA_EXT: ExtensionCopy = {
   },
   thinking: {
     liveTitle: 'AIが思考・ツールを実行中',
-    collapsedTitle: '✦ 思考・処理完了 · {secs}秒',
+    collapsedTitle: '思考・処理完了 · {secs}秒',
     stopBtn: '停止',
     steps: {
       intent_analysis: '意図を解析中',
@@ -304,10 +304,10 @@ const JA_EXT: ExtensionCopy = {
     roles: VI_EXT.persona.roles,
   },
   offline: {
-    localFallbackBadge: '⚡ ローカル予備エンジン（サーバー未接続）',
+    localFallbackBadge: 'ローカル予備エンジン（サーバー未接続）',
     localModeChip: 'ローカル',
-    outboxPending: '⏳ ローカル保存済み · 接続復旧時に自動送信',
-    outboxSynced: '✓ クラウド同期完了',
+    outboxPending: 'ローカル保存済み · 接続復旧時に自動送信',
+    outboxSynced: 'クラウド同期完了',
     turnstileNotice: 'Cloudflare認証がタイムアウトしたため、安全な予備検証を有効化しました。',
     turnstileRetry: '認証を再読み込み',
   },
