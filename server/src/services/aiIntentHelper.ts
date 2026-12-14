@@ -11,6 +11,7 @@ export interface ShiftUpdateMeta {
 export interface ProposedTaskItem {
   title: string;
   scheduledTime?: string;
+  dueDate?: string;
   durationMinutes?: number;
   priority?: 'LOW' | 'MEDIUM' | 'HIGH';
   category?: 'WORK' | 'STUDY' | 'HEALTH' | 'PERSONAL';
@@ -21,18 +22,19 @@ export interface ProposedTaskItem {
 export const PROPOSE_SCHEDULE_TOOL = {
   name: 'propose_schedule',
   description:
-    'Xuất câu trả lời tiếng Việt (kèm giải thích kiến thức nếu được hỏi hoặc cảnh báo nhẹ nếu trùng nghỉ trưa 12:00-13:30) và danh sách công việc đề xuất cho lượt chat hiện tại.',
+    'Xuất câu trả lời tiếng Việt ngắn gọn đi thẳng vào việc chốt lịch (kèm giải thích nếu được hỏi) và danh sách công việc đề xuất cho lượt chat hiện tại.',
   parameters: {
     type: 'object',
     properties: {
-      reply: { type: 'string', description: 'Câu trả lời tiếng Việt tự nhiên, súc tích, đúng xưng hô.' },
+      reply: { type: 'string', description: 'Câu trả lời tiếng Việt súc tích, đi thẳng vào kết quả, không văn mẫu mở đầu.' },
       tasks: {
         type: 'array',
         items: {
           type: 'object',
           properties: {
             title: { type: 'string' },
-            scheduledTime: { type: 'string', description: 'Giờ bắt đầu định dạng HH:mm' },
+            scheduledTime: { type: 'string', description: 'Giờ bắt đầu định dạng 24h HH:mm (vd 20:00 cho 8h tối)' },
+            dueDate: { type: 'string', description: 'Ngày thực hiện YYYY-MM-DD (mặc định hôm nay; dùng ngày mai nếu user nói mai/ngày mai)' },
             durationMinutes: { type: 'number' },
             priority: { type: 'string', enum: ['LOW', 'MEDIUM', 'HIGH'] },
             category: { type: 'string', enum: ['WORK', 'STUDY', 'HEALTH', 'PERSONAL'] },
@@ -53,21 +55,40 @@ export function detectDirectMutationCommand(msg: string): boolean {
     || /^(xóa|hủy|hoàn\s+thành|đánh\s+dấu\s+xong|check)\s+(?:task|việc|công\s+việc|mục)/i.test(lower);
 }
 
+export function detectIllogicalOrPastSchedule(msg: string): boolean {
+  const lower = msg.trim().toLowerCase();
+  const hasImpossibleClock =
+    /\b(?:2[5-9]|[3-9]\d)\s*[:hg]\s*\d{0,2}\b/i.test(lower) ||
+    /\b24\s*[:hg]\s*(?:0[1-9]|[1-5]\d)\b/i.test(lower) ||
+    /\b\d{1,2}\s*[:hg]\s*[6-9]\d\b/i.test(lower);
+  const hasPastRef = /\b(?:tối\s+qua|đêm\s+qua|sáng\s+qua|chiều\s+qua|hôm\s+qua|hom\s+qua|toi\s+qua|hôm\s+kia|tuần\s+trước|tháng\s+trước|năm\s+ngoái)\b/i.test(lower);
+  const isDurationCalc = /\b(?:là\s+mấy\s+tiếng|mấy\s+tiếng|bao\s+nhiêu\s+tiếng|bao\s+nhiêu\s+giờ)\b/i.test(lower);
+  return hasImpossibleClock || hasPastRef || isDurationCalc;
+}
+
 /** Classifies whether user prompt strictly asks to create/schedule/reschedule tasks vs pure chat/Q&A. */
 export function classifyChatIntent(
   userMessage: string,
   hasAttachment = false
 ): { intent: ChatIntent; subType: ScheduleSubType } {
   const lower = userMessage.trim().toLowerCase();
+  if (detectIllogicalOrPastSchedule(lower)) return { intent: 'general_chat', subType: 'plan_proposal' };
   if (detectDirectMutationCommand(lower)) return { intent: 'schedule_action', subType: 'direct_mutate' };
 
   const isKnowledgeIntro = /^(?:chia\s+sẻ(?:\s+về)?|nhắc\s+lại)\b/i.test(lower);
   const hasExplicitScheduleVerb =
     /\b(?:xếp|sắp\s*xếp|chia|lên)\s+(?:lại\s+)?(?:giúp|cho|hộ)?\s*(?:mình|tôi|em|anh|chị|bạn)?\s*(?:\d+\s*)?(?:lịch|việc|đầu\s+việc|task|công\s+việc|phiên|khung\s+giờ|buổi)\b/i.test(lower)
-    || /\b(?:tạo|thêm|chèn|bổ\s+sung|nhắc)\s+(?:gấp\s+)?(?:giúp|cho|hộ|vào)?\s*(?:mình|tôi|em|anh|chị|bạn)?\s*(?:\d+\s*)?(?:việc|đầu\s+việc|task|công\s+việc|cuộc\s+họp|lịch|phiên)\b/i.test(lower)
-    || (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|dời|chuyển|chèn|nhắc)\b/i.test(lower))
+    || /\b(?:tạo|thêm|chèn|bổ\s+sung|nhắc|đặt)\s+(?:gấp\s+)?(?:giúp|cho|hộ|vào)?\s*(?:mình|tôi|em|anh|chị|bạn)?\s*(?:\d+\s*)?(?:việc|đầu\s+việc|task|công\s+việc|cuộc\s+họp|lịch|phiên)\b/i.test(lower)
+    || (!isKnowledgeIntro && /^(?:tạo|thêm|lên|xếp|sắp\s*xếp|chia|dời|chuyển|chèn|nhắc|đặt\s+lịch)\b/i.test(lower))
     || /\b(?:dời|chuyển|đổi\s*giờ)\s+(?:lịch|việc|task|công\s+việc|[\p{L}\d\s]{2,40}?)\s+(?:sang|tới|đến|vào|lúc)\s+\d{1,2}[:hg]\d{0,2}/iu.test(lower)
     || /\b(?:đưa\s+vào\s+lịch|vào\s+khung\s+giờ\s+vàng|time-?block)\b/i.test(lower);
+
+  const hasCasualTimePinnedTask =
+    !/(?:là\s+gì|tại\s+sao|vì\s+sao|sao\s+nãy|mấy\s+tiếng|bao\s+nhiêu\s+tiếng|\blag\b|\blỗi\b)/i.test(lower) &&
+    (
+      /\b(?:tối\s+nay|toi\s+nay|khuya\s+nay|hôm\s+nay|hom\s+nay|sáng\s+mai|sang\s+mai|trưa\s+mai|chiều\s+mai|tối\s+mai|toi\s+mai|sáng\s+mốt|sang\s+mot|ngày\s+mai|ngay\s+mai|mai)\s+(?:lúc\s+)?\d{1,2}\s*[:hg]\s*(?:\d{2})?\s+\p{L}+/iu.test(lower) ||
+      /\b\d{1,2}\s*[:hg]\s*\d{0,2}\s+\p{L}+.*\b(?:tối\s+nay|khuya\s+nay|hôm\s+nay|mai|mốt|nha|nhé|ok\s*k|đi\b)/iu.test(lower)
+    );
 
   const attachmentSchedule = hasAttachment && /\b(?:xếp|thêm|tạo|đưa\s+vào\s+lịch|lên\s+lịch|chia\s+lịch)\b/i.test(lower);
   const slashOrShift =
@@ -75,7 +96,7 @@ export function classifyChatIntent(
     /\b(?:ca\s*đêm|night\s*shift|ca\s*ngày|day\s*shift)\b/i.test(lower) && /\b(?:xếp|chia|lên|chuyển|đổi|lập|plan|schedule|switch)\b/i.test(lower) ||
     /\b(?:schedule|plan|add|create|organize)\s+(?:my|a|1|today'?s)?\s*(?:task|shift|schedule|night|day|block|focus)/i.test(lower) ||
     /(?:スケジュール|予定|夜勤|日勤).*(?:組|作成|変更|シフト)/.test(userMessage);
-  if (hasExplicitScheduleVerb || attachmentSchedule || slashOrShift) return { intent: 'schedule_action', subType: 'plan_proposal' };
+  if (hasExplicitScheduleVerb || hasCasualTimePinnedTask || attachmentSchedule || slashOrShift) return { intent: 'schedule_action', subType: 'plan_proposal' };
   return { intent: 'general_chat', subType: 'plan_proposal' };
 }
 
@@ -215,9 +236,11 @@ export function normalizeProposedTaskList(rawList: unknown): ProposedTaskItem[] 
     const title = String(obj.title ?? '').trim().slice(0, 180);
     if (!title) continue;
     const dur = Number(obj.durationMinutes);
+    const rawDue = typeof obj.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.dueDate.trim()) ? obj.dueDate.trim() : undefined;
     items.push({
       title,
       scheduledTime: normalizeTime(obj.scheduledTime ?? obj.dueTime),
+      ...(rawDue ? { dueDate: rawDue } : {}),
       durationMinutes: Number.isFinite(dur) && dur >= 15 && dur <= 360 ? Math.round(dur) : undefined,
       priority: obj.priority === 'HIGH' || obj.priority === 'LOW' ? obj.priority : 'MEDIUM',
       category: obj.category === 'STUDY' || obj.category === 'HEALTH' || obj.category === 'PERSONAL' ? obj.category : 'WORK',

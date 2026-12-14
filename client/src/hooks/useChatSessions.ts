@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import type { AgentReceipt, ChatMessage, ChatSession } from '../types/models';
 import { clearGuestChatSnapshot, readGuestChatSnapshot, type GuestChatSnapshot } from '../utils/guestChatSnapshot';
+import { deduplicateMessages } from '../utils/chatDedupe';
 import { chatSyncGuard, mergeChatMessagesSafely } from './useRealtimeSync';
 
 export const ACTIVE_SESSION_STORAGE_KEY = 'pp_active_session_v3_2';
@@ -68,8 +69,9 @@ export function useChatSessions({
       const res = await apiFetch(`/api/chat/sessions/${encodeURIComponent(id)}`);
       if (!res.ok) return;
       const data = (await res.json()) as { messages: ChatMessage[] };
-      setMessages(data.messages);
-      restoreRef.current(extractReceiptFromMessages(data.messages));
+      const cleanMessages = deduplicateMessages(data.messages);
+      setMessages(cleanMessages);
+      restoreRef.current(extractReceiptFromMessages(cleanMessages));
     },
     [persistActiveId, setMessages]
   );
@@ -83,8 +85,9 @@ export function useChatSessions({
           if (loadMessagesForResolved && scopeKey === 'guest') {
             const snap = readGuestChatSnapshot();
             if (snap && snap.messages.length > 0) {
-              setMessages((prev) => (prev.length > 0 ? prev : snap.messages));
-              restoreRef.current(extractReceiptFromMessages(snap.messages));
+              const cleanSnap = deduplicateMessages(snap.messages);
+              setMessages((prev) => (prev.length > 0 ? deduplicateMessages(prev) : cleanSnap));
+              restoreRef.current(extractReceiptFromMessages(cleanSnap));
             }
           }
           return;
@@ -107,8 +110,9 @@ export function useChatSessions({
               if (detail.messages.length === 0 && scopeKey === 'guest') {
                 const snap = readGuestChatSnapshot();
                 if (snap && snap.messages.length > 0) {
-                  setMessages((prev) => (prev.length > 0 ? prev : snap.messages));
-                  restoreRef.current(extractReceiptFromMessages(snap.messages));
+                  const cleanSnap = deduplicateMessages(snap.messages);
+                  setMessages((prev) => (prev.length > 0 ? deduplicateMessages(prev) : cleanSnap));
+                  restoreRef.current(extractReceiptFromMessages(cleanSnap));
                   return;
                 }
               }
@@ -201,8 +205,9 @@ export function useChatSessions({
       clearGuestChatSnapshot();
       setSessions((prev) => [data.session, ...prev.filter((s) => s.id !== data.session.id)]);
       persistActiveId(data.session.id);
-      setMessages(data.messages);
-      restoreRef.current(extractReceiptFromMessages(data.messages));
+      const cleanImported = deduplicateMessages(data.messages);
+      setMessages(cleanImported);
+      restoreRef.current(extractReceiptFromMessages(cleanImported));
       return { session: data.session, pendingPrompt: snapshot.pendingPrompt };
     },
     [persistActiveId, setMessages]

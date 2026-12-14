@@ -75,6 +75,7 @@ export function CompanionChatCard({
   const [focusInputSignal, setFocusInputSignal] = useState(0);
   const [hiddenReceiptId, setHiddenReceiptId] = useState<string | null>(null);
   const prevBusyRef = useRef(isAgentExecuting);
+  const sendLockRef = useRef(false);
   const professionMeta = getProfessionOption(profession, customRoleTitle, lang);
   const displayName = companionName.trim() || 'An';
   const hasUserStarted = messages.some((m) => m.role === 'user');
@@ -119,12 +120,17 @@ export function CompanionChatCard({
 
   const sendText = async (text: string) => {
     const trimmed = text.trim();
-    if ((!trimmed && !pendingAttachment) || isAgentExecuting) return;
-    const attachmentToSend = pendingAttachment;
-    clearAttachment();
-    setIsChatTyping(false);
-    setShowChipsOverride(false);
-    await onSendMessage(trimmed, attachmentToSend);
+    if ((!trimmed && !pendingAttachment) || isAgentExecuting || sendLockRef.current) return;
+    sendLockRef.current = true;
+    try {
+      const attachmentToSend = pendingAttachment;
+      clearAttachment();
+      setIsChatTyping(false);
+      setShowChipsOverride(false);
+      await onSendMessage(trimmed, attachmentToSend);
+    } finally {
+      sendLockRef.current = false;
+    }
   };
 
   const handleToggleHistory = () => {

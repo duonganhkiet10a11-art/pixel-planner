@@ -197,11 +197,27 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       const title = String(item.title ?? '').trim();
       if (!title) continue;
       const inferred = inferProfessionTaskMeta(title, ctx.profile);
-      const msgSaysTomorrow = Boolean(ctx.userMessage && /\b(ngày\s+mai|chiều\s+mai|sáng\s+mai|tối\s+mai|mai)\b/i.test(ctx.userMessage) && !/hôm nay/i.test(ctx.userMessage));
+      const msgSaysDayAfterTomorrow = Boolean(
+        ctx.userMessage && /\b(ngày\s+mốt|sáng\s+mốt|chiều\s+mốt|tối\s+mốt|mốt)\b/i.test(ctx.userMessage) && !/hôm nay/i.test(ctx.userMessage)
+      );
+      const msgSaysTomorrow = Boolean(
+        !msgSaysDayAfterTomorrow &&
+        ctx.userMessage &&
+        /\b(ngày\s+mai|chiều\s+mai|sáng\s+mai|trưa\s+mai|tối\s+mai|mai)\b/i.test(ctx.userMessage) &&
+        !/hôm nay/i.test(ctx.userMessage)
+      );
       const [ty, tm, td] = ctx.today.split('-').map(Number);
       const tomorrowStr = new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
+      const dayAfterStr = new Date(Date.UTC(ty, tm - 1, td + 2)).toISOString().slice(0, 10);
       const explicitDate = typeof item.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : undefined;
-      const dueDate = msgSaysTomorrow && (!explicitDate || explicitDate === ctx.today) ? tomorrowStr : explicitDate ?? ctx.today;
+      const dueDate =
+        explicitDate && explicitDate !== ctx.today
+          ? explicitDate
+          : msgSaysDayAfterTomorrow
+            ? dayAfterStr
+            : msgSaysTomorrow
+              ? tomorrowStr
+              : explicitDate ?? ctx.today;
       const st = await getDateState(dueDate);
       const rawTime = String(item.scheduledTime ?? item.dueTime ?? '').trim();
       const hasFixedTime = isValidTime(rawTime);
@@ -226,11 +242,14 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
           st.occupied.push([nextMin, nextMin + colDur]);
           shiftedSummaries.push(`${col.title}→${nextTime}`);
         }
+      } else if (hasFixedTime) {
+        const hint = toShiftMin(rawTime);
+        const collides = st.occupied.some(([s, e]) => hint < e && hint + taskDur > s);
+        slotMin = collides ? findFreeTimeSlot(hint, taskDur, [], st.occupied, gap, undefined, 24 * 60) : hint;
+        st.occupied.push([slotMin, slotMin + taskDur]);
       } else {
-        const hint = hasFixedTime ? toShiftMin(rawTime) : resolveEnergyCursor(priority, peakStart, peakEnd, startMin, endMin, taskDur);
-        slotMin = hasFixedTime
-          ? findFreeTimeSlot(hint, taskDur, [], st.occupied, gap, startMin, endMin)
-          : findFreeTimeSlot(hint, taskDur, blocked, st.occupied, gap, startMin, endMin);
+        const hint = resolveEnergyCursor(priority, peakStart, peakEnd, startMin, endMin, taskDur);
+        slotMin = findFreeTimeSlot(hint, taskDur, blocked, st.occupied, gap, startMin, endMin);
         st.occupied.push([slotMin, slotMin + taskDur]);
       }
 

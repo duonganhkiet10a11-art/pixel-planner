@@ -66,6 +66,7 @@ export function ChatInputForm({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const wasTypingRef = useRef(false);
+  const submitLockRef = useRef(false);
   const { sttSupported, isListening, voiceError, clearVoiceError, toggleListening } = useLocalVoice({
     onTranscript: (spoken) => {
       setDraft((prev) => {
@@ -175,10 +176,11 @@ export function ChatInputForm({
   const canSubmit = !disabled && !submitting && !isParsingFile && hasContent;
 
   const submitNow = async () => {
+    if (submitLockRef.current || !canSubmit) return;
     const trimmed = draft.trim().replace(/(?:https?:\/\/){2,}/gi, (m) =>
       m.toLowerCase().startsWith('http://') ? 'http://' : 'https://'
     );
-    if (!canSubmit) return;
+    submitLockRef.current = true;
     const textToSend = trimmed || `Phân tích tài liệu "${pendingAttachment?.fileName ?? 'đính kèm'}" và trích xuất đầu việc quan trọng.`;
     setDraft('');
     setTypingState(false);
@@ -187,6 +189,7 @@ export function ChatInputForm({
     try {
       await onSubmitText(textToSend);
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
       window.requestAnimationFrame(() => textareaRef.current?.focus());
     }

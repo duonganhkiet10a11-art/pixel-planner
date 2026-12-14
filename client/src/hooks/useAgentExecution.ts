@@ -18,6 +18,7 @@ import { buildClientShiftPreset, detectClientRequestedShift, runLocalFallbackAi 
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
 import { writeOfflineTasksCache } from '../utils/offlineTaskStore';
 import { chatSyncGuard } from './useRealtimeSync';
+import { deduplicateMessages } from '../utils/chatDedupe';
 import { extractPlanTasksFromMarkdown, type PlanTaskCandidate } from '../components/companion/ResearchSourceCard';
 
 const AI_REQUEST_TIMEOUT_MS = 8500;
@@ -78,6 +79,9 @@ export function useAgentExecution({
   });
   const abortCtrlRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef<string | null>(null);
+  const isSubmittingRef = useRef(false);
+  const isExecutingRef = useRef(false);
+  const activeStreamMsgIdRef = useRef<string | null>(null);
   const liveStepsRef = useRef<ExecutionStepItem[]>([]);
   const messagesRef = useRef<ChatMessage[]>(messages);
   messagesRef.current = messages;
@@ -151,7 +155,8 @@ export function useAgentExecution({
   }, []);
 
   const runLockedAgent = useCallback(async (fn: (reqId: string, signal: AbortSignal) => Promise<void>) => {
-    if (isAgentExecuting) return;
+    if (isExecutingRef.current || isAgentExecuting) return;
+    isExecutingRef.current = true;
     const reqId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
     const ctrl = new AbortController();
     abortCtrlRef.current = ctrl;
@@ -172,11 +177,13 @@ export function useAgentExecution({
       chatSyncGuard.endStream(3000);
       abortCtrlRef.current = null;
       requestIdRef.current = null;
+      activeStreamMsgIdRef.current = null;
       liveStepsRef.current = [];
       setAgentStage(0);
       setLiveSteps([]);
       setThinkingStartedAt(null);
       setStreamingText('');
+      isExecutingRef.current = false;
       setIsAgentExecuting(false);
     }
   }, [isAgentExecuting]);
@@ -200,10 +207,21 @@ export function useAgentExecution({
   const handleSendMessage = useCallback(
     async (
       message: string,
-      includeTasks = false,
+      includeTasksOrAttachment: boolean | ParsedAttachment | null = false,
       opts?: { regenerate?: boolean; replaceMessageId?: string; replaceFromMessageId?: string; attachment?: ParsedAttachment | null; voiceMode?: boolean }
     ) => {
-      const freshAttachment = opts?.attachment ?? null;
+      if (isSubmittingRef.current) return;
+      isSubmittingRef.current = true;
+      try {
+      const passedAttachment =
+        includeTasksOrAttachment && typeof includeTasksOrAttachment === 'object'
+          ? includeTasksOrAttachment
+          : null;
+      const includeTasks =
+        typeof includeTasksOrAttachment === 'boolean'
+          ? includeTasksOrAttachment || activeTasks.length > 0
+          : activeTasks.length > 0;
+      const freshAttachment = opts?.attachment ?? passedAttachment ?? null;
       const shouldReuseFile = !freshAttachment && /\b(file|tài liệu|bảng tính|excel|word)\b/i.test(message) && lastAttachmentRef.current;
       const attachmentContext = freshAttachment?.extractedContext ?? (shouldReuseFile ? shouldReuseFile.extractedContext : undefined);
       const attachmentMeta = freshAttachment
@@ -375,19 +393,21 @@ export function useAgentExecution({
           providerUsed: fb.providerUsed,
           modelUsed: fb.modelUsed,
         });
-        setMessages?.((prev) => [
-          ...prev,
-          {
-            id: assistantMsgId,
-            sessionId: activeSessionId ?? null,
-            role: 'assistant',
-            content: fb.reply,
-            actionReceiptJson: receiptJson,
-            vibe: activeSettings.aiVibe,
-            triggerType: 'CHAT',
-            createdAt: nowIso,
-          },
-        ]);
+        setMessages?.((prev) =>
+          deduplicateMessages([
+            ...prev,
+            {
+              id: assistantMsgId,
+              sessionId: activeSessionId ?? null,
+              role: 'assistant',
+              content: fb.reply,
+              actionReceiptJson: receiptJson,
+              vibe: activeSettings.aiVibe,
+              triggerType: 'CHAT',
+              createdAt: nowIso,
+            },
+          ])
+        );
         setPendingSchedule(!autoAppliedOffline && fb.intent === 'schedule_action' && fb.proposedTasks.length > 0 ? { messageId: assistantMsgId, tasks: fb.proposedTasks } : null);
         recordReceipt(
           reqId,
@@ -474,6 +494,9 @@ export function useAgentExecution({
         let returnedSessionId = activeSessionId;
         let streamedAccumulator = '';
         let receivedDone = false;
+        const assistantMessageId = `stream-${requestId}`;
+        const streamStartedAt = new Date().toISOString();
+        activeStreamMsgIdRef.current = assistantMessageId;
         const commitDonePayload = (payload: Parameters<Parameters<typeof consumeAgentSseStream>[1]['onDone']>[0]) => {
           receivedDone = true;
           returnedSessionId = payload.sessionId ?? activeSessionId;
@@ -599,14 +622,14 @@ export function useAgentExecution({
                   actionReceiptJson: finalActionReceiptJson,
                 }
               : {
-                  id: `streamed-${Date.now()}`,
+                  id: assistantMessageId,
                   sessionId: returnedSessionId ?? null,
                   role: 'assistant',
                   content: safeContent,
                   actionReceiptJson: finalActionReceiptJson,
                   vibe: activeSettings.aiVibe,
                   triggerType: 'CHAT',
-                  createdAt: new Date().toISOString(),
+                  createdAt: streamStartedAt,
                 };
             setMessages?.((prev) => {
               let updated = prev;
@@ -615,11 +638,16 @@ export function useAgentExecution({
                   .filter((m) => m.id !== payload.userMessage!.id)
                   .map((m) => (m.id === optimisticId ? payload.userMessage! : m));
               }
-              if (updated.some((m) => m.id === committedAssistant.id)) {
-                return updated.map((m) => (m.id === committedAssistant.id ? committedAssistant : m));
-              }
-              return [...updated, committedAssistant];
+              const existingIdx = updated.findIndex(
+                (m) => m.id === committedAssistant.id || m.id === assistantMessageId
+              );
+              const nextList =
+                existingIdx !== -1
+                  ? updated.map((m, idx) => (idx === existingIdx ? committedAssistant : m))
+                  : [...updated, committedAssistant];
+              return deduplicateMessages(nextList);
             });
+            activeStreamMsgIdRef.current = null;
           }
           if (payload.followUpChips) setFollowUpChips(payload.followUpChips);
           setPendingSchedule(payload.intent === 'schedule_action' && payload.proposedTasks?.length ? { tasks: payload.proposedTasks } : null);
@@ -643,7 +671,29 @@ export function useAgentExecution({
             },
             onDelta: (delta) => {
               streamedAccumulator += delta;
-              setStreamingText((prev) => prev + delta);
+              if (setMessages) {
+                setMessages((prev) => {
+                  const idx = prev.findIndex((m) => m.id === assistantMessageId);
+                  if (idx !== -1) {
+                    return prev.map((m, i) => (i === idx ? { ...m, content: streamedAccumulator } : m));
+                  }
+                  return deduplicateMessages([
+                    ...prev,
+                    {
+                      id: assistantMessageId,
+                      sessionId: returnedSessionId ?? null,
+                      role: 'assistant',
+                      content: streamedAccumulator,
+                      actionReceiptJson: null,
+                      vibe: activeSettings.aiVibe,
+                      triggerType: 'CHAT',
+                      createdAt: streamStartedAt,
+                    },
+                  ]);
+                });
+              } else {
+                setStreamingText((prev) => prev + delta);
+              }
             },
             onDone: commitDonePayload,
           });
@@ -660,6 +710,9 @@ export function useAgentExecution({
         onSessionActivity?.(returnedSessionId);
         await syncNow();
       });
+      } finally {
+        isSubmittingRef.current = false;
+      }
     },
     [activeSessionId, activeSettings, activeTasks, isAuthenticated, localFallbackMode, onApplyServerEffects, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
   );
@@ -687,14 +740,21 @@ export function useAgentExecution({
 
   const handleAbortAgent = useCallback(async () => {
     const reqId = requestIdRef.current;
+    const streamMsgId = activeStreamMsgIdRef.current;
     abortCtrlRef.current?.abort();
     abortCtrlRef.current = null;
     requestIdRef.current = null;
+    activeStreamMsgIdRef.current = null;
+    isSubmittingRef.current = false;
+    isExecutingRef.current = false;
     setAgentStage(0);
     setLiveSteps([]);
     setThinkingStartedAt(null);
     setStreamingText('');
     setIsAgentExecuting(false);
+    if (streamMsgId) {
+      setMessages?.((prev) => prev.filter((m) => !(m.id === streamMsgId && !m.content.trim())));
+    }
     if (reqId) {
       await apiFetch('/api/ai/abort', {
         method: 'POST',
@@ -702,7 +762,7 @@ export function useAgentExecution({
         body: JSON.stringify({ requestId: reqId }),
       }).catch(() => {});
     }
-  }, []);
+  }, [setMessages]);
 
   const handleUndoAgent = useCallback(async () => {
     if (isAgentExecuting) return;

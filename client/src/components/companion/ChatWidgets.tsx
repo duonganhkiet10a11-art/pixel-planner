@@ -121,7 +121,8 @@ export const ChatMessageStream = memo(function ChatMessageStream({
 
   const lastMsg = messages[messages.length - 1];
   const lastRole = String(lastMsg?.role || '').toLowerCase();
-  const showFollowUps = !disabled && !streamingText && Boolean(lastMsg) && lastRole !== 'user' && followUpChips.length > 0;
+  const hasLiveStreamBubble = disabled && messages.some((m) => m.id.startsWith('stream-') && m.content.trim().length > 0);
+  const showFollowUps = !disabled && !streamingText && !hasLiveStreamBubble && Boolean(lastMsg) && lastRole !== 'user' && followUpChips.length > 0;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -259,6 +260,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             : 'Đã ghi nhận phản hồi của trợ lý.';
 
         const outboxState = getOutboxSyncState(msg.id);
+        const isLiveStreamMsg = disabled && msg.id.startsWith('stream-');
         return (
           <div key={msg.id} className="group flex flex-col items-start gap-1">
             {receiptMeta.executionSteps && receiptMeta.executionSteps.length > 0 && (
@@ -288,20 +290,26 @@ export const ChatMessageStream = memo(function ChatMessageStream({
             )}
             <div className="min-w-0 max-w-[94%] break-words rounded-2xl rounded-bl-md bg-[var(--surface-subtle)] px-4 py-3 text-sm leading-[1.6] text-[var(--text-primary)]">
               <MarkdownMessage content={displayAssistantText} />
+              {isLiveStreamMsg && (
+                <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse rounded-xs bg-[var(--accent-primary)] align-middle" />
+              )}
             </div>
 
-            <ResearchSourceBar
-              key={`src-${msg.id}`}
-              messageId={msg.id}
-              sources={receiptMeta.sources}
-              planTasks={planTasks}
-              appliedBanner={receiptMeta.appliedBanner}
-              isApplied={Boolean(receiptMeta.isApplied || appliedPlanIds[msg.id])}
-              disabled={disabled}
-              onBatchAddTasks={onBatchAddTasks}
-              onViewSchedule={onViewSchedule}
-            />
+            {!isLiveStreamMsg && (
+              <ResearchSourceBar
+                key={`src-${msg.id}`}
+                messageId={msg.id}
+                sources={receiptMeta.sources}
+                planTasks={planTasks}
+                appliedBanner={receiptMeta.appliedBanner}
+                isApplied={Boolean(receiptMeta.isApplied || appliedPlanIds[msg.id])}
+                disabled={disabled}
+                onBatchAddTasks={onBatchAddTasks}
+                onViewSchedule={onViewSchedule}
+              />
+            )}
 
+            {!isLiveStreamMsg && (
             <div className="flex flex-wrap items-center gap-1 px-1 opacity-85 transition-opacity sm:opacity-75 sm:group-hover:opacity-100">
               <button
                 type="button"
@@ -346,11 +354,12 @@ export const ChatMessageStream = memo(function ChatMessageStream({
                 </button>
               )}
             </div>
+            )}
           </div>
         );
       })}
 
-      {disabled && !streamingText && (
+      {disabled && !streamingText && !hasLiveStreamBubble && (
         <div className="flex flex-col items-start gap-1 pt-1">
           <AiThinkingTimeline variant="live" steps={liveSteps} startedAt={thinkingStartedAt} onAbort={onAbort} />
         </div>

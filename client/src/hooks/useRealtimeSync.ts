@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { flushOfflineOutbox } from '../utils/offlineOutbox';
+import { deduplicateMessages } from '../utils/chatDedupe';
 import {
   readOfflineTasksCache,
   writeOfflineTasksCache,
@@ -75,6 +76,7 @@ export function mergeChatMessagesSafely(prev: ChatMessage[], serverMsgs: ChatMes
     const isLocalOrFresh =
       m.id.startsWith('local-ai-') ||
       m.id.startsWith('optimistic-') ||
+      m.id.startsWith('stream-') ||
       m.id.startsWith('streamed-') ||
       new Date(m.createdAt).getTime() >= recentCutoff;
     const dupContent = serverMsgs.some((s) => s.role === m.role && s.content.trim() === m.content.trim());
@@ -83,7 +85,7 @@ export function mergeChatMessagesSafely(prev: ChatMessage[], serverMsgs: ChatMes
     }
   }
   merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-  return merged;
+  return deduplicateMessages(merged);
 }
 
 export function useRealtimeSync(
@@ -173,6 +175,12 @@ export function useRealtimeSync(
         if (messagesRes.ok && !chatSyncGuard.isLocked()) {
           const serverMsgs = (await messagesRes.json()) as ChatMessage[];
           setMessages((prev) => mergeChatMessagesSafely(prev, serverMsgs, sid));
+        } else if (messagesRes.status === 403 && typeof window !== 'undefined') {
+          try {
+            window.localStorage.removeItem('pp_active_session_v3_2');
+          } catch {
+            // ignore
+          }
         }
       }
 
@@ -232,17 +240,23 @@ export function useRealtimeSync(
       }
       setMessages((prev) => {
         if (prev.some((m) => m.id === message.id)) {
-          return prev.map((m) => (m.id === message.id ? message : m));
+          return deduplicateMessages(prev.map((m) => (m.id === message.id ? message : m)));
         }
         if (message.role === 'user') {
           const optIdx = prev.findIndex(
             (m) => m.id.startsWith('optimistic-') && m.role === 'user' && m.content.trim() === message.content.trim()
           );
           if (optIdx !== -1) {
-            return prev.map((m, idx) => (idx === optIdx ? message : m));
+            return deduplicateMessages(prev.map((m, idx) => (idx === optIdx ? message : m)));
           }
         }
-        return [...prev, message];
+        if (message.role === 'assistant') {
+          const streamIdx = prev.findIndex((m) => m.role === 'assistant' && m.id.startsWith('stream-'));
+          if (streamIdx !== -1 && chatSyncGuard.isLocked()) {
+            return deduplicateMessages(prev.map((m, idx) => (idx === streamIdx ? message : m)));
+          }
+        }
+        return deduplicateMessages([...prev, message]);
       });
       optionsRef.current.onNewAiMessage?.(message);
       setLastSyncedAt(new Date().toISOString());

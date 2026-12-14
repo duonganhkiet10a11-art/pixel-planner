@@ -26,7 +26,10 @@
       },
       {
         "source": "/version.json",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" },
+          { "key": "Access-Control-Allow-Origin", "value": "*" }
+        ]
       },
       {
         "source": "/downloads/*.mobileconfig",

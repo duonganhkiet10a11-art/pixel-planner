@@ -125,10 +125,16 @@ export function useAppVersionCheck() {
     if (!isElectronApp) return;
     if (manual) setCheckStatus('checking');
     try {
-      const candidates = [
-        `${REMOTE_WEB_VERSION_URL}?t=${Date.now()}`,
-        `/version.json?t=${Date.now()}`,
-      ];
+      const isLocalOrigin =
+        typeof window !== 'undefined' &&
+        /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
+        window.location.protocol.startsWith('http');
+      const candidates = isLocalOrigin
+        ? [`/version.json?t=${Date.now()}`]
+        : [
+            `${REMOTE_WEB_VERSION_URL}?t=${Date.now()}`,
+            `/version.json?t=${Date.now()}`,
+          ];
       let manifest: VersionManifest | null = null;
       for (const candidateUrl of candidates) {
         try {

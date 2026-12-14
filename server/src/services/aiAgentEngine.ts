@@ -102,7 +102,27 @@ export interface AgentRunResult {
 
 function throwIfAborted(signal?: AbortSignal): void { if (signal?.aborted) { const e = new Error('AI Agent request aborted by user'); e.name = 'AbortError'; throw e; } }
 let freellmCooldownUntil = 0;
-function getTomorrowDate(today: string): string { const [y, m, d] = today.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); }
+function shiftIsoDate(baseDate: string, deltaDays: number): string {
+  const [y, m, d] = baseDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
+}
+
+function getVietnamClockInfo(): { date: string; time: string; yesterday: string; tomorrow: string; dayAfterTomorrow: string } {
+  const date = getTodayDate();
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date());
+  return {
+    date,
+    time,
+    yesterday: shiftIsoDate(date, -1),
+    tomorrow: shiftIsoDate(date, 1),
+    dayAfterTomorrow: shiftIsoDate(date, 2),
+  };
+}
 
 function buildAgentInstruction(
   vibe: AIVibe,
@@ -122,43 +142,69 @@ function buildAgentInstruction(
   const taskLines = pruned.length === 0
     ? 'Chưa có công việc nào hôm nay.'
     : wrapUntrustedDocument('danh_sach_cong_viec_hien_tai', pruned.map((t) => `- [${t.id.slice(0, 6)}] ${t.title} (${t.priority}, ${t.dueTime ?? '--:--'}, ${t.description ?? ''}, ${t.isCompleted ? 'XONG' : 'CHỜ'})`).join('\n'));
-  const today = getTodayDate();
+  const vn = getVietnamClockInfo();
+  const wordCount = userMessage.trim().split(/\s+/).filter(Boolean).length;
+  const isShortCasual = wordCount > 0 && wordCount <= 12;
+  const isTaskContextQuery = /\b(việc|lịch|task|hôm\s*nay|nay\s+làm|làm\s*gì|ưu\s*tiên|tiến\s*độ|deadline|còn\s*gì|xong\s*chưa|schedule|plan|予定|タスク)\b/i.test(userMessage ?? '');
 
   const intentRule =
     intent === 'general_chat'
-      ? 'Ý ĐỊNH HIỆN TẠI: general_chat (hỏi đáp, tư vấn, tâm sự, giải thích kiến thức). Hãy trả lời sâu sắc, đúng trọng tâm câu hỏi của người dùng bằng tiếng Việt tự nhiên. TUYỆT ĐỐI KHÔNG tự ý xếp lịch, KHÔNG tạo mục "Kế hoạch đề xuất", KHÔNG xuất thẻ <proposed_tasks> và KHÔNG nhồi lịch mẫu.'
+      ? [
+          'Ý ĐỊNH HIỆN TẠI: general_chat. Trả lời thẳng trọng tâm, gọn mắt, tự nhiên bằng tiếng Việt (hoặc ngôn ngữ user dùng).',
+          'TUYỆT ĐỐI KHÔNG tự ý xếp lịch, KHÔNG tạo mục "Kế hoạch đề xuất", KHÔNG xuất thẻ <proposed_tasks>.',
+          isTaskContextQuery
+            ? 'Nếu user hỏi hôm nay làm gì trước / việc ưu tiên: đọc kỹ Current tasks bên dưới và CHỐT NGAY 1 việc ưu tiên nhất (kèm giờ/lý do 1 dòng), KHÔNG hỏi lại rườm rà. Nếu chưa có việc nào, chốt gọn 1 câu bảo user chưa có task và gợi ý 1 việc mẫu.'
+            : '',
+          'Nếu user hỏi về lag/chậm/bug app: trả lời duyên dáng gọn trong 2 câu, gợi ý kiểm tra mạng, bấm `Check updates` trong Cài đặt hoặc dọn cache.',
+          'Nếu user đặt giờ phi logic (vd 25h61, 30:00), hỏi ngược thời gian quá khứ (tối qua/hôm qua) hoặc nghịch lý du hành thời gian: bắt lỗi hài hước gọn 1–2 câu và tuyệt đối không bày đặt lịch.',
+        ].filter(Boolean).join('\n')
       : subType === 'direct_mutate'
         ? 'Ý ĐỊNH HIỆN TẠI: schedule_action (direct_mutate). Gọi tool complete_tasks, delete_tasks hoặc clear_completed khớp chính xác yêu cầu người dùng.'
         : [
-            'Ý ĐỊNH HIỆN TẠI: schedule_action (lập/thêm/chèn/dời lịch). Đọc kỹ danh sách công việc hiện có hôm nay, giờ vàng (energyPeak), và khung nghỉ trưa mặc định 12:00–13:30 (cùng dailyBriefingNote).',
+            'Ý ĐỊNH HIỆN TẠI: schedule_action (lập/thêm/chèn/dời lịch). Đọc kỹ danh sách công việc hiện có, giờ vàng (energyPeak), và khung nghỉ trưa 12:00–13:30.',
             'QUY TẮC BẮT BUỘC:',
-            '1) Nếu câu hỏi có kèm phần giải thích kiến thức (vd Pomodoro), trả lời súc tích câu hỏi trước rồi mới đề xuất lịch.',
-            '2) Nếu giờ user yêu cầu đè vào khung nghỉ trưa 12:00–13:30 (vd 12:30), cảnh báo khéo léo trong câu trả lời và giữ đúng giờ user yêu cầu (hoặc gợi ý dời nếu user đồng ý).',
-            '3) Nếu user KHÔNG ghi giờ cụ thể, tự chọn khung giờ trống theo Giờ vàng và KHÔNG trùng các việc hiện có hay khung nghỉ 12:00–13:30.',
-            '4) Nếu user yêu cầu dời việc hoặc chèn việc mới, trong <proposed_tasks> CHỈ đưa các việc được dời giờ ("action":"reschedule") hoặc thêm mới ("action":"create") ở lượt này — KHÔNG lặp lại các việc cũ không liên quan.',
-            '5) Cuối phản hồi, BẮT BUỘC gắn đúng 1 khối JSON sau để UI hiển thị nút Áp dụng lịch (TUYỆT ĐỐI không giới hạn 4 việc/ngày):\n<proposed_tasks>\n[{"title":"Tên việc ngắn gọn","scheduledTime":"HH:mm","durationMinutes":50,"priority":"HIGH","category":"WORK","fixed":false,"action":"create"}]\n</proposed_tasks>',
+            '1) Khi user đã chốt giờ và tên việc rõ ràng (vd "tối nay 8h fix bug 2 tiếng" -> 20:00 hôm nay, 120 phút; "mai 9h30 hop team xog 11h di an trua" -> dueDate ngày mai, 09:30 & 11:00), câu trả lời chỉ cần xác nhận cực gọn 1–2 câu, đi thẳng vào lịch đã chốt.',
+            '2) Quy đổi giờ theo ngữ cảnh Việt Nam: "8h tối nay" = "20:00" hôm nay; "khuya nay" = 23:00–02:00; "mai/sáng mai/chiều mai/tối mai" = dueDate ngày mai; "sáng mốt/ngày mốt" = dueDate ngày mốt.',
+            '3) Nếu câu hỏi có kèm phần giải thích kiến thức, trả lời súc tích trước rồi mới đề xuất lịch.',
+            '4) Nếu giờ user yêu cầu đè vào nghỉ trưa 12:00–13:30, nhắc khéo 1 câu ngắn và giữ đúng giờ user yêu cầu.',
+            '5) Nếu user KHÔNG ghi giờ cụ thể, chọn khung giờ trống theo Giờ vàng và tránh trùng việc hiện có / nghỉ trưa.',
+            '6) Trong <proposed_tasks> / propose_schedule CHỈ đưa các việc mới ("action":"create") hoặc được dời ("action":"reschedule") ở lượt này.',
+            '7) Cuối phản hồi (nếu không dùng function call), gắn đúng 1 khối JSON:\n<proposed_tasks>\n[{"title":"Tên việc ngắn gọn","scheduledTime":"HH:mm","dueDate":"YYYY-MM-DD","durationMinutes":50,"priority":"HIGH","category":"WORK","fixed":true,"action":"create"}]\n</proposed_tasks>',
           ].join('\n');
+
+  const zeroFluffRule = [
+    'QUY TẮC ĐẦU RA ZERO-FLUFF:',
+    '- Cấm mở đầu sáo rỗng ("Chào bạn...", "Mình rất vui...", "Dưới đây là...", "Chắc chắn rồi...") và cấm lặp lại câu hỏi.',
+    '- Câu đầu tiên phải đưa ra ngay đáp án, con số, đoạn code ngắn hoặc lịch trình chốt được.',
+    isShortCasual
+      ? '- User đang nhắn ngắn/Gen Z: trả lời cực gọn, tự nhiên như đồng đội (ưu tiên 1–4 gạch đầu dòng ngắn gọn, dễ quét mắt; chỉ viết dài khi user yêu cầu chi tiết).'
+      : '- Trình bày súc tích, gạch đầu dòng rõ ràng, dễ quét mắt.',
+    '- Nếu hỏi cách fix code nhanh (vd Prisma N+1): đưa thẳng code block mẫu ngắn 3–5 dòng (`include`/`select`), không giảng lý thuyết dài.',
+    '- Nếu hỏi quyền lợi lao động / quỵt lương thử việc: nêu đủ bước thực tế (gom bằng chứng -> khiếu nại Phòng LĐTBXH/Thanh tra Sở -> khởi kiện miễn án phí).',
+    `MÚI GIỜ CHUẨN: Asia/Ho_Chi_Minh (UTC+7). Hiện tại: ${vn.time} ngày ${vn.date} (Hôm qua: ${vn.yesterday} | Ngày mai: ${vn.tomorrow} | Ngày mốt: ${vn.dayAfterTomorrow}).`,
+  ].join('\n');
 
   const langDirective =
     language === 'ja'
       ? 'LANGUAGE: Always reply in polite Japanese (Desu/Masu form, natural scheduling/AI terms).'
       : language === 'en'
         ? 'LANGUAGE: Always reply in natural, concise international English.'
-        : 'NGÔN NGỮ: luôn trả lời bằng tiếng Việt tự nhiên, thân thiện như người thật; không chèn từ khóa/tên công cụ tiếng Anh vào câu trả lời.';
+        : 'NGÔN NGỮ: trả lời bằng tiếng Việt tự nhiên, súc tích như đồng đội; không chèn tên công cụ nội bộ.';
   const voiceDirective = voiceMode
     ? 'VOICE MODE (STRICT): Reply directly in 1–2 short spoken sentences (under 35 words total). No markdown bullets, no long explanations.'
     : '';
-  const isPureKnowledge = intent === 'general_chat' && !/\b(việc|lịch|task|hôm nay|tiến độ|deadline|ưu tiên|schedule|plan|予定|タスク)\b/i.test(userMessage ?? '');
+  const isPureKnowledge = intent === 'general_chat' && !isTaskContextQuery;
   const sections = [
     UNTRUSTED_DATA_SYSTEM_RULE,
     buildDynamicSystemPrompt(vibe, profile),
+    zeroFluffRule,
     intentRule,
     'Tuyệt đối không xuất chuỗi suy nghĩ nội bộ (thinking).',
     langDirective,
     ...(voiceDirective ? [voiceDirective] : []),
     isPureKnowledge
-      ? `Today: ${today}. Context: Knowledge/general question — answer directly without stuffing sample schedules.`
-      : `Today: ${today} (Tomorrow: ${getTomorrowDate(today)}). Current tasks (${tasks.length}):\n${taskLines}`,
+      ? `Today (Asia/Ho_Chi_Minh): ${vn.date} ${vn.time}. Context: General/domain question — answer directly in minimum crisp lines without stuffing sample schedules.`
+      : `Today (Asia/Ho_Chi_Minh): ${vn.date} ${vn.time} (Tomorrow: ${vn.tomorrow}, Day after: ${vn.dayAfterTomorrow}). Current tasks (${tasks.length}):\n${taskLines}`,
   ];
   if (attachmentContext?.trim()) {
     const safeName = (attachmentName || 'tài liệu đính kèm').replace(/["<>]/g, '_').slice(0, 120);
@@ -410,18 +456,39 @@ export async function runAiAgent(opts: AgentRunOptions): Promise<AgentRunResult>
               : ` & cập nhật ca ${requestedShift.workStartHour}–${requestedShift.workEndHour}`
       : '';
 
+    const tomorrowDate = shiftIsoDate(ctx.today, 1);
+    const allTomorrow = createdTasks.length > 0 && createdTasks.every((t) => t.dueDate === tomorrowDate);
+    const allFutureSingleDate =
+      createdTasks.length > 0 &&
+      createdTasks.every((t) => t.dueDate === createdTasks[0].dueDate && t.dueDate > ctx.today);
+    const planTargetVi = allTomorrow
+      ? 'Lịch ngày mai'
+      : allFutureSingleDate
+        ? `Lịch ngày ${createdTasks[0].dueDate}`
+        : 'Kế hoạch hôm nay';
+    const planTargetEn = allTomorrow
+      ? "Tomorrow's Plan"
+      : allFutureSingleDate
+        ? `Schedule (${createdTasks[0].dueDate})`
+        : "Today's Plan";
+    const planTargetJa = allTomorrow
+      ? '明日の予定'
+      : allFutureSingleDate
+        ? `${createdTasks[0].dueDate} の予定`
+        : '本日の予定';
+
     const summaryLabel =
       createdTasks.length > 0 || requestedShift
         ? lang === 'en'
           ? createdTasks.length > 0
-            ? `✓ Added ${createdTasks.length} block(s) to Today's Plan${shiftLabel}`
+            ? `✓ Added ${createdTasks.length} block(s) to ${planTargetEn}${shiftLabel}`
             : `✓ Updated schedule window${shiftLabel}`
           : lang === 'ja'
             ? createdTasks.length > 0
-              ? `✓ 本日の予定に ${createdTasks.length} 件を追加${shiftLabel}`
+              ? `✓ ${planTargetJa}に ${createdTasks.length} 件を追加${shiftLabel}`
               : `✓ シフト時間を更新${shiftLabel}`
             : createdTasks.length > 0
-              ? `✓ Đã thêm ${createdTasks.length} khung giờ vào Kế hoạch hôm nay${shiftLabel}`
+              ? `✓ Đã thêm ${createdTasks.length} khung giờ vào ${planTargetVi}${shiftLabel}`
               : `✓ Đã cập nhật khung ca làm việc${shiftLabel}`
         : undefined;
 
