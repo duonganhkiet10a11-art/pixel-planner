@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarPlus, Cloud, Compass, Lock, Sparkles, UploadCloud, User, X, Zap } from 'lucide-react';
+import { CalendarPlus, Cloud, Compass, Gauge, Lock, Sparkles, UploadCloud, User, X, Zap } from 'lucide-react';
 import { useTranslation } from '../i18n/I18nContext';
 import { getBillingCopy } from '../i18n/billingCopy';
 import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
@@ -9,7 +9,7 @@ import type { PlanGateNotice } from '../hooks/useBilling';
 import type { AgentStage } from '../hooks/useWorkspaceActions';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import type {
-  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, PlanTier, Profession,
+  AIProvider, AIVibe, AgentReceipt, AiProviderStatusMap, AiUsageSnapshot, ChatMessage, ChatSession, ExecutionStepItem, ParsedAttachment, PlanTier, Profession, QuotaExhaustedNotice, ReasoningModeId,
 } from '../types/models';
 import { getProfessionOption } from '../utils/professionPrompts';
 import { AiCompanionStage } from './AiCompanionStage';
@@ -36,6 +36,13 @@ interface CompanionChatCardProps {
   canWebScan?: boolean;
   planGateNotice?: PlanGateNotice | null;
   onDismissGateNotice?: () => void;
+  reasoningMode?: ReasoningModeId;
+  aiUsage?: AiUsageSnapshot;
+  usageLoading?: boolean;
+  quotaNotice?: QuotaExhaustedNotice | null;
+  onSelectReasoningMode?: (mode: ReasoningModeId) => void;
+  onRefreshUsage?: () => Promise<void> | void;
+  onDismissQuotaNotice?: () => void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onOpenAuthForLimit?: () => void;
   onOpenLiveVoice?: () => void;
@@ -68,6 +75,13 @@ export function CompanionChatCard({
   canWebScan = true,
   planGateNotice = null,
   onDismissGateNotice,
+  reasoningMode = 'MEDIUM',
+  aiUsage,
+  usageLoading = false,
+  quotaNotice = null,
+  onSelectReasoningMode,
+  onRefreshUsage,
+  onDismissQuotaNotice,
   onOpenPlanUpgrade,
   onOpenAuthForLimit,
   onOpenLiveVoice, onTriggerStudioCard,
@@ -181,8 +195,70 @@ export function CompanionChatCard({
     prefillDraft,
     prefillSeq,
     canWebScan,
+    reasoningMode,
+    aiUsage,
+    usageLoading,
+    onSelectReasoningMode,
+    onRefreshUsage,
     onOpenPlanUpgrade,
   };
+
+  const renderQuotaEmptyBanner = () =>
+    quotaNotice ? (
+      <div
+        data-testid="quota-exhausted-banner"
+        className="w-full max-w-2xl rounded-2xl border border-[#C85A28]/40 bg-[#FAF7F2] p-4 shadow-xs dark:border-[#C85A28]/45 dark:bg-[#1C1917]"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#C85A28]/12 px-2.5 py-0.5 text-[10px] font-bold text-[#C85A28]">
+              <Gauge className="h-3 w-3" strokeWidth={1.75} />
+              <span>
+                {quotaNotice.limitType === 'WEEKLY'
+                  ? 'Hạn mức tuần'
+                  : quotaNotice.limitType === 'MODE'
+                    ? 'Chế độ cao cấp'
+                    : 'Hạn mức 5 tiếng'}
+              </span>
+            </div>
+            <p className="text-xs leading-relaxed text-[var(--text-primary)]">{quotaNotice.message}</p>
+          </div>
+          {onDismissQuotaNotice && (
+            <button
+              type="button"
+              onClick={onDismissQuotaNotice}
+              aria-label="Đóng thông báo hạn mức"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-surface)]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="quota-upgrade-btn"
+            onClick={() => onOpenPlanUpgrade?.(quotaNotice.requiredPlan)}
+            className="cursor-pointer rounded-xl bg-[#C85A28] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B24E20]"
+          >
+            Nâng cấp gói để mở khóa ngay
+          </button>
+          {quotaNotice.canFallbackLow && onSelectReasoningMode && (
+            <button
+              type="button"
+              data-testid="quota-fallback-low-btn"
+              onClick={() => {
+                onSelectReasoningMode('LOW');
+                onDismissQuotaNotice?.();
+              }}
+              className="cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[#C85A28]"
+            >
+              Chuyển sang chế độ tiết kiệm (Low)
+            </button>
+          )}
+        </div>
+      </div>
+    ) : null;
 
   const renderPlanGateBanner = () =>
     planGateNotice ? (
@@ -364,6 +440,7 @@ export function CompanionChatCard({
                 />
 
                 {renderPlanGateBanner() && <div className="w-full max-w-2xl">{renderPlanGateBanner()}</div>}
+                {renderQuotaEmptyBanner()}
 
                 <div className="w-full max-w-2xl">
                   <ChatInputForm {...composerProps} variant="centered-pill" />
@@ -416,6 +493,9 @@ export function CompanionChatCard({
                   guestLimitReached={guestLimitReached}
                   onOpenAuthForLimit={onOpenAuthForLimit}
                   canWebScan={canWebScan}
+                  quotaNotice={quotaNotice}
+                  onDismissQuotaNotice={onDismissQuotaNotice}
+                  onFallbackLowMode={onSelectReasoningMode ? () => onSelectReasoningMode('LOW') : undefined}
                   onOpenPlanUpgrade={onOpenPlanUpgrade}
                 />
               </div>
@@ -447,6 +527,9 @@ export function CompanionChatCard({
               guestLimitReached={guestLimitReached}
               onOpenAuthForLimit={onOpenAuthForLimit}
               canWebScan={canWebScan}
+              quotaNotice={quotaNotice}
+              onDismissQuotaNotice={onDismissQuotaNotice}
+              onFallbackLowMode={onSelectReasoningMode ? () => onSelectReasoningMode('LOW') : undefined}
               onOpenPlanUpgrade={onOpenPlanUpgrade}
             />
           )}

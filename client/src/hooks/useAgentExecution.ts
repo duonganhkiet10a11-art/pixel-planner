@@ -3,7 +3,7 @@ import { getActiveLanguage, type AppLanguage } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { apiFetch } from '../lib/api';
 import { readApiError } from '../lib/apiErrors';
-import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, PlanGateErrorCode, PlanTier, Task, UserSetting, WebSourceMeta } from '../types/models';
+import type { AgentReceipt, ChatMessage, AgentTraceStep, AiProviderStatusMap, ExecutedAction, ExecutionStepItem, ParsedAttachment, PlanGateErrorCode, PlanTier, QuotaExhaustedNotice, ReasoningModeId, Task, UserSetting, WebSourceMeta } from '../types/models';
 import { addPlanTasksViaApi, consumeAgentSseStream, markPlanMessageApplied, pickAiProfile, readStoredAppliedPlanIds, type AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import {
@@ -42,7 +42,9 @@ interface UseAgentExecutionParams {
   onSessionActivity?: (sessionId?: string | null) => void;
   onApplyServerEffects?: (applied: AppliedActionsSummary) => Promise<void> | void;
   currentPlan?: PlanTier;
+  reasoningMode?: ReasoningModeId;
   onPlanGateError?: (code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => void;
+  onQuotaError?: (notice: QuotaExhaustedNotice) => void;
   onBillingUsed?: () => void;
 }
 
@@ -62,7 +64,9 @@ export function useAgentExecution({
   onSessionActivity,
   onApplyServerEffects,
   currentPlan = 'FREE',
+  reasoningMode = 'MEDIUM',
   onPlanGateError,
+  onQuotaError,
   onBillingUsed,
 }: UseAgentExecutionParams) {
   const [isAgentExecuting, setIsAgentExecuting] = useState(false);
@@ -455,6 +459,7 @@ export function useAgentExecution({
               language: activeLang,
               voiceMode: Boolean(opts?.voiceMode),
               streamSteps: true,
+              reasoningMode,
               ...(isAuthenticated ? {} : { guestTurnsCount: countGuestUserTurns(preSendMessages) }),
               ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
             }),
@@ -473,13 +478,38 @@ export function useAgentExecution({
           let errCode: string | null = null;
           let parsedErrText = '';
           let requiredPlan: PlanTier | undefined;
+          let limitType: QuotaExhaustedNotice['limitType'] = '5H';
+          let resetsInText = '';
+          let canFallbackLow = false;
           try {
             const clone = res.clone();
-            const errJson = (await clone.json()) as { code?: string; error?: string; requiredPlan?: PlanTier };
+            const errJson = (await clone.json()) as {
+              code?: string;
+              error?: string;
+              requiredPlan?: PlanTier;
+              limitType?: QuotaExhaustedNotice['limitType'];
+              resetsInText?: string;
+              canFallbackLow?: boolean;
+            };
             errCode = typeof errJson?.code === 'string' ? errJson.code : null;
             parsedErrText = typeof errJson?.error === 'string' ? errJson.error : '';
             requiredPlan = errJson?.requiredPlan;
+            if (errJson?.limitType) limitType = errJson.limitType;
+            if (errJson?.resetsInText) resetsInText = errJson.resetsInText;
+            canFallbackLow = Boolean(errJson?.canFallbackLow);
           } catch { /* non-json error */ }
+
+          if (errCode === 'QUOTA_WINDOW_EXHAUSTED' || errCode === 'MODE_LOCKED') {
+            setMessages?.((prev) => prev.filter((m) => m.id !== optimisticId));
+            onQuotaError?.({
+              limitType: errCode === 'MODE_LOCKED' ? 'MODE' : limitType,
+              resetsInText,
+              requiredPlan: requiredPlan ?? (currentPlan === 'FREE' ? 'PRO' : 'ULTRA_PRO'),
+              canFallbackLow,
+              message: parsedErrText || 'Bạn đã dùng hết hạn mức sử dụng hiện tại.',
+            });
+            return;
+          }
 
           if (
             errCode === 'PLAN_LIMIT_REACHED' ||
@@ -746,7 +776,7 @@ export function useAgentExecution({
         isSubmittingRef.current = false;
       }
     },
-    [activeSessionId, activeSettings, activeTasks, currentPlan, isAuthenticated, localFallbackMode, onApplyServerEffects, onBillingUsed, onPlanGateError, onSessionActivity, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
+    [activeSessionId, activeSettings, activeTasks, currentPlan, isAuthenticated, localFallbackMode, onApplyServerEffects, onBillingUsed, onPlanGateError, onQuotaError, onSessionActivity, reasoningMode, recordReceipt, runLockedAgent, setMessages, setTasks, syncNow, today]
   );
 
   const handleAiScheduleToday = useCallback(async () => {

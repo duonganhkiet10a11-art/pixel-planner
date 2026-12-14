@@ -4,7 +4,7 @@ import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { applyThemeToDocument } from '../styles/themes';
 import { formatMinutes, parseMinutes, parseTaskDurationMinutes, upsertTaskDurationTag } from '../utils/timeScheduleUtils';
 import type { RescheduleToastState } from '../components/dashboard/RescheduleUndoToast';
-import type { ChatMessage, PlanGateErrorCode, PlanTier, Task, UserSetting } from '../types/models';
+import type { ChatMessage, PlanGateErrorCode, PlanTier, QuotaExhaustedNotice, ReasoningModeId, Task, UserSetting } from '../types/models';
 import type { AppliedActionsSummary } from '../utils/agentSseClient';
 import { ANALYTICS_EVENTS, trackEvent } from '../utils/analytics';
 import { enqueueOutboxItem } from '../utils/offlineOutbox';
@@ -45,7 +45,9 @@ interface WorkspaceActionsParams {
   onExpandChat: () => void;
   onSessionActivity?: (sessionId?: string | null) => void;
   currentPlan?: PlanTier;
+  reasoningMode?: ReasoningModeId;
   onPlanGateError?: (code: PlanGateErrorCode, message: string, requiredPlan?: PlanTier) => void;
+  onQuotaError?: (notice: QuotaExhaustedNotice) => void;
   onBillingUsed?: () => void;
 }
 
@@ -67,7 +69,9 @@ export function useWorkspaceActions({
   onExpandChat,
   onSessionActivity,
   currentPlan = 'FREE',
+  reasoningMode = 'MEDIUM',
   onPlanGateError,
+  onQuotaError,
   onBillingUsed,
 }: WorkspaceActionsParams) {
   const applyEffectsRef = useRef<(applied: AppliedActionsSummary) => Promise<void>>(async () => {});
@@ -110,7 +114,9 @@ export function useWorkspaceActions({
     onSessionActivity,
     onApplyServerEffects: (applied) => applyEffectsRef.current(applied),
     currentPlan,
+    reasoningMode,
     onPlanGateError,
+    onQuotaError,
     onBillingUsed,
   });
 

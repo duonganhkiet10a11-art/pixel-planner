@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { AudioLines, ChevronDown, Plus, Send, Square, Zap } from 'lucide-react';
+import { AudioLines, Plus, Send, Square } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy, type SlashCommandDef } from '../../i18n/studioExtensionCopy';
 import { useLocalVoice } from '../../hooks/useLocalVoice';
-import type { AIProvider, ParsedAttachment } from '../../types/models';
-import { AI_PROVIDER_OPTIONS } from '../../utils/taskSelectOptions';
+import type { AIProvider, AiUsageSnapshot, ParsedAttachment, PlanTier, ReasoningModeId } from '../../types/models';
 import { AttachmentChip } from './AttachmentChip';
+import { ModelUsagePopover } from './ModelUsagePopover';
 import { filterSlashCommands, SlashCommandMenu } from './SlashCommandMenu';
 import { VoiceMicButton } from './VoiceControlBar';
 
@@ -20,8 +20,8 @@ export function ChatInputForm({
   parsingFileName,
   attachmentError = null,
   variant = 'default',
-  aiProvider,
-  onChangeProvider,
+  aiProvider: _aiProvider,
+  onChangeProvider: _onChangeProvider,
   onOpenLiveVoice,
   onPickFile,
   onRemoveAttachment,
@@ -33,6 +33,11 @@ export function ChatInputForm({
   prefillDraft = null,
   prefillSeq = 0,
   canWebScan = true,
+  reasoningMode = 'MEDIUM',
+  aiUsage,
+  usageLoading = false,
+  onSelectReasoningMode,
+  onRefreshUsage,
   onOpenPlanUpgrade,
 }: {
   companionName: string;
@@ -55,7 +60,12 @@ export function ChatInputForm({
   prefillDraft?: string | null;
   prefillSeq?: number;
   canWebScan?: boolean;
-  onOpenPlanUpgrade?: (plan?: 'FREE' | 'PRO' | 'ULTRA_PRO') => void;
+  reasoningMode?: ReasoningModeId;
+  aiUsage?: AiUsageSnapshot;
+  usageLoading?: boolean;
+  onSelectReasoningMode?: (mode: ReasoningModeId) => void;
+  onRefreshUsage?: () => Promise<void> | void;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -65,7 +75,6 @@ export function ChatInputForm({
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [liveVoiceHint, setLiveVoiceHint] = useState(false);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -316,58 +325,16 @@ export function ChatInputForm({
           </button>
         )}
 
-        {isCentered && aiProvider && onChangeProvider && (
-          <div className="relative shrink-0 self-center">
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label={cCopy.quickModel}
-              aria-expanded={modelMenuOpen}
-              data-attr="composer-model-pill"
-              onClick={() => setModelMenuOpen((v) => !v)}
-              className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-transform duration-150 hover:border-amber-500/40 active:scale-[0.985] disabled:opacity-45"
-            >
-              <Zap className="h-3 w-3 shrink-0 text-[var(--accent-primary)]" />
-              <span className="whitespace-nowrap">
-                {aiProvider === 'freellmapi' ? 'FreeLLMAPI' : aiProvider === 'gemini' ? 'Gemini' : 'Ollama Local'}
-              </span>
-              <ChevronDown className={`h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${modelMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {modelMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-20" onClick={() => setModelMenuOpen(false)} />
-                <div
-                  role="menu"
-                  className="animate-popover-origin absolute bottom-full left-0 z-30 mb-2 min-w-[168px] origin-bottom-left rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1 shadow-xl backdrop-blur-xl"
-                >
-                  {AI_PROVIDER_OPTIONS.map((opt) => {
-                    const active = aiProvider === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        disabled={disabled}
-                        onClick={() => {
-                          onChangeProvider(opt.value);
-                          setModelMenuOpen(false);
-                        }}
-                        className={`flex min-h-[34px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 text-left text-[11px] font-semibold transition-colors ${
-                          active
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-primary)]'
-                            : 'text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-emerald-500' : 'bg-[var(--border-strong)]'}`} />
-                          <span>{opt.value === 'freellmapi' ? 'FreeLLMAPI' : opt.value === 'gemini' ? 'Gemini' : 'Ollama Local'}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
+        {aiUsage && onSelectReasoningMode && (
+          <ModelUsagePopover
+            selectedMode={reasoningMode}
+            usage={aiUsage}
+            usageLoading={usageLoading}
+            disabled={disabled}
+            onSelectMode={onSelectReasoningMode}
+            onRefreshUsage={onRefreshUsage}
+            onOpenPlanUpgrade={onOpenPlanUpgrade}
+          />
         )}
 
         <textarea

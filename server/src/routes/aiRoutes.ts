@@ -15,7 +15,12 @@ import {
   assertWebAuditAllowed,
   PlanGuardError,
 } from '../middlewares/planGuard';
-import { incrementDailyAiUsage } from '../services/subscriptionService';
+import { resolveBillingUserId } from '../services/subscriptionService';
+import {
+  consumeQuotaPoints,
+  getAiUsageSnapshot,
+  QuotaWindowError,
+} from '../services/quotaWindowService';
 
 export const aiRouter = Router();
 const activeControllers = new Map<string, AbortController>();
@@ -33,6 +38,16 @@ function normalizeProvider(val?: string | null): AiProvider {
   if (val === 'gemini' || val === 'ollama' || val === 'freellmapi') return val;
   return 'freellmapi';
 }
+
+aiRouter.get('/usage', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const billingUserId = resolveBillingUserId(req);
+    const snapshot = await getAiUsageSnapshot(billingUserId, req.verifiedEmail);
+    res.json(snapshot);
+  } catch (err) {
+    next(err);
+  }
+});
 
 aiRouter.get('/prompts', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -86,7 +101,7 @@ async function executeChatTurn(
   const reqId = parsed.requestId;
   if (reqId) activeControllers.set(reqId, controller);
 
-  const { billingUserId, plan, entitlements } = await assertAiChatAllowed(req, content);
+  const { billingUserId, plan, modeSpec } = await assertAiChatAllowed(req, content, parsed.reasoningMode);
 
   const today = getVietnamToday();
   const [setting, session] = await Promise.all([
@@ -155,7 +170,7 @@ async function executeChatTurn(
     voiceMode: Boolean(parsed.voiceMode),
     attachmentContext: parsed.attachmentContext,
     attachmentName: parsed.attachmentMeta?.fileName,
-    aiModelTier: entitlements.aiModelTier,
+    aiModelTier: modeSpec.aiModelTier,
     ownerUid,
     signal: controller.signal,
     onDelta: hooks?.onDelta,
@@ -199,7 +214,7 @@ async function executeChatTurn(
 
   if (userMessage) emitNewAiMessage(userMessage, ownerUid);
   emitNewAiMessage(assistantMessage, ownerUid);
-  await incrementDailyAiUsage(billingUserId, req.verifiedEmail).catch(() => {});
+  const updatedUsage = await consumeQuotaPoints(billingUserId, modeSpec.pointCost, req.verifiedEmail).catch(() => null);
   if (agentResult.executedActions.length > 0) {
     emitTasksMutated({
       action: 'agent_executed',
@@ -227,6 +242,7 @@ async function executeChatTurn(
       modelUsed: agentResult.modelUsed,
       followUpChips: agentResult.followUpChips,
       sources: agentResult.sources,
+      usage: updatedUsage,
     },
   };
 }
@@ -260,6 +276,18 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
     sendEvent('done', result.payload);
     res.end();
   } catch (err) {
+    if (err instanceof QuotaWindowError && !streamHeadersFlushed) {
+      res.status(err.status).json({
+        code: err.code,
+        limitType: err.limitType,
+        resetsInText: err.resetsInText,
+        resetsInMs: err.resetsInMs,
+        requiredPlan: err.requiredPlan,
+        canFallbackLow: err.canFallbackLow,
+        error: err.message,
+      });
+      return;
+    }
     if ((err instanceof GuestLimitError || err instanceof PlanGuardError) && !streamHeadersFlushed) {
       res.status(err.status).json({
         code: err.code,
@@ -268,7 +296,17 @@ aiRouter.post('/chat/stream', async (req: Request, res: Response) => {
       });
       return;
     }
-    if (err instanceof PlanGuardError) {
+    if (err instanceof QuotaWindowError) {
+      sendEvent('error', {
+        code: err.code,
+        limitType: err.limitType,
+        resetsInText: err.resetsInText,
+        resetsInMs: err.resetsInMs,
+        requiredPlan: err.requiredPlan,
+        canFallbackLow: err.canFallbackLow,
+        error: err.message,
+      });
+    } else if (err instanceof PlanGuardError) {
       sendEvent('error', { code: err.code, requiredPlan: err.requiredPlan, error: err.message });
     } else if (err instanceof GuestLimitError) {
       sendEvent('error', { code: err.code, error: err.message });
@@ -294,6 +332,18 @@ aiRouter.post('/chat', async (req: Request, res: Response, next: NextFunction) =
     const result = await executeChatTurn(req.body, controller, ownerUid, req);
     res.status(201).json(result.payload);
   } catch (err) {
+    if (err instanceof QuotaWindowError) {
+      res.status(err.status).json({
+        code: err.code,
+        limitType: err.limitType,
+        resetsInText: err.resetsInText,
+        resetsInMs: err.resetsInMs,
+        requiredPlan: err.requiredPlan,
+        canFallbackLow: err.canFallbackLow,
+        error: err.message,
+      });
+      return;
+    }
     if (err instanceof PlanGuardError) {
       res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
       return;
@@ -326,6 +376,18 @@ aiRouter.post('/auto-schedule', async (req: Request, res: Response, next: NextFu
     if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'auto_schedule', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) }, ownerUid);
     res.json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
+    if (err instanceof QuotaWindowError) {
+      res.status(err.status).json({
+        code: err.code,
+        limitType: err.limitType,
+        resetsInText: err.resetsInText,
+        resetsInMs: err.resetsInMs,
+        requiredPlan: err.requiredPlan,
+        canFallbackLow: err.canFallbackLow,
+        error: err.message,
+      });
+      return;
+    }
     if (err instanceof PlanGuardError) {
       res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
       return;
@@ -348,6 +410,18 @@ aiRouter.post('/add-plan-tasks', async (req: Request, res: Response, next: NextF
     if (action.affectedTaskIds.length > 0) emitTasksMutated({ action: 'add_plan_tasks', executedActions: ctx.executedActions, agentTrace, undoAvailable: Boolean(ctx.snapshotId) }, ownerUid);
     res.status(201).json({ tasks, executedActions: ctx.executedActions, agentTrace, undoSnapshotId: ctx.snapshotId });
   } catch (err) {
+    if (err instanceof QuotaWindowError) {
+      res.status(err.status).json({
+        code: err.code,
+        limitType: err.limitType,
+        resetsInText: err.resetsInText,
+        resetsInMs: err.resetsInMs,
+        requiredPlan: err.requiredPlan,
+        canFallbackLow: err.canFallbackLow,
+        error: err.message,
+      });
+      return;
+    }
     if (err instanceof PlanGuardError) {
       res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
       return;
@@ -414,6 +488,18 @@ aiRouter.post('/web-audit', async (req: Request, res: Response, next: NextFuncti
     const report = await auditPublicUrl(rawUrl);
     res.json(report);
   } catch (err) {
+    if (err instanceof QuotaWindowError) {
+      res.status(err.status).json({
+        code: err.code,
+        limitType: err.limitType,
+        resetsInText: err.resetsInText,
+        resetsInMs: err.resetsInMs,
+        requiredPlan: err.requiredPlan,
+        canFallbackLow: err.canFallbackLow,
+        error: err.message,
+      });
+      return;
+    }
     if (err instanceof PlanGuardError) {
       res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
       return;

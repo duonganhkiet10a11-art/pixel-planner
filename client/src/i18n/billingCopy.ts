@@ -196,6 +196,8 @@ const VI_BILLING: BillingCopy = {
       TASK_LIMIT_REACHED: 'Gói Free giới hạn 30 việc đang chờ. Nâng cấp Pro để tạo việc không giới hạn.',
       FEATURE_REQUIRES_PRO: 'Tính năng Quét web (/quetweb) yêu cầu gói Pro trở lên.',
       FEATURE_REQUIRES_ULTRA: 'Xếp lịch đa ngày và xuất báo cáo tiến độ yêu cầu gói Ultra Pro.',
+      QUOTA_WINDOW_EXHAUSTED: 'Bạn đã dùng hết hạn mức chu kỳ hiện tại. Vui lòng chờ hồi lại hoặc nâng cấp gói.',
+      MODE_LOCKED: 'Chế độ suy nghĩ nâng cao yêu cầu gói Pro hoặc Ultra Pro.',
     },
   },
 };
@@ -309,6 +311,8 @@ const EN_BILLING: BillingCopy = {
       TASK_LIMIT_REACHED: 'Free plan is limited to 30 active tasks. Upgrade to Pro for unlimited tasks.',
       FEATURE_REQUIRES_PRO: 'Web Scan (/quetweb) requires Pro or higher.',
       FEATURE_REQUIRES_ULTRA: 'Multi-day auto-scheduling and report export require Ultra Pro.',
+      QUOTA_WINDOW_EXHAUSTED: 'Current usage window reached. Wait for reset or upgrade your plan.',
+      MODE_LOCKED: 'This reasoning mode requires Pro or Ultra Pro.',
     },
   },
 };
@@ -422,6 +426,8 @@ const JA_BILLING: BillingCopy = {
       TASK_LIMIT_REACHED: 'Freeプランは進行中タスク30件までです。Proで無制限に利用できます。',
       FEATURE_REQUIRES_PRO: 'Webスキャン（/quetweb）はPro以上のプランが必要です。',
       FEATURE_REQUIRES_ULTRA: '複数日自動スケジュールとレポート出力にはUltra Proが必要です。',
+      QUOTA_WINDOW_EXHAUSTED: '現在の利用枠の上限に達しました。回復を待つかプランをアップグレードしてください。',
+      MODE_LOCKED: 'この思考モードはProまたはUltra Proプランで利用できます。',
     },
   },
 };

@@ -168,6 +168,10 @@ export function Dashboard() {
 
   const {
     summary: billingSummary,
+    aiUsage,
+    usageLoading,
+    reasoningMode,
+    setReasoningMode,
     currentPlan,
     entitlements,
     upgradeModalOpen,
@@ -182,12 +186,16 @@ export function Dashboard() {
     transactions: billingTransactions,
     gateNotice,
     setGateNotice,
+    quotaNotice,
+    setQuotaNotice,
     refreshBilling,
+    refreshAiUsage,
     openUpgradeModal,
     startCheckout,
     confirmPayment,
     loadHistory,
     triggerGateError,
+    triggerQuotaError,
   } = useBilling(user?.uid ?? (isAuthInitializing ? 'init' : 'guest'));
 
   const {
@@ -202,7 +210,9 @@ export function Dashboard() {
     onExpandChat: () => { setExpandChatSignal((n) => n + 1); setMobileDockTab('ai'); },
     onSessionActivity: (sid) => { if (sid && sid !== activeSessionId) setActiveSessionId(sid); void chatSessions.refreshSessions(false); },
     currentPlan,
+    reasoningMode,
     onPlanGateError: triggerGateError,
+    onQuotaError: triggerQuotaError,
     onBillingUsed: () => void refreshBilling(),
   });
   receiptRestoreRef.current = setLatestReceipt;
@@ -573,6 +583,13 @@ export function Dashboard() {
                     canWebScan={entitlements.canWebScan}
                     planGateNotice={gateNotice}
                     onDismissGateNotice={() => setGateNotice(null)}
+                    reasoningMode={reasoningMode}
+                    aiUsage={aiUsage}
+                    usageLoading={usageLoading}
+                    quotaNotice={quotaNotice}
+                    onSelectReasoningMode={setReasoningMode}
+                    onRefreshUsage={refreshAiUsage}
+                    onDismissQuotaNotice={() => setQuotaNotice(null)}
                     onOpenPlanUpgrade={openUpgradeModal}
                     onOpenAuthForLimit={() => window.dispatchEvent(new CustomEvent('pp:open-auth-modal'))}
                     onOpenLiveVoice={() => { unlockSpeechAndAudio(); setLiveVoiceOpen(true); }}

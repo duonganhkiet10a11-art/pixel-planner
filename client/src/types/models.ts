@@ -306,7 +306,49 @@ export type PlanGateErrorCode =
   | 'PLAN_LIMIT_REACHED'
   | 'TASK_LIMIT_REACHED'
   | 'FEATURE_REQUIRES_PRO'
-  | 'FEATURE_REQUIRES_ULTRA';
+  | 'FEATURE_REQUIRES_ULTRA'
+  | 'QUOTA_WINDOW_EXHAUSTED'
+  | 'MODE_LOCKED';
+
+export type ReasoningModeId = 'LOW' | 'MEDIUM' | 'HIGH' | 'DEEP';
+
+export interface ReasoningModeOption {
+  id: ReasoningModeId;
+  name: string;
+  shortName: string;
+  levelLabel: 'Low' | 'Medium' | 'High' | 'Deep';
+  descriptionVi: string;
+  pointCost: number;
+  requiredPlan: PlanTier;
+  aiModelTier: 'standard' | 'pro' | 'ultra_deep';
+  isNew?: boolean;
+  unlocked: boolean;
+}
+
+export interface QuotaWindowStatus {
+  remainingPercent: number;
+  used: number;
+  limit: number | null;
+  remaining: number | null;
+  resetsInMs: number;
+  resetsInText: string;
+  isUnlimited?: boolean;
+}
+
+export interface AiUsageSnapshot {
+  plan: PlanTier;
+  fiveHour: QuotaWindowStatus;
+  weekly: QuotaWindowStatus;
+  modes: ReasoningModeOption[];
+}
+
+export interface QuotaExhaustedNotice {
+  limitType: '5H' | 'WEEKLY' | 'MODE';
+  resetsInText: string;
+  requiredPlan: PlanTier;
+  canFallbackLow: boolean;
+  message: string;
+}
 
 export interface OrderTimelineEvent {
   step: string;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import type {
+  AiUsageSnapshot,
   BillingCycle,
   BillingSummary,
   BillingTransactionItem,
@@ -9,6 +10,8 @@ import type {
   PlanCatalogItem,
   PlanGateErrorCode,
   PlanTier,
+  QuotaExhaustedNotice,
+  ReasoningModeId,
 } from '../types/models';
 
 export interface CheckoutTargetState {
@@ -42,8 +45,33 @@ const DEFAULT_ENTITLEMENTS = {
   maxDevices: 1,
 };
 
+const REASONING_MODE_KEY = 'pp_reasoning_mode_v1';
+
+const DEFAULT_AI_USAGE: AiUsageSnapshot = {
+  plan: 'FREE',
+  fiveHour: { remainingPercent: 100, used: 0, limit: 15, remaining: 15, resetsInMs: 5 * 3600_000, resetsInText: '5h 0m' },
+  weekly: { remainingPercent: 100, used: 0, limit: 60, remaining: 60, resetsInMs: 7 * 86400_000, resetsInText: '7d 0h', isUnlimited: false },
+  modes: [
+    { id: 'LOW', name: 'Pixel Flash', shortName: 'Flash', levelLabel: 'Low', descriptionVi: 'Phản hồi nhanh gọn cho hỏi đáp và ghi chú tức thì', pointCost: 1, requiredPlan: 'FREE', aiModelTier: 'standard', unlocked: true },
+    { id: 'MEDIUM', name: 'Pixel Standard', shortName: 'Standard', levelLabel: 'Medium', descriptionVi: 'Cân bằng tốc độ và sắp xếp lịch trình trong ngày', pointCost: 2, requiredPlan: 'FREE', aiModelTier: 'standard', unlocked: true },
+    { id: 'HIGH', name: 'Pixel Pro', shortName: 'Pro', levelLabel: 'High', descriptionVi: 'Suy luận lập kế hoạch chuyên sâu & bóc tách lịch trình', pointCost: 3, requiredPlan: 'PRO', aiModelTier: 'pro', isNew: true, unlocked: false },
+    { id: 'DEEP', name: 'Pixel Ultra Orchestrator', shortName: 'Ultra', levelLabel: 'Deep', descriptionVi: 'Suy luận đa bước cho lập trình, tài chính & xếp lịch đa ngày', pointCost: 5, requiredPlan: 'ULTRA_PRO', aiModelTier: 'ultra_deep', isNew: true, unlocked: false },
+  ],
+};
+
+function readInitialMode(): ReasoningModeId {
+  try {
+    const raw = window.localStorage.getItem(REASONING_MODE_KEY);
+    if (raw === 'LOW' || raw === 'MEDIUM' || raw === 'HIGH' || raw === 'DEEP') return raw;
+  } catch { /* ignore */ }
+  return 'MEDIUM';
+}
+
 export function useBilling(authScopeKey: string) {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
+  const [aiUsage, setAiUsage] = useState<AiUsageSnapshot>(DEFAULT_AI_USAGE);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [reasoningMode, setReasoningModeState] = useState<ReasoningModeId>(() => readInitialMode());
   const [loading, setLoading] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [preselectedPlan, setPreselectedPlan] = useState<PlanTier>('PRO');
@@ -52,13 +80,39 @@ export function useBilling(authScopeKey: string) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [transactions, setTransactions] = useState<BillingTransactionItem[]>([]);
   const [gateNotice, setGateNotice] = useState<PlanGateNotice | null>(null);
+  const [quotaNotice, setQuotaNotice] = useState<QuotaExhaustedNotice | null>(null);
+
+  const setReasoningMode = useCallback((mode: ReasoningModeId) => {
+    setReasoningModeState(mode);
+    try { window.localStorage.setItem(REASONING_MODE_KEY, mode); } catch { /* ignore */ }
+  }, []);
+
+  const refreshAiUsage = useCallback(async () => {
+    setUsageLoading(true);
+    try {
+      const res = await apiFetch('/api/ai/usage');
+      if (res.ok) {
+        const snap = (await res.json()) as AiUsageSnapshot;
+        setAiUsage(snap);
+        setReasoningModeState((prev) => {
+          const found = snap.modes.find((m) => m.id === prev);
+          if (found && !found.unlocked) return 'MEDIUM';
+          return prev;
+        });
+      }
+    } catch {
+      // keep existing usage snapshot when offline
+    } finally {
+      setUsageLoading(false);
+    }
+  }, []);
 
   const refreshBilling = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/billing/plans');
-      if (res.ok) {
-        const data = (await res.json()) as BillingSummary;
+      const [planRes] = await Promise.all([apiFetch('/api/billing/plans'), refreshAiUsage()]);
+      if (planRes.ok) {
+        const data = (await planRes.json()) as BillingSummary;
         setSummary(data);
       }
     } catch {
@@ -66,7 +120,7 @@ export function useBilling(authScopeKey: string) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshAiUsage]);
 
   useEffect(() => {
     void refreshBilling();
@@ -133,10 +187,12 @@ export function useBilling(authScopeKey: string) {
     setSummary(data.summary);
     setCheckoutTarget(null);
     setGateNotice(null);
+    setQuotaNotice(null);
     setSuccessReceipt(data.receipt);
+    void refreshAiUsage();
     window.dispatchEvent(new CustomEvent('pp:billing-refresh'));
     return data.receipt;
-  }, []);
+  }, [refreshAiUsage]);
 
   const loadHistory = useCallback(async () => {
     const res = await apiFetch('/api/billing/history');
@@ -153,11 +209,20 @@ export function useBilling(authScopeKey: string) {
     setGateNotice({ code, requiredPlan: resolvedPlan, message });
   }, []);
 
+  const triggerQuotaError = useCallback((notice: QuotaExhaustedNotice) => {
+    setQuotaNotice(notice);
+    void refreshAiUsage();
+  }, [refreshAiUsage]);
+
   const currentPlan: PlanTier = summary?.currentPlan ?? 'FREE';
   const entitlements = summary?.entitlements ?? DEFAULT_ENTITLEMENTS;
 
   return {
     summary,
+    aiUsage,
+    usageLoading,
+    reasoningMode,
+    setReasoningMode,
     currentPlan,
     entitlements,
     usedToday: summary?.usedToday ?? 0,
@@ -175,11 +240,15 @@ export function useBilling(authScopeKey: string) {
     transactions,
     gateNotice,
     setGateNotice,
+    quotaNotice,
+    setQuotaNotice,
     refreshBilling,
+    refreshAiUsage,
     openUpgradeModal,
     startCheckout,
     confirmPayment,
     loadHistory,
     triggerGateError,
+    triggerQuotaError,
   };
 }

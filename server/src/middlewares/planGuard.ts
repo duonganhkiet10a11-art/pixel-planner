@@ -3,11 +3,11 @@ import { prisma } from '../lib/prisma';
 import { resolveOwnerUid } from '../lib/requestAuth';
 import {
   getEffectiveEntitlements,
-  getOrCreateBillingUser,
   normalizePlanTier,
   resolveBillingUserId,
   type PlanTier,
 } from '../services/subscriptionService';
+import { assertModeAndQuotaAvailable, syncUserQuotaWindows } from '../services/quotaWindowService';
 
 export class PlanGuardError extends Error {
   readonly status = 403;
@@ -35,7 +35,7 @@ export class PlanGuardError extends Error {
 
 export async function getRequestEntitlements(req: Request) {
   const billingUserId = resolveBillingUserId(req);
-  const user = await getOrCreateBillingUser(billingUserId, req.verifiedEmail);
+  const user = await syncUserQuotaWindows(billingUserId, req.verifiedEmail);
   const plan = normalizePlanTier(user.plan);
   return {
     billingUserId,
@@ -45,7 +45,7 @@ export async function getRequestEntitlements(req: Request) {
   };
 }
 
-export async function assertAiChatAllowed(req: Request, userMessage: string) {
+export async function assertAiChatAllowed(req: Request, userMessage: string, requestedMode?: string | null) {
   const { billingUserId, user, plan, entitlements } = await getRequestEntitlements(req);
   const trimmed = userMessage.trim();
   const hasWebScanIntent =
@@ -73,16 +73,9 @@ export async function assertAiChatAllowed(req: Request, userMessage: string) {
     );
   }
 
-  if (entitlements.dailyAiLimit !== null && user.aiUsageCount >= entitlements.dailyAiLimit) {
-    const nextTier: PlanTier = plan === 'FREE' ? 'PRO' : 'ULTRA_PRO';
-    throw new PlanGuardError(
-      'PLAN_LIMIT_REACHED',
-      nextTier,
-      `Bạn đã dùng hết ${entitlements.dailyAiLimit} lượt hỏi Pixel AI trong ngày của gói ${plan}. Nâng cấp để mở rộng giới hạn.`
-    );
-  }
+  const { spec: modeSpec } = assertModeAndQuotaAvailable(user, requestedMode);
 
-  return { billingUserId, plan, entitlements };
+  return { billingUserId, plan, entitlements, modeSpec };
 }
 
 export async function assertWebAuditAllowed(req: Request) {

@@ -109,6 +109,7 @@ export const chatRequestSchema = z
     language: z.enum(['vi', 'en', 'ja']).optional(),
     voiceMode: z.boolean().optional(),
     streamSteps: z.boolean().optional(),
+    reasoningMode: z.enum(['LOW', 'MEDIUM', 'HIGH', 'DEEP']).optional(),
     requestId: z.string().trim().max(80).optional(),
     sessionId: z.string().trim().max(80).optional(),
     regenerate: z.boolean().optional(),

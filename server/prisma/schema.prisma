@@ -199,16 +199,20 @@ model EmailOtpCode {
 }
 
 model User {
-  id            String               @id
-  email         String?
-  plan          String               @default("FREE")
-  planCycle     String?
-  planExpiresAt DateTime?
-  aiUsageDate   String?
-  aiUsageCount  Int                  @default(0)
-  createdAt     DateTime             @default(now())
-  updatedAt     DateTime             @updatedAt
-  transactions  BillingTransaction[]
+  id              String               @id
+  email           String?
+  plan            String               @default("FREE")
+  planCycle       String?
+  planExpiresAt   DateTime?
+  aiUsageDate     String?
+  aiUsageCount    Int                  @default(0)
+  window5hStartAt DateTime?
+  window5hUsed    Int                  @default(0)
+  weeklyStartAt   DateTime?
+  weeklyUsed      Int                  @default(0)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  transactions    BillingTransaction[]
 }
 
 model BillingTransaction {

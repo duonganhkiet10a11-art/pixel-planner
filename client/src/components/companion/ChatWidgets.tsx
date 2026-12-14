@@ -1,9 +1,9 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCircle2, Clock, Copy, Lock, LogIn, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { ArrowDown, Check, CheckCircle2, Clock, Copy, Gauge, Lock, LogIn, Pencil, RefreshCw, Send, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
-import type { ChatMessage, ExecutionStepItem, PlanTier } from '../../types/models';
+import type { ChatMessage, ExecutionStepItem, PlanTier, QuotaExhaustedNotice } from '../../types/models';
 import { getOutboxSyncState, OUTBOX_CHANGE_EVENT, OUTBOX_SYNCED_EVENT } from '../../utils/offlineOutbox';
 import { AiThinkingTimeline } from './AiThinkingTimeline';
 import { AttachmentChip, parseAttachmentMeta } from './AttachmentChip';
@@ -43,6 +43,9 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   guestLimitReached = false,
   onOpenAuthForLimit,
   canWebScan = true,
+  quotaNotice = null,
+  onDismissQuotaNotice,
+  onFallbackLowMode,
   onOpenPlanUpgrade,
 }: {
   messages: ChatMessage[];
@@ -70,6 +73,9 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   guestLimitReached?: boolean;
   onOpenAuthForLimit?: () => void;
   canWebScan?: boolean;
+  quotaNotice?: QuotaExhaustedNotice | null;
+  onDismissQuotaNotice?: () => void;
+  onFallbackLowMode?: () => void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
 }) {
   const { lang } = useTranslation();
@@ -399,6 +405,63 @@ export const ChatMessageStream = memo(function ChatMessageStream({
               <span className="break-words">{chip}</span>
             </button>
           ))}
+        </div>
+      )}
+
+      {quotaNotice && (
+        <div
+          data-testid="quota-exhausted-banner"
+          className="mt-2 rounded-2xl border border-[#C85A28]/40 bg-[#FAF7F2] p-4 shadow-xs dark:border-[#C85A28]/45 dark:bg-[#1C1917]"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#C85A28]/12 px-2.5 py-0.5 text-[10px] font-bold text-[#C85A28]">
+                <Gauge className="h-3 w-3" strokeWidth={1.75} />
+                <span>
+                  {quotaNotice.limitType === 'WEEKLY'
+                    ? 'Hạn mức tuần'
+                    : quotaNotice.limitType === 'MODE'
+                      ? 'Chế độ cao cấp'
+                      : 'Hạn mức 5 tiếng'}
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--text-primary)]">{quotaNotice.message}</p>
+            </div>
+            {onDismissQuotaNotice && (
+              <button
+                type="button"
+                onClick={onDismissQuotaNotice}
+                aria-label="Đóng thông báo hạn mức"
+                className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--bg-surface)]"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="quota-upgrade-btn"
+              onClick={() => onOpenPlanUpgrade?.(quotaNotice.requiredPlan)}
+              className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#C85A28] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#B24E20]"
+            >
+              <span>Nâng cấp gói để mở khóa ngay</span>
+            </button>
+            {quotaNotice.canFallbackLow && onFallbackLowMode && (
+              <button
+                type="button"
+                data-testid="quota-fallback-low-btn"
+                onClick={() => {
+                  onFallbackLowMode();
+                  onDismissQuotaNotice?.();
+                }}
+                className="inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-[#C85A28]"
+              >
+                <span>Chuyển sang chế độ tiết kiệm (Low)</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
