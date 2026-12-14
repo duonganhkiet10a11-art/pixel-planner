@@ -81,9 +81,13 @@ function handleOtpError(err: unknown, res: Response, next: NextFunction) {
   next(err);
 }
 
-// GET /api/auth/me — Returns verified session identity & server-checked Zero-Trust isAdmin flag
+// GET /api/auth/me — Returns verified session identity & server-checked Zero-Trust isAdmin flag (no-store)
 authOtpRouter.get('/me', async (req: Request, res: Response, next: NextFunction) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
     if (!req.verifiedUid) {
       res.json({
         authenticated: false,

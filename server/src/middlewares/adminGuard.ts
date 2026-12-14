@@ -2,24 +2,31 @@ import type { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { recordSystemError } from '../services/errorLogService';
 
-/** Resolves strict Zero-Trust admin email allowlist from env or SMTP owner fallback. */
+const DEFAULT_OWNER_ADMIN_EMAIL = 'kiet135555@gmail.com';
+
+function cleanAllowlistEmail(raw: string): string {
+  return raw.replace(/^[\s'"]+|[\s'"]+$/g, '').trim().toLowerCase();
+}
+
+/** Resolves strict Zero-Trust admin email allowlist from env, SMTP owner fallback, and default owner email. */
 export function getAdminAllowlist(): string[] {
   const raw = String(process.env.ADMIN_EMAILS || '').trim();
   const candidates = raw
-    ? raw.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean)
+    ? raw.split(',').map(cleanAllowlistEmail).filter((item) => item.includes('@'))
     : [];
 
   if (candidates.length > 0) {
     return Array.from(new Set(candidates));
   }
 
-  const smtpOwner = String(process.env.SMTP_USER || '').trim().toLowerCase();
-  return smtpOwner ? [smtpOwner] : [];
+  const smtpOwner = cleanAllowlistEmail(String(process.env.SMTP_USER || ''));
+  const fallback = [smtpOwner, DEFAULT_OWNER_ADMIN_EMAIL].filter((item) => item.includes('@'));
+  return Array.from(new Set(fallback));
 }
 
 export function isEmailInAdminAllowlist(email?: string | null): boolean {
   if (!email) return false;
-  const normalized = email.trim().toLowerCase();
+  const normalized = cleanAllowlistEmail(email);
   if (!normalized) return false;
   return getAdminAllowlist().includes(normalized);
 }
@@ -45,8 +52,8 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
       select: { id: true, email: true },
     });
 
-    const jwtEmail = req.verifiedEmail ? req.verifiedEmail.trim().toLowerCase() : null;
-    const dbEmail = dbUser?.email ? dbUser.email.trim().toLowerCase() : null;
+    const jwtEmail = req.verifiedEmail ? cleanAllowlistEmail(req.verifiedEmail) : null;
+    const dbEmail = dbUser?.email ? cleanAllowlistEmail(dbUser.email) : null;
 
     if (!dbUser || !dbEmail || !jwtEmail || dbEmail !== jwtEmail || !isEmailInAdminAllowlist(dbEmail)) {
       void recordSystemError({

@@ -36,7 +36,7 @@ interface AuthContextValue {
   adminChecking: boolean;
   twoFactorPending: boolean;
   verifyLoginTwoFactor: (code: string) => Promise<void>;
-  refreshAuthMe: () => Promise<boolean>;
+  refreshAuthMe: (targetUser?: User | null) => Promise<boolean>;
   signInWithGoogle: (rememberMe?: boolean) => Promise<void>;
   signInWithEmail: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   signUpWithEmail: (
@@ -70,10 +70,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [twoFactorPending, setTwoFactorPending] = useState(false);
   const [sessionVer, setSessionVer] = useState<number>(1);
 
-  const refreshAuthMe = useCallback(async (): Promise<boolean> => {
+  const refreshAuthMe = useCallback(async (targetUser?: User | null): Promise<boolean> => {
     setAdminChecking(true);
     try {
-      const res = await apiFetch('/api/auth/me');
+      const current = targetUser ?? auth?.currentUser ?? null;
+      const token = current ? await current.getIdToken().catch(() => null) : null;
+      const res = await apiFetch('/api/auth/me', {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
       if (!res.ok) {
         setIsAdmin(false);
         return false;
@@ -112,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         reconnectAuthenticatedSocket();
         if (nextUser) {
           identifyAnalyticsUser(nextUser.uid, { email: nextUser.email, displayName: nextUser.displayName });
-          void refreshAuthMe();
+          void refreshAuthMe(nextUser);
           void apiFetch('/api/account/status')
             .then((r) => (r.ok ? r.json() : null))
             .then((st: { twoFactorEnabled?: boolean; sessionVersion?: number } | null) => {
@@ -160,16 +169,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Google OAuth is intrinsically verified — bypass Email OTP 100%
     if (cred.user?.providerData?.some((p) => p.providerId === 'google.com')) {
       setUser(cred.user);
+      void refreshAuthMe(cred.user);
     }
-  }, [requireAuth]);
+  }, [refreshAuthMe, requireAuth]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string, rememberMe = true) => {
       const instance = requireAuth();
       await setPersistence(instance, rememberMe ? browserLocalPersistence : browserSessionPersistence);
-      await signInWithEmailAndPassword(instance, email.trim(), password);
+      const cred = await signInWithEmailAndPassword(instance, email.trim(), password);
+      if (cred.user) {
+        setUser(cred.user);
+        void refreshAuthMe(cred.user);
+      }
     },
-    [requireAuth]
+    [refreshAuthMe, requireAuth]
   );
 
   const signUpWithEmail = useCallback(
