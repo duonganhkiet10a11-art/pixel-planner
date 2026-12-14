@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import { validateDeliverableEmail } from './emailValidationService';
-import { buildOtpEmailHtml, getOtpEmailSubject, type EmailLanguage } from './emailTemplates';
+import { buildOtpEmailHtml, buildOtpEmailText, getOtpEmailSubject, type EmailLanguage } from './emailTemplates';
 import { sendEmailSafely } from './mailerService';
 
 export type OtpPurpose = 'register' | 'reset';
@@ -79,13 +79,14 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
   });
 
   const html = buildOtpEmailHtml({ fullName, email, otpCode, purpose, expiresMinutes: 10, language });
+  const text = buildOtpEmailText({ fullName, email, otpCode, purpose, expiresMinutes: 10, language });
   const subject = getOtpEmailSubject(purpose, otpCode, language);
 
   const mailResult = await sendEmailSafely({
     to: email,
     subject,
     html,
-    text: `OTP: ${otpCode} (10m).`,
+    text,
   });
 
   if (!mailResult.sent) {

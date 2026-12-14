@@ -21,53 +21,65 @@ export interface OtpEmailTemplateParams {
 const OTP_COPY: Record<
   EmailLanguage,
   {
+    headerSub: string;
     resetHeadline: string;
     regHeadline: string;
     resetLead: string;
     regLead: string;
     prompt: string;
+    copyHint: string;
     expiry: (m: number) => string;
     warnLabel: string;
     warnBody: string;
+    footerNote: string;
     subjectReset: (code: string) => string;
     subjectReg: (code: string) => string;
   }
 > = {
   vi: {
-    resetHeadline: 'Đặt lại mật khẩu Workspace',
-    regHeadline: 'Xác thực kích hoạt tài khoản',
-    resetLead: 'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản Pixel Planner của bạn.',
-    regLead: 'Chào mừng bạn đến với Pixel Planner · Trợ lý điều hành nhịp làm việc thông minh.',
-    prompt: 'Sử dụng mã OTP gồm 6 chữ số bên dưới để hoàn tất xác thực cho địa chỉ',
-    expiry: (m) => `Mã xác thực có hiệu lực trong vòng ${m} phút kể từ thời điểm gửi email này.`,
-    warnLabel: 'Cảnh báo bảo mật:',
-    warnBody: 'Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email hoặc đổi mật khẩu ngay.',
-    subjectReset: (c) => `[Pixel Planner] Mã OTP đặt lại mật khẩu: ${c}`,
-    subjectReg: (c) => `[Pixel Planner] Mã OTP kích hoạt tài khoản: ${c}`,
+    headerSub: 'Xác minh bảo mật tài khoản',
+    resetHeadline: 'Đặt lại mật khẩu tài khoản',
+    regHeadline: 'Xác minh đăng ký tài khoản',
+    resetLead: 'Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Pixel Planner.',
+    regLead: 'Bạn vừa yêu cầu đăng ký và kích hoạt tài khoản trên Pixel Planner.',
+    prompt: 'Sử dụng mã xác minh 6 chữ số bên dưới cho địa chỉ email',
+    copyHint: 'Chạm vào khung mã để chọn nhanh toàn bộ 6 chữ số và dán vào ứng dụng Pixel Planner.',
+    expiry: (m) => `Mã xác minh này có hiệu lực trong vòng ${m} phút kể từ lúc email được gửi.`,
+    warnLabel: 'Lưu ý bảo mật:',
+    warnBody: 'Tuyệt đối không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này một cách an toàn.',
+    footerNote: 'Email xác minh bảo mật tự động từ Pixel Planner.',
+    subjectReset: (c) => `[Pixel Planner] Mã xác minh đặt lại mật khẩu: ${c}`,
+    subjectReg: (c) => `[Pixel Planner] Mã xác minh tài khoản: ${c}`,
   },
   en: {
-    resetHeadline: 'Reset Your Workspace Password',
+    headerSub: 'Account Security Verification',
+    resetHeadline: 'Reset Your Account Password',
     regHeadline: 'Verify Your Account Email',
-    resetLead: 'We received a request to reset the password for your Pixel Planner account.',
-    regLead: 'Welcome to Pixel Planner, your AI scheduling assistant for Day and Night shifts.',
-    prompt: 'Enter the 6-digit OTP code below to verify your email address',
-    expiry: (m) => `This verification code expires in ${m} minutes from when this email was sent.`,
+    resetLead: 'You recently requested to reset your Pixel Planner account password.',
+    regLead: 'You recently requested to sign up and verify your Pixel Planner account.',
+    prompt: 'Enter the 6-digit verification code below for',
+    copyHint: 'Tap the code box to quickly select all 6 digits and paste them into Pixel Planner.',
+    expiry: (m) => `This verification code will expire in ${m} minutes.`,
     warnLabel: 'Security notice:',
-    warnBody: 'Never share this OTP code with anyone. If you did not request this, you can safely ignore this email or update your password.',
-    subjectReset: (c) => `[Pixel Planner] Password reset OTP: ${c}`,
-    subjectReg: (c) => `[Pixel Planner] Account verification OTP: ${c}`,
+    warnBody: 'Never share this code with anyone. If you did not request this, you can safely ignore this email.',
+    footerNote: 'Automated security verification email from Pixel Planner.',
+    subjectReset: (c) => `[Pixel Planner] Password reset code: ${c}`,
+    subjectReg: (c) => `[Pixel Planner] Account verification code: ${c}`,
   },
   ja: {
-    resetHeadline: 'ワークスペースのパスワード再設定',
-    regHeadline: 'アカウントのメール認証',
-    resetLead: 'Pixel Plannerアカウントのパスワード再設定リクエストを受け付けました。',
-    regLead: '日勤・夜勤対応AIスケジュール管理「Pixel Planner」へようこそ。',
-    prompt: '認証を完了するため、以下の6桁のワンタイムコード（OTP）をご入力ください：',
-    expiry: (m) => `この認証コードの有効期限は送信から ${m} 分間です。`,
+    headerSub: 'アカウントセキュリティ認証',
+    resetHeadline: 'パスワード再設定の認証',
+    regHeadline: 'アカウント登録のメール認証',
+    resetLead: 'Pixel Plannerアカウントのパスワード再設定がリクエストされました。',
+    regLead: 'Pixel Plannerアカウントの新規登録・認証がリクエストされました。',
+    prompt: '以下の6桁の認証コードをアプリにご入力ください（対象メール：',
+    copyHint: 'コード枠をタップすると6桁の数字をすべて選択し、Pixel Plannerに貼り付けられます。',
+    expiry: (m) => `この認証コードの有効期限は ${m} 分間です。`,
     warnLabel: 'セキュリティ警告：',
-    warnBody: 'この認証コードは他人に絶対に共有しないでください。お心当たりがない場合は、このメールを破棄してください。',
-    subjectReset: (c) => `[Pixel Planner] パスワード再設定OTP: ${c}`,
-    subjectReg: (c) => `[Pixel Planner] アカウント有効化OTP: ${c}`,
+    warnBody: 'このコードを他人に共有しないでください。お心当たりがない場合は、このメールを無視してください。',
+    footerNote: 'Pixel Planner セキュリティ認証メール',
+    subjectReset: (c) => `[Pixel Planner] パスワード再設定コード: ${c}`,
+    subjectReg: (c) => `[Pixel Planner] アカウント認証コード: ${c}`,
   },
 };
 
@@ -76,7 +88,59 @@ export function getOtpEmailSubject(purpose: 'register' | 'reset', otpCode: strin
   return purpose === 'reset' ? copy.subjectReset(otpCode) : copy.subjectReg(otpCode);
 }
 
-/** Responsive Executive Luxury HTML email for 6-digit OTP verification & password reset (VI / EN / JA). */
+/** Clean plain-text fallback formatted for iOS/Android/Chrome OTP autofill. */
+export function buildOtpEmailText({
+  fullName,
+  email,
+  otpCode,
+  purpose,
+  expiresMinutes = 10,
+  language = 'vi',
+}: OtpEmailTemplateParams): string {
+  const copy = OTP_COPY[language] ?? OTP_COPY.vi;
+  const cleanName = (fullName || email.split('@')[0] || 'there').trim();
+  const cleanOtp = otpCode.trim();
+  const actionLine = purpose === 'reset' ? copy.resetLead : copy.regLead;
+  if (language === 'ja') {
+    return [
+      `Pixel Planner — ${copy.headerSub}`,
+      '',
+      `${cleanName} 様、`,
+      actionLine,
+      '',
+      `${cleanOtp}`,
+      '',
+      copy.expiry(expiresMinutes),
+      `${copy.warnLabel} ${copy.warnBody}`,
+    ].join('\n');
+  }
+  if (language === 'en') {
+    return [
+      `Pixel Planner — ${copy.headerSub}`,
+      '',
+      `Hi ${cleanName},`,
+      actionLine,
+      '',
+      `Your Pixel Planner verification code is: ${cleanOtp}`,
+      '',
+      copy.expiry(expiresMinutes),
+      `${copy.warnLabel} ${copy.warnBody}`,
+    ].join('\n');
+  }
+  return [
+    `Pixel Planner — ${copy.headerSub}`,
+    '',
+    `Xin chào ${cleanName},`,
+    actionLine,
+    '',
+    `Mã xác minh Pixel Planner của bạn là: ${cleanOtp}`,
+    '',
+    copy.expiry(expiresMinutes),
+    `${copy.warnLabel} ${copy.warnBody}`,
+  ].join('\n');
+}
+
+/** GitHub-inspired minimal luxury HTML email for 6-digit OTP verification & password reset (VI / EN / JA). */
 export function buildOtpEmailHtml({
   fullName,
   email,
@@ -88,46 +152,58 @@ export function buildOtpEmailHtml({
   const copy = OTP_COPY[language] ?? OTP_COPY.vi;
   const safeName = escapeHtml(fullName || email.split('@')[0] || 'there');
   const safeEmail = escapeHtml(email);
-  const safeOtp = escapeHtml(otpCode);
+  const safeOtp = escapeHtml(otpCode.trim());
   const isReset = purpose === 'reset';
   const headline = isReset ? copy.resetHeadline : copy.regHeadline;
   const lead = isReset ? copy.resetLead : copy.regLead;
   const greeting = language === 'ja' ? `${safeName} 様、` : language === 'en' ? `Hi ${safeName},` : `Xin chào ${safeName},`;
+  const targetSuffix = language === 'ja' ? '）：' : ':';
 
   return `<!DOCTYPE html>
 <html lang="${language}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light only" />
   <title>${headline} · Pixel Planner</title>
 </head>
-<body style="margin:0;padding:0;background-color:#14110F;color:#F4EEE8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#14110F;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#F6F4F0;color:#1F1B18;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F6F4F0;padding:32px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#1D1916;border:1px solid rgba(217,107,56,0.42);border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.55);">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#FFFFFF;border:1px solid #E6DDD0;border-radius:16px;overflow:hidden;">
           <tr>
-            <td style="padding:28px 28px 20px;border-bottom:1px solid rgba(255,255,255,0.08);background:radial-gradient(circle at 50% 0%,rgba(217,107,56,0.18),transparent 70%);">
-              <div style="font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;color:#F08A5D;">PIXEL PLANNER · EXECUTIVE SECURITY</div>
-              <h1 style="margin:10px 0 6px;font-size:22px;line-height:1.3;font-weight:700;color:#FAF8F5;">${headline}</h1>
-              <p style="margin:0;font-size:13px;line-height:1.6;color:#CDC2B8;"><strong style="color:#FAF8F5;">${greeting}</strong> ${lead}</p>
+            <td style="padding:28px 28px 20px;border-bottom:1px solid #EFEAE2;background-color:#FFFFFF;">
+              <div style="font-size:18px;font-weight:700;letter-spacing:-0.2px;color:#1F1B18;margin:0;">Pixel Planner</div>
+              <div style="font-size:12px;font-weight:500;color:#786E65;margin:4px 0 0;">${copy.headerSub}</div>
             </td>
           </tr>
           <tr>
-            <td style="padding:26px 28px;">
-              <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#D6CEC5;">${copy.prompt} <span style="color:#F08A5D;">${safeEmail}</span>:</p>
-              <div style="margin:18px 0;padding:20px 16px;text-align:center;background-color:#14110F;border:1px solid rgba(217,107,56,0.55);border-radius:16px;">
-                <div style="font-family:'JetBrains Mono',Consolas,Monaco,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#F08A5D;padding-left:8px;">${safeOtp}</div>
-              </div>
-              <p style="margin:0 0 16px;font-size:12px;color:#A79B90;">${copy.expiry(expiresMinutes)}</p>
-              <div style="padding:14px 16px;border-radius:12px;background-color:rgba(217,107,56,0.1);border:1px solid rgba(217,107,56,0.28);font-size:12px;line-height:1.55;color:#D6CEC5;">
-                <strong style="color:#F08A5D;">${copy.warnLabel}</strong> ${copy.warnBody}
-              </div>
+            <td style="padding:26px 28px 24px;">
+              <h1 style="margin:0 0 12px;font-size:20px;line-height:1.35;font-weight:700;color:#1F1B18;">${headline}</h1>
+              <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#2E2824;"><strong>${greeting}</strong></p>
+              <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#473F39;">${lead} ${copy.prompt} <strong style="color:#1F1B18;">${safeEmail}</strong>${targetSuffix}</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 10px;">
+                <tr>
+                  <td align="center" style="padding:22px 16px;background-color:#FAF7F2;border:1px solid #E6DDD0;border-radius:12px;">
+                    <span style="display:inline-block;font-family:'JetBrains Mono','SFMono-Regular',Consolas,monospace;font-size:32px;font-weight:700;line-height:1.2;letter-spacing:8px;padding-left:8px;color:#C85A28;user-select:all;-webkit-user-select:all;-moz-user-select:all;">${safeOtp}</span>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 18px;font-size:12px;line-height:1.5;color:#786E65;text-align:center;">${copy.copyHint}</p>
+              <p style="margin:0 0 16px;font-size:13px;line-height:1.55;color:#473F39;">${copy.expiry(expiresMinutes)}</p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="padding:13px 16px;background-color:#FAF7F2;border:1px solid #E6DDD0;border-radius:10px;font-size:12px;line-height:1.55;color:#574F49;">
+                    <strong style="color:#1F1B18;">${copy.warnLabel}</strong> ${copy.warnBody}
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>
-            <td style="padding:16px 28px 24px;border-top:1px solid rgba(255,255,255,0.06);font-size:11px;color:#7D746B;text-align:center;">
-              Pixel Planner v1.0.2 · Local-First AI Workspace &amp; Zero-Knowledge Privacy
+            <td style="padding:16px 28px 22px;border-top:1px solid #EFEAE2;background-color:#FAF7F2;font-size:11px;line-height:1.5;color:#8A8077;text-align:center;">
+              ${copy.footerNote}
             </td>
           </tr>
         </table>
