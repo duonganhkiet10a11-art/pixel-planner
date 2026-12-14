@@ -27,6 +27,7 @@ export const jaWorkspace: TranslationSchema['workspace'] = {
     backLanding: '紹介ページへ戻る',
     proTier: 'Executive Pro',
     localTier: 'ローカルモード',
+    workspaceLabel: 'ワークスペース',
   },
   schedule: {
     backToAi: 'AIアシスタント',

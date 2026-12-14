@@ -118,9 +118,10 @@ export function AgentActionReceipt({
   onUndo: () => void;
   onViewSchedule?: () => void;
 }) {
-  if (!receipt || receipt.executedActions.length === 0) return null;
-  const hasScheduleChange = receipt.executedActions.some(
-    (a) => a.affectedTaskIds.length > 0 || /create|update|schedule/i.test(a.tool)
+  const actions = Array.isArray(receipt?.executedActions) ? receipt.executedActions : [];
+  if (!receipt || actions.length === 0) return null;
+  const hasScheduleChange = actions.some(
+    (a) => (Array.isArray(a.affectedTaskIds) && a.affectedTaskIds.length > 0) || /create|update|schedule/i.test(a.tool)
   );
   return (
     <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs shadow-2xs transition-all duration-300">
@@ -131,7 +132,7 @@ export function AgentActionReceipt({
             <span>Đã thực hiện</span>
             <span className="font-normal text-[var(--text-muted)]">·</span>
             <span className="truncate font-medium text-[var(--text-primary)]">
-              {receipt.executedActions.map((a) => a.summary).join(' ')}
+              {actions.map((a) => a.summary).join(' ')}
             </span>
           </div>
           {receipt.providerUsed && (

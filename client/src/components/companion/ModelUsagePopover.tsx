@@ -17,6 +17,7 @@ interface ModelUsagePopoverProps {
   usage: AiUsageSnapshot;
   usageLoading?: boolean;
   disabled?: boolean;
+  embedded?: boolean;
   onSelectMode: (mode: ReasoningModeId) => void;
   onRefreshUsage?: () => Promise<void> | void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
@@ -67,6 +68,7 @@ export function ModelUsagePopover({
   usage,
   usageLoading = false,
   disabled = false,
+  embedded = false,
   onSelectMode,
   onRefreshUsage,
   onOpenPlanUpgrade,
@@ -158,7 +160,11 @@ export function ModelUsagePopover({
         aria-expanded={open}
         data-testid="model-mode-pill"
         onClick={handleTogglePopover}
-        className="inline-flex h-9 max-w-[168px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[#C85A28]/55 active:scale-[0.985] disabled:opacity-45 sm:max-w-none"
+        className={
+          embedded
+            ? 'inline-flex h-7 max-w-[168px] cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] active:scale-[0.985] disabled:opacity-45 sm:max-w-none'
+            : 'inline-flex h-9 max-w-[168px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[#C85A28]/55 active:scale-[0.985] disabled:opacity-45 sm:max-w-none'
+        }
       >
         <Cpu className="h-3.5 w-3.5 shrink-0 text-[#C85A28]" strokeWidth={1.75} />
         <span className="hidden truncate sm:inline">{activeSpec?.name || 'Pixel Standard'}</span>

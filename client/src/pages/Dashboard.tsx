@@ -125,6 +125,8 @@ export function Dashboard() {
   const [viewMode, setViewMode] = useState<WorkspaceViewMode>(() => readInitialViewMode());
   const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(() => readGuestEntered());
   const [landingAuthOpen, setLandingAuthOpen] = useState(false);
+  const [workspaceAuthOpen, setWorkspaceAuthOpen] = useState(false);
+  const [workspaceAuthNotice, setWorkspaceAuthNotice] = useState<string | null>(null);
   const [hasFocusedOnce, setHasFocusedOnce] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
   const importingGuestUidRef = useRef<string | null>(null);
@@ -219,11 +221,18 @@ export function Dashboard() {
   } = useBilling(authScopeKey);
 
   useEffect(() => {
+    const onOpenAuth = (ev: Event) => {
+      const reason = (ev as CustomEvent<{ reason?: string }> | undefined)?.detail?.reason;
+      setWorkspaceAuthNotice(typeof reason === 'string' && reason.trim() ? reason : null);
+      setWorkspaceAuthOpen(true);
+    };
     const onHistory = () => void loadHistory();
     const onFeedback = () => setFeedbackOpen(true);
+    window.addEventListener('pp:open-auth-modal', onOpenAuth);
     window.addEventListener('pp:open-billing-history', onHistory);
     window.addEventListener('pp:open-product-feedback', onFeedback);
     return () => {
+      window.removeEventListener('pp:open-auth-modal', onOpenAuth);
       window.removeEventListener('pp:open-billing-history', onHistory);
       window.removeEventListener('pp:open-product-feedback', onFeedback);
     };
@@ -600,6 +609,8 @@ export function Dashboard() {
           userDisplayName={userDisplayName}
           userPhotoUrl={user?.photoURL ?? null}
           accountTierLabel={accountTierLabel}
+          currentPlan={currentPlan}
+          onOpenPlanUpgrade={openUpgradeModal}
           onCreateSession={async () => { setActiveTab('today'); setMobileDockTab('ai'); setDesktopView('ai'); await chatSessions.createSession(user?.uid ?? null); }}
           onSelectSession={async (id) => { setActiveTab('today'); setMobileDockTab('ai'); setDesktopView('ai'); await chatSessions.selectSession(id); }}
           onRenameSession={chatSessions.renameSession}
@@ -996,6 +1007,15 @@ export function Dashboard() {
         transactions={billingTransactions}
         onClose={() => setHistoryOpen(false)}
         onViewReceipt={inspectTransactionReceipt}
+      />
+
+      <AuthModal
+        open={workspaceAuthOpen}
+        authNotice={workspaceAuthNotice}
+        onClose={() => {
+          setWorkspaceAuthOpen(false);
+          setWorkspaceAuthNotice(null);
+        }}
       />
     </motion.div>
   );

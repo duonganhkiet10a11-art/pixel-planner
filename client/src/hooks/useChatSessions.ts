@@ -22,7 +22,20 @@ function extractReceiptFromMessages(messages: ChatMessage[]): AgentReceipt | nul
     const raw = messages[i]?.actionReceiptJson;
     if (!raw) continue;
     try {
-      return JSON.parse(raw) as AgentReceipt;
+      const parsed = JSON.parse(raw) as Partial<AgentReceipt>;
+      return {
+        id: parsed.id || messages[i].id,
+        intent: parsed.intent,
+        proposedTasks: Array.isArray(parsed.proposedTasks) ? parsed.proposedTasks : [],
+        isApplied: Boolean(parsed.isApplied),
+        executedActions: Array.isArray(parsed.executedActions) ? parsed.executedActions : [],
+        agentTrace: Array.isArray(parsed.agentTrace) ? parsed.agentTrace : [],
+        undoAvailable: Boolean(parsed.undoAvailable),
+        providerUsed: parsed.providerUsed,
+        modelUsed: parsed.modelUsed,
+        sources: Array.isArray(parsed.sources) ? parsed.sources : [],
+        timestamp: parsed.timestamp || messages[i].createdAt,
+      };
     } catch {
       return null;
     }

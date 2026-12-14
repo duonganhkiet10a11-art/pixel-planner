@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
-import { AudioLines, Plus, Send, Square } from 'lucide-react';
+import { AudioLines, Check, ChevronDown, Cloud, Plus, Send, Sparkles, Square, User } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getStudioCopy } from '../../i18n/studioCopy';
 import { getStudioExtensionCopy, type SlashCommandDef } from '../../i18n/studioExtensionCopy';
@@ -11,6 +11,11 @@ import { filterSlashCommands, SlashCommandMenu } from './SlashCommandMenu';
 import { VoiceMicButton } from './VoiceControlBar';
 
 const MAX_VISIBLE_LINES = 4;
+const COMPANION_OPTIONS = [
+  { name: 'An', Icon: User },
+  { name: 'Claude', Icon: Sparkles },
+  { name: 'Mây', Icon: Cloud },
+] as const;
 
 export function ChatInputForm({
   companionName,
@@ -39,6 +44,7 @@ export function ChatInputForm({
   onSelectReasoningMode,
   onRefreshUsage,
   onOpenPlanUpgrade,
+  onSelectCompanion,
 }: {
   companionName: string;
   disabled: boolean;
@@ -66,6 +72,7 @@ export function ChatInputForm({
   onSelectReasoningMode?: (mode: ReasoningModeId) => void;
   onRefreshUsage?: () => Promise<void> | void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
+  onSelectCompanion?: (name: string) => void;
 }) {
   const { lang } = useTranslation();
   const cCopy = getStudioCopy(lang).chat;
@@ -75,7 +82,20 @@ export function ChatInputForm({
   const [slashDismissed, setSlashDismissed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [liveVoiceHint, setLiveVoiceHint] = useState(false);
+  const [companionMenuOpen, setCompanionMenuOpen] = useState(false);
+  const companionMenuRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!companionMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (companionMenuRef.current && !companionMenuRef.current.contains(e.target as Node)) {
+        setCompanionMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [companionMenuOpen]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const wasTypingRef = useRef(false);
@@ -311,32 +331,7 @@ export function ChatInputForm({
         </div>
       )}
 
-      <div className="flex items-end gap-1 px-0.5 sm:gap-1.5">
-        {onPickFile && (
-          <button
-            type="button"
-            disabled={disabled || isParsingFile}
-            onClick={() => fileInputRef.current?.click()}
-            title={cCopy.quickAttach}
-            aria-label={cCopy.quickAttach}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-transform duration-150 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] active:scale-[0.985] disabled:opacity-45"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2} />
-          </button>
-        )}
-
-        {aiUsage && onSelectReasoningMode && (
-          <ModelUsagePopover
-            selectedMode={reasoningMode}
-            usage={aiUsage}
-            usageLoading={usageLoading}
-            disabled={disabled}
-            onSelectMode={onSelectReasoningMode}
-            onRefreshUsage={onRefreshUsage}
-            onOpenPlanUpgrade={onOpenPlanUpgrade}
-          />
-        )}
-
+      <div className="flex flex-col gap-1 px-1">
         <textarea
           ref={textareaRef}
           rows={1}
@@ -359,51 +354,150 @@ export function ChatInputForm({
                 ? fmtCopy(cCopy.filePlaceholder, { file: pendingAttachment.fileName })
                 : fmtCopy(cCopy.askPlaceholder, { name: companionName })
           }
-          className="min-h-[40px] min-w-0 flex-1 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent px-1.5 py-2 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
+          className="min-h-[38px] w-full min-w-0 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent px-2 py-1.5 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
         />
 
-        {disabled && onAbort ? (
-          <button
-            type="button"
-            onClick={onAbort}
-            aria-label={cCopy.stopResp}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700"
-          >
-            <Square className="h-3.5 w-3.5 fill-current" />
-          </button>
-        ) : hasContent ? (
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            aria-label={cCopy.sendAgent}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#D96B38] text-white shadow-xs transition-colors hover:bg-[#C25928] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Send className="h-4 w-4" />
-          </button>
-        ) : (
-          <div className="flex shrink-0 items-center gap-1">
-            <VoiceMicButton
-              isListening={isListening}
-              sttSupported={sttSupported}
-              disabled={disabled}
-              onToggle={toggleListening}
-            />
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={handleLiveVoiceToggle}
-              aria-label="Live Voice"
-              title={liveVoiceHint ? cCopy.liveVoiceListening : cCopy.liveVoiceHint}
-              className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${
-                isListening
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]'
-              }`}
+        <div className="flex items-center justify-between gap-2 pb-0.5">
+          {/* Bottom-Left Unified Cluster: Attach + Companion + Reasoning Mode */}
+          <div className="flex min-w-0 items-center gap-1.5">
+            {onPickFile && (
+              <button
+                type="button"
+                disabled={disabled || isParsingFile}
+                onClick={() => fileInputRef.current?.click()}
+                title={cCopy.quickAttach}
+                aria-label={cCopy.quickAttach}
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] transition-transform duration-150 hover:border-[#D96B38]/55 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] active:scale-[0.985] disabled:opacity-45"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+            )}
+
+            <div
+              data-testid="unified-composer-cluster"
+              className="relative inline-flex min-w-0 items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5"
             >
-              <AudioLines className="h-4 w-4" strokeWidth={1.8} />
-            </button>
+              {onSelectCompanion && (
+                <div ref={companionMenuRef} className="relative shrink-0">
+                  {(() => {
+                    const currentComp =
+                      COMPANION_OPTIONS.find((c) => c.name.toLowerCase() === companionName.toLowerCase()) ??
+                      COMPANION_OPTIONS[0];
+                    const CompIcon = currentComp.Icon;
+                    return (
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        data-testid="composer-companion-trigger"
+                        aria-label={cCopy.selectAiAria}
+                        aria-expanded={companionMenuOpen}
+                        onClick={() => setCompanionMenuOpen((v) => !v)}
+                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] disabled:opacity-45"
+                      >
+                        <CompIcon className="h-3 w-3 shrink-0 text-[#D96B38]" strokeWidth={1.9} />
+                        <span>{companionName}</span>
+                        <ChevronDown className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" />
+                      </button>
+                    );
+                  })()}
+
+                  {companionMenuOpen && (
+                    <div className="absolute bottom-9 left-0 z-50 w-36 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1 text-xs shadow-xl backdrop-blur-xl">
+                      {COMPANION_OPTIONS.map(({ name, Icon }) => {
+                        const active = companionName.toLowerCase() === name.toLowerCase();
+                        return (
+                          <button
+                            key={name}
+                            type="button"
+                            data-attr={`companion-switch-${name.toLowerCase()}`}
+                            onClick={() => {
+                              onSelectCompanion(name);
+                              setCompanionMenuOpen(false);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left transition-colors ${
+                              active
+                                ? 'bg-[#D96B38]/12 font-semibold text-[#D96B38]'
+                                : 'text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1.5">
+                              <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
+                              <span>{name}</span>
+                            </span>
+                            {active && <Check className="h-3 w-3" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {onSelectCompanion && aiUsage && onSelectReasoningMode && (
+                <span aria-hidden="true" className="mx-0.5 h-4 w-px shrink-0 bg-[var(--border-hairline)]" />
+              )}
+
+              {aiUsage && onSelectReasoningMode && (
+                <ModelUsagePopover
+                  selectedMode={reasoningMode}
+                  usage={aiUsage}
+                  usageLoading={usageLoading}
+                  disabled={disabled}
+                  embedded
+                  onSelectMode={onSelectReasoningMode}
+                  onRefreshUsage={onRefreshUsage}
+                  onOpenPlanUpgrade={onOpenPlanUpgrade}
+                />
+              )}
+            </div>
           </div>
-        )}
+
+          {/* Bottom-Right Controls: Mic / Live Voice / Send / Stop */}
+          <div className="flex shrink-0 items-center gap-1">
+            {disabled && onAbort ? (
+              <button
+                type="button"
+                onClick={onAbort}
+                aria-label={cCopy.stopResp}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-rose-600 text-white shadow-xs transition-colors hover:bg-rose-700"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+              </button>
+            ) : hasContent ? (
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                aria-label={cCopy.sendAgent}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#D96B38] text-white shadow-xs transition-colors hover:bg-[#C25928] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <>
+                <VoiceMicButton
+                  isListening={isListening}
+                  sttSupported={sttSupported}
+                  disabled={disabled}
+                  onToggle={toggleListening}
+                />
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={handleLiveVoiceToggle}
+                  aria-label="Live Voice"
+                  title={liveVoiceHint ? cCopy.liveVoiceListening : cCopy.liveVoiceHint}
+                  className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+                    isListening
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)] text-[var(--accent-contrast)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-primary)]'
+                  }`}
+                >
+                  <AudioLines className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </form>
   );

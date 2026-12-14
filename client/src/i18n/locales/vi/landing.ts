@@ -4,7 +4,7 @@ export const viLanding = {
     demo: 'Demo v1.0.2',
     security: 'Bảo mật 3 lớp',
     download: 'Tải ứng dụng',
-    openWorkspace: 'Mở Workspace',
+    openWorkspace: 'Mở Không gian làm việc',
     openMenu: 'Mở menu điều hướng',
     closeMenu: 'Đóng menu điều hướng',
   },

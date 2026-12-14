@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronDown, LogIn, LogOut } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/I18nContext';
-import { AuthModal } from '../auth/AuthModal';
 import { LuxuryButton } from '../ui';
 
 export function AuthHeaderControl({
@@ -16,19 +15,11 @@ export function AuthHeaderControl({
 }) {
   const { user, loading, logout } = useAuth();
   const { lang } = useTranslation();
-  const [modalOpen, setModalOpen] = useState(false);
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const onOpenAuth = (ev: Event) => {
-      const reason = (ev as CustomEvent<{ reason?: string }> | undefined)?.detail?.reason;
-      setAuthNotice(typeof reason === 'string' && reason.trim() ? reason : null);
-      setModalOpen(true);
-    };
-    window.addEventListener('pp:open-auth-modal', onOpenAuth);
-    return () => window.removeEventListener('pp:open-auth-modal', onOpenAuth);
-  }, []);
+  const openWorkspaceAuth = () => {
+    window.dispatchEvent(new CustomEvent('pp:open-auth-modal'));
+  };
 
   const logoutLabel = lang === 'ja' ? 'ログアウト' : lang === 'en' ? 'Sign out' : 'Đăng xuất';
   const loginLabel = lang === 'ja' ? 'ログイン' : lang === 'en' ? 'Sign in' : 'Đăng nhập';
@@ -149,7 +140,7 @@ export function AuthHeaderControl({
       {compact ? (
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={openWorkspaceAuth}
           aria-label={loginLabel}
           title={personaSubtitle ? `${guestName} · ${personaSubtitle}` : loginLabel}
           data-attr="header-login-btn"
@@ -173,7 +164,7 @@ export function AuthHeaderControl({
         <LuxuryButton
           variant="secondary"
           size="sm"
-          onClick={() => setModalOpen(true)}
+          onClick={openWorkspaceAuth}
           aria-label={loginLabel}
           title={loginLabel}
           data-attr="header-login-btn"
@@ -183,15 +174,6 @@ export function AuthHeaderControl({
           <span>{loginLabel}</span>
         </LuxuryButton>
       )}
-
-      <AuthModal
-        open={modalOpen}
-        authNotice={authNotice}
-        onClose={() => {
-          setModalOpen(false);
-          setAuthNotice(null);
-        }}
-      />
     </>
   );
 }

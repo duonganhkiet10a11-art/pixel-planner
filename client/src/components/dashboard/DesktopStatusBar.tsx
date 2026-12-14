@@ -57,7 +57,7 @@ export function DesktopStatusBar({
                       : 'bg-rose-500'
               }`}
             />
-            <span>Workspace</span>
+            <span>{t.workspace.nav.workspaceLabel}</span>
           </span>
           <span aria-hidden="true">·</span>
           <span className="font-mono-num">v{__APP_VERSION__}</span>

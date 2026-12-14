@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   Check,
+  LogIn,
+  LogOut,
   MessageSquarePlus,
   Pencil,
   Pin,
@@ -8,9 +10,11 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
-import type { ChatSession, PinnedMessageItem } from '../../types/models';
+import type { ChatSession, PinnedMessageItem, PlanTier } from '../../types/models';
+import { PlanTierBadge } from '../billing/PlanTierBadge';
 
 interface DesktopSessionSidebarProps {
   open: boolean;
@@ -20,6 +24,8 @@ interface DesktopSessionSidebarProps {
   userDisplayName?: string;
   userPhotoUrl?: string | null;
   accountTierLabel?: string;
+  currentPlan?: PlanTier;
+  onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onCreateSession: () => Promise<void>;
   onSelectSession: (id: string) => Promise<void>;
   onRenameSession: (id: string, title: string) => Promise<void>;
@@ -36,7 +42,8 @@ export function DesktopSessionSidebar({
   disabled = false,
   userDisplayName = 'Bạn',
   userPhotoUrl = null,
-  accountTierLabel = 'Local Mode',
+  currentPlan = 'FREE',
+  onOpenPlanUpgrade,
   onCreateSession,
   onSelectSession,
   onRenameSession,
@@ -45,6 +52,7 @@ export function DesktopSessionSidebar({
   pinnedMessages = [],
   onJumpToPinnedMessage,
 }: DesktopSessionSidebarProps) {
+  const { user, logout } = useAuth();
   const { lang } = useTranslation();
   const sCopy = getPanelsCopy(lang).sidebar;
   const [search, setSearch] = useState('');
@@ -214,36 +222,87 @@ export function DesktopSessionSidebar({
         </div>
       )}
 
-      {/* Slim Compact Bottom Profile Bar */}
+      {/* Slim Unified Bottom Account + Plan + Upgrade Card */}
       <div className="border-t border-[var(--border-hairline)] p-2">
         <div
           data-attr="sidebar-profile-card"
-          className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1.5"
+          className="space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2"
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D96B38] text-[11px] font-bold text-white">
-              {userPhotoUrl ? (
-                <img src={userPhotoUrl} alt={userDisplayName} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#D96B38] text-[11px] font-bold text-white">
+                {userPhotoUrl ? (
+                  <img src={userPhotoUrl} alt={userDisplayName} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+                ) : (
+                  <span>{userDisplayName.charAt(0).toUpperCase()}</span>
+                )}
+              </span>
+              <div className="min-w-0 leading-tight">
+                <div className="truncate text-[11px] font-semibold text-[var(--text-primary)]">{userDisplayName}</div>
+                <div className="truncate text-[10px] text-[var(--text-muted)]">
+                  {user?.email || (lang === 'en' ? 'Local account' : lang === 'ja' ? 'ローカル' : 'Chưa đăng nhập')}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-0.5">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  title={lang === 'en' ? 'Sign out' : lang === 'ja' ? 'ログアウト' : 'Đăng xuất'}
+                  aria-label="Đăng xuất"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                >
+                  <LogOut className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </button>
               ) : (
-                <span>{userDisplayName.charAt(0).toUpperCase()}</span>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('pp:open-auth-modal'))}
+                  title={lang === 'en' ? 'Sign in' : lang === 'ja' ? 'ログイン' : 'Đăng nhập'}
+                  aria-label="Đăng nhập"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#D96B38] transition-colors hover:bg-[#D96B38]/12"
+                >
+                  <LogIn className="h-3.5 w-3.5" strokeWidth={1.8} />
+                </button>
               )}
-            </span>
-            <div className="min-w-0 leading-tight">
-              <div className="truncate text-[11px] font-semibold text-[var(--text-primary)]">{userDisplayName}</div>
-              <div className="truncate text-[10px] font-semibold text-[#D96B38]">{accountTierLabel}</div>
+              <button
+                type="button"
+                data-attr="sidebar-settings-popover-btn"
+                onClick={onToggleSettingsPopover}
+                aria-label={sCopy.settingsAria}
+                title={sCopy.settingsAria}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[#D96B38]"
+              >
+                <Settings className="h-3.5 w-3.5" strokeWidth={1.8} />
+              </button>
             </div>
           </div>
 
-          <button
-            type="button"
-            data-attr="sidebar-settings-popover-btn"
-            onClick={onToggleSettingsPopover}
-            aria-label={sCopy.settingsAria}
-            title={sCopy.settingsAria}
-            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[#D96B38]"
-          >
-            <Settings className="h-3.5 w-3.5" strokeWidth={1.8} />
-          </button>
+          {onOpenPlanUpgrade && (
+            <div className="flex items-center justify-between gap-1.5 border-t border-[var(--border-hairline)] pt-1.5">
+              <PlanTierBadge
+                plan={currentPlan}
+                compact
+                onClick={() => onOpenPlanUpgrade(currentPlan === 'FREE' ? 'PRO' : currentPlan)}
+              />
+              {currentPlan !== 'ULTRA_PRO' && (
+                <button
+                  type="button"
+                  data-attr="sidebar-upgrade-btn"
+                  onClick={() => onOpenPlanUpgrade(currentPlan === 'FREE' ? 'PRO' : 'ULTRA_PRO')}
+                  className="cursor-pointer rounded-full bg-[#C85A28] px-2.5 py-0.5 text-[10px] font-bold text-white transition-colors hover:bg-[#B24E20]"
+                >
+                  {lang === 'ja'
+                    ? currentPlan === 'FREE' ? 'Proへ' : 'Ultraへ'
+                    : lang === 'en'
+                      ? currentPlan === 'FREE' ? 'Upgrade Pro' : 'Go Ultra'
+                      : currentPlan === 'FREE' ? 'Nâng cấp Pro' : 'Lên Ultra'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </aside>

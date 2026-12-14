@@ -419,7 +419,13 @@ export function useAgentExecution({
           proposedTasks: fb.proposedTasks,
           isApplied: autoAppliedOffline,
           ...(offlineAppliedBanner ? { appliedBanner: offlineAppliedBanner } : {}),
+          executedActions:
+            createdOfflineTasks.length > 0
+              ? [{ tool: 'create_tasks', summary: `Dự phòng Cục bộ: +${createdOfflineTasks.length} đầu việc`, affectedTaskIds: createdOfflineTasks.map((t) => t.id) }]
+              : [],
+          agentTrace: [{ step: 1, phase: 'fallback', detail: 'Dự phòng Cục bộ' }],
           executionSteps: localExecutionSteps,
+          undoAvailable: false,
           providerUsed: fb.providerUsed,
           modelUsed: fb.modelUsed,
         });

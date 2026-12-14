@@ -2,13 +2,10 @@ import { MoonStar, RefreshCw } from 'lucide-react';
 import { isElectronApp } from '../../hooks/useAppVersionCheck';
 import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
 import { useTranslation } from '../../i18n/I18nContext';
-import { getStudioExtensionCopy } from '../../i18n/studioExtensionCopy';
 import { isCrossMidnightShift } from '../../utils/timeScheduleUtils';
 import { BrandLogo } from '../common/BrandLogo';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
-import { PlanTierBadge } from '../billing/PlanTierBadge';
 import type { PastelTheme, PlanTier } from '../../types/models';
-import { AuthHeaderControl } from './AuthHeaderControl';
 
 export type DashboardTab = 'today' | 'calendar' | 'settings' | 'admin';
 
@@ -43,18 +40,11 @@ export function LuxuryHeader({
   onReconnectNow,
   hasPendingUpdate = false,
   onApplyUpdate,
-  professionLabel,
-  userDisplayName,
   workStartHour = '09:00',
   workEndHour = '18:00',
-  currentPlan = 'FREE',
-  onOpenPlanUpgrade,
   onOpenDailyRitual,
 }: LuxuryHeaderProps) {
-  const { lang, t, fmt } = useTranslation();
-  const pCopy = getStudioExtensionCopy(lang).persona;
-  const shiftLabel = isCrossMidnightShift(workStartHour, workEndHour) ? pCopy.nightShift : pCopy.dayShift;
-  const personaSubtitle = professionLabel ? `${professionLabel} / ${shiftLabel}` : shiftLabel;
+  const { t, fmt } = useTranslation();
   const isDesktopApp = isElectronApp;
 
   const isNight = isCrossMidnightShift(workStartHour, workEndHour);
@@ -154,15 +144,6 @@ export function LuxuryHeader({
               <span>{t.workspace.nav.shiftSummary}</span>
             </button>
           )}
-
-          {onOpenPlanUpgrade && (
-            <PlanTierBadge
-              plan={currentPlan}
-              onClick={() => onOpenPlanUpgrade(currentPlan === 'FREE' ? 'PRO' : currentPlan)}
-            />
-          )}
-
-          <AuthHeaderControl compact personaName={userDisplayName} personaSubtitle={personaSubtitle} />
         </div>
       </div>
     </header>

@@ -27,6 +27,7 @@ export const enWorkspace: TranslationSchema['workspace'] = {
     backLanding: 'Product landing page',
     proTier: 'Executive Pro',
     localTier: 'Local Mode',
+    workspaceLabel: 'Workspace',
   },
   schedule: {
     backToAi: 'AI Assistant',

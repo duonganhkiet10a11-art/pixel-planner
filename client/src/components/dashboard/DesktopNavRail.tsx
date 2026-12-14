@@ -182,7 +182,7 @@ export function DesktopNavRail({
         )}
       </div>
 
-      {onOpenPlanUpgrade && (
+      {onOpenPlanUpgrade && !sidebarOpen && (
         <div className="mt-auto flex w-full flex-col items-center gap-1.5 px-1 pt-2">
           <PlanTierBadge
             plan={currentPlan}

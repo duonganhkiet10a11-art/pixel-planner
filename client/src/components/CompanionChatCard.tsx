@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarPlus, Cloud, Compass, Gauge, Lock, Sparkles, UploadCloud, User, X, Zap } from 'lucide-react';
+import { CalendarPlus, Compass, Gauge, Lock, Sparkles, UploadCloud, X, Zap } from 'lucide-react';
 import { useTranslation } from '../i18n/I18nContext';
 import { getBillingCopy } from '../i18n/billingCopy';
 import { fmtCopy, getStudioCopy } from '../i18n/studioCopy';
@@ -65,7 +65,6 @@ interface CompanionChatCardProps {
   onConvertPinnedToTask?: (item: PinnedMessageItem) => void;
 }
 
-const COMPANION_PILLS = [{ name: 'An', Icon: User }, { name: 'Claude', Icon: Sparkles }, { name: 'Mây', Icon: Cloud }] as const;
 const CHIP_ICONS = [CalendarPlus, Zap, Compass, Sparkles] as const;
 
 export function CompanionChatCard({
@@ -214,6 +213,7 @@ export function CompanionChatCard({
     onSelectReasoningMode,
     onRefreshUsage,
     onOpenPlanUpgrade,
+    onSelectCompanion,
   };
 
   const renderQuotaEmptyBanner = () =>
@@ -335,55 +335,27 @@ export function CompanionChatCard({
         </div>
       )}
 
-      {/* Compact Desktop Header + Companion Pills */}
-      <div className="shrink-0 space-y-2 pb-1 lg:border-b lg:border-[var(--border-hairline)] lg:pb-3 lg:pt-0.5">
-        <div className="hidden items-start justify-between gap-2 lg:flex">
-          <div className="min-w-0">
-            <h2 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
-              AI Companion Studio
-            </h2>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              {cCopy.studioSub}
-            </p>
-          </div>
-          <AiCompanionStage
-            companionName={displayName}
-            profession={profession}
-            professionLabel={professionMeta.shortLabel}
-            aiProvider={aiProvider}
-            providerStatus={providerStatus}
-            isUserTyping={isChatTyping || externalTyping}
-            isAiThinking={isAgentExecuting}
-            celebrateTrigger={celebrateTrigger}
-            hasMessages={messages.length > 0}
-            onToggleHistory={handleToggleHistory}
-            onChangeProvider={(p) => void onChangeProvider(p)}
-            onOpenStudio={onOpenStudio}
-            onClearMessages={() => void onClearMessages()}
-          />
-        </div>
-
-        {onSelectCompanion && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={cCopy.selectAiAria}>
-              {COMPANION_PILLS.map(({ name, Icon }) => {
-                const active = displayName.toLowerCase() === name.toLowerCase();
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    disabled={isAgentExecuting}
-                    data-attr={`companion-switch-${name.toLowerCase()}`}
-                    onClick={() => onSelectCompanion(name)}
-                    className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                      active ? 'bg-[#D96B38] text-white shadow-xs' : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[#D96B38]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} />
-                    <span>{name}</span>
-                  </button>
-                );
-              })}
+      {/* Compact Studio Header (collapses to slim 1-line bar when chat has messages) */}
+      <div className="shrink-0 border-b border-[var(--border-hairline)] pb-2">
+        {isEmptyStage ? (
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="font-editorial hidden text-xl font-semibold text-[var(--text-primary)] lg:block sm:text-2xl">
+                AI Companion Studio
+              </h2>
+              <p className="mt-0.5 hidden text-xs text-[var(--text-muted)] lg:block">
+                {cCopy.studioSub}
+              </p>
+              <div className="flex items-center gap-2 lg:hidden">
+                <span className="font-editorial text-base font-semibold text-[var(--text-primary)]">
+                  AI Companion Studio
+                </span>
+                <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
+                  {displayName}
+                </span>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
               {onToggleLocalMode && (
                 <button
                   type="button"
@@ -391,7 +363,7 @@ export function CompanionChatCard({
                   data-attr="companion-local-mode-btn"
                   aria-pressed={localFallbackMode}
                   onClick={() => onToggleLocalMode(!localFallbackMode)}
-                  className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold transition-colors ${
                     localFallbackMode
                       ? 'bg-[#D96B38] text-white shadow-xs'
                       : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D96B38] hover:text-[#D96B38]'
@@ -400,9 +372,52 @@ export function CompanionChatCard({
                   <span>{offCopy.localModeChip}</span>
                 </button>
               )}
+              <AiCompanionStage
+                companionName={displayName}
+                profession={profession}
+                professionLabel={professionMeta.shortLabel}
+                aiProvider={aiProvider}
+                providerStatus={providerStatus}
+                isUserTyping={isChatTyping || externalTyping}
+                isAiThinking={isAgentExecuting}
+                celebrateTrigger={celebrateTrigger}
+                hasMessages={messages.length > 0}
+                onToggleHistory={handleToggleHistory}
+                onChangeProvider={(p) => void onChangeProvider(p)}
+                onOpenStudio={onOpenStudio}
+                onClearMessages={() => void onClearMessages()}
+              />
             </div>
-
-            <div className="lg:hidden">
+          </div>
+        ) : (
+          <div data-testid="compact-studio-bar" className="flex h-8 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+              <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                AI Companion Studio
+              </span>
+              <span className="hidden text-xs text-[var(--text-muted)] sm:inline">·</span>
+              <span className="hidden truncate text-[11px] font-medium text-[var(--text-muted)] sm:inline">
+                {displayName} ({professionMeta.shortLabel})
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onToggleLocalMode && (
+                <button
+                  type="button"
+                  disabled={isAgentExecuting}
+                  data-attr="companion-local-mode-btn"
+                  aria-pressed={localFallbackMode}
+                  onClick={() => onToggleLocalMode(!localFallbackMode)}
+                  className={`inline-flex min-h-[26px] cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-semibold transition-colors ${
+                    localFallbackMode
+                      ? 'bg-[#D96B38] text-white shadow-xs'
+                      : 'border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[#D96B38] hover:text-[#D96B38]'
+                  }`}
+                >
+                  <span>{offCopy.localModeChip}</span>
+                </button>
+              )}
               <AiCompanionStage
                 companionName={displayName}
                 profession={profession}
@@ -467,7 +482,7 @@ export function CompanionChatCard({
                   <ChatInputForm {...composerProps} variant="centered-pill" />
                 </div>
 
-                <div className="flex max-w-2xl flex-wrap justify-center gap-2" aria-label={cCopy.chipsAria}>
+                <div className="no-scrollbar flex w-full max-w-3xl flex-nowrap items-center justify-start gap-1.5 overflow-x-auto pb-0.5 lg:justify-center" aria-label={cCopy.chipsAria}>
                   {professionMeta.promptChips.map((chip, idx) => {
                     const ChipIcon = CHIP_ICONS[idx % CHIP_ICONS.length];
                     return (
@@ -476,7 +491,7 @@ export function CompanionChatCard({
                         type="button"
                         disabled={isAgentExecuting}
                         onClick={() => void sendText(chip)}
-                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-3.5 py-1 text-xs font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D96B38] hover:bg-[#D96B38]/[0.06] active:scale-[0.985] disabled:opacity-45"
+                        className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-3 py-1 text-[11.5px] font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D96B38] hover:bg-[#D96B38]/[0.06] active:scale-[0.985] disabled:opacity-45"
                       >
                         <ChipIcon className="h-3.5 w-3.5 shrink-0 text-[#D96B38]" strokeWidth={1.75} />
                         <span>{chip}</span>
