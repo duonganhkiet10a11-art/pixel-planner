@@ -3,6 +3,7 @@ import {
   Globe,
   HardDrive,
   PanelLeft,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
@@ -11,7 +12,7 @@ import type { PlanTier } from '../../types/models';
 import { BrandLogo } from '../common/BrandLogo';
 import { PlanTierBadge } from '../billing/PlanTierBadge';
 
-export type DesktopWorkspaceView = 'ai' | 'today' | 'calendar' | 'settings';
+export type DesktopWorkspaceView = 'ai' | 'today' | 'calendar' | 'settings' | 'admin';
 export type DesktopToolModalTab = 'disk' | 'audit' | 'notifications' | null;
 
 interface DesktopNavRailProps {
@@ -19,6 +20,8 @@ interface DesktopNavRailProps {
   activeTool?: DesktopToolModalTab;
   sidebarOpen: boolean;
   currentPlan?: PlanTier;
+  isAdmin?: boolean;
+  adminBadgeCount?: number;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onSelectView: (view: DesktopWorkspaceView) => void;
   onToggleSidebar: () => void;
@@ -30,6 +33,8 @@ export function DesktopNavRail({
   activeTool = null,
   sidebarOpen,
   currentPlan = 'FREE',
+  isAdmin = false,
+  adminBadgeCount = 0,
   onOpenPlanUpgrade,
   onSelectView,
   onToggleSidebar,
@@ -144,6 +149,37 @@ export function DesktopNavRail({
             </span>
           </button>
         ))}
+
+        {isAdmin && (
+          <button
+            type="button"
+            data-attr="rail-admin"
+            data-testid="nav-admin-btn"
+            title="Quản trị vận hành"
+            aria-label="Quản trị vận hành"
+            onClick={() => onSelectView('admin')}
+            className={`group relative flex w-full cursor-pointer flex-col items-center gap-0.5 rounded-xl border px-0.5 py-2 text-center transition-all duration-150 active:scale-[0.985] ${
+              activeView === 'admin' && !activeTool
+                ? 'border-[#D96B38]/35 bg-[#D96B38]/12 text-[#D96B38]'
+                : 'border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span className="relative">
+              <ShieldCheck className="h-[17px] w-[17px] shrink-0" strokeWidth={1.75} />
+              {adminBadgeCount > 0 && (
+                <span className="font-mono-num absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C85A28] px-1 text-[9px] font-bold text-white">
+                  {adminBadgeCount > 99 ? '99+' : adminBadgeCount}
+                </span>
+              )}
+            </span>
+            <span className="max-w-full truncate text-[9px] font-semibold leading-tight">
+              Ops
+            </span>
+            <span className="pointer-events-none invisible absolute left-full z-40 ml-2 whitespace-nowrap rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] opacity-0 shadow-lg transition-opacity duration-150 group-hover:visible group-hover:opacity-100">
+              Quản trị vận hành
+            </span>
+          </button>
+        )}
       </div>
 
       {onOpenPlanUpgrade && (

@@ -307,3 +307,63 @@ export type PlanGateErrorCode =
   | 'TASK_LIMIT_REACHED'
   | 'FEATURE_REQUIRES_PRO'
   | 'FEATURE_REQUIRES_ULTRA';
+
+export interface OrderTimelineEvent {
+  step: string;
+  at: string;
+  detail: string;
+}
+
+export interface AdminOverviewData {
+  totalUsers: number;
+  newUsersToday: number;
+  users7d: Array<{ date: string; label: string; count: number }>;
+  planBreakdown: { FREE: number; PRO: number; ULTRA_PRO: number };
+  conversionRatePct: number;
+  aiUsageToday: number;
+  aiUsage7d: Array<{ date: string; label: string; count: number }>;
+  totalRevenueVnd: number;
+  revenue7dTotalVnd: number;
+  revenueDeltaPct: number;
+  revenue7d: Array<{ date: string; label: string; amountVnd: number }>;
+  pendingTransactions: number;
+  unresolvedErrors: number;
+  securityAlerts: number;
+}
+
+export interface AdminTransactionItem {
+  id: string;
+  orderCode: string;
+  userId: string;
+  userEmail: string | null;
+  userPlan: string;
+  plan: PlanTier;
+  billingCycle: BillingCycle;
+  amountVnd: number;
+  paymentMethod: PaymentMethod;
+  status: string;
+  gatewayReference: string | null;
+  rawWebhookPayload: Record<string, unknown> | null;
+  activatedBy: string | null;
+  adminNote: string | null;
+  timelineEvents: OrderTimelineEvent[];
+  paidAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface SystemErrorLogItem {
+  id: string;
+  fingerprint: string;
+  source: 'CLIENT' | 'SERVER' | 'SECURITY' | string;
+  level: string;
+  message: string;
+  stackTrace: string | null;
+  route: string | null;
+  userId: string | null;
+  userEmail: string | null;
+  occurrenceCount: number;
+  resolved: boolean;
+  lastSeenAt: string;
+  createdAt: string;
+}

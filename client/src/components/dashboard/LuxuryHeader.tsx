@@ -10,7 +10,7 @@ import { PlanTierBadge } from '../billing/PlanTierBadge';
 import type { PastelTheme, PlanTier } from '../../types/models';
 import { AuthHeaderControl } from './AuthHeaderControl';
 
-export type DashboardTab = 'today' | 'calendar' | 'settings';
+export type DashboardTab = 'today' | 'calendar' | 'settings' | 'admin';
 
 interface LuxuryHeaderProps {
   activeTab: DashboardTab;

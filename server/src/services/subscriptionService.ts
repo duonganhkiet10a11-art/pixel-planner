@@ -178,9 +178,27 @@ export async function incrementDailyAiUsage(userId: string, email?: string | nul
 }
 
 function buildOrderCode(plan: PlanTier): string {
-  const prefix = plan === 'ULTRA_PRO' ? 'PP-ULTRA' : 'PP-PRO';
+  const prefix = plan === 'ULTRA_PRO' ? 'PPULTRA' : 'PPPRO';
   const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
-  return `${prefix}-${suffix}`;
+  return `${prefix}${suffix}`;
+}
+
+export interface OrderTimelineEvent {
+  step: string;
+  at: string;
+  detail: string;
+}
+
+export function parseTimelineEvents(raw: unknown): OrderTimelineEvent[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (item): item is OrderTimelineEvent =>
+      Boolean(item && typeof item === 'object' && 'step' in item && 'at' in item && 'detail' in item)
+  );
+}
+
+export function appendTimelineEvents(existing: unknown, additions: OrderTimelineEvent[]): OrderTimelineEvent[] {
+  return [...parseTimelineEvents(existing), ...additions];
 }
 
 export function buildVietQrPayload(orderCode: string, amountVnd: number) {
@@ -202,6 +220,7 @@ export async function createCheckoutOrder(params: {
   const def = PLAN_CATALOG[params.plan];
   const amountVnd = params.billingCycle === 'YEARLY' ? def.yearlyVnd : def.monthlyVnd;
   const orderCode = buildOrderCode(params.plan);
+  const nowIso = new Date().toISOString();
 
   const tx = await prisma.billingTransaction.create({
     data: {
@@ -212,6 +231,13 @@ export async function createCheckoutOrder(params: {
       amountVnd,
       paymentMethod: params.paymentMethod,
       status: 'PENDING',
+      timelineEvents: [
+        {
+          step: 'ORDER_CREATED',
+          at: nowIso,
+          detail: `Khởi tạo đơn ${orderCode} (${def.name} · ${params.billingCycle === 'YEARLY' ? 'Theo năm' : 'Theo tháng'} · ${params.paymentMethod})`,
+        },
+      ],
     },
   });
 
@@ -219,6 +245,128 @@ export async function createCheckoutOrder(params: {
     transaction: tx,
     planDefinition: def,
     vietqr: buildVietQrPayload(orderCode, amountVnd),
+  };
+}
+
+export async function activateOrderTransaction(params: {
+  orderCode: string;
+  activatedBy: string;
+  eventStep: string;
+  eventDetail: string;
+  emailOverride?: string | null;
+  gatewayReference?: string | null;
+  rawWebhookPayload?: Record<string, unknown> | null;
+  adminNote?: string | null;
+}) {
+  const tx = await prisma.billingTransaction.findUnique({
+    where: { orderCode: params.orderCode.trim() },
+  });
+  if (!tx) return null;
+
+  const plan = normalizePlanTier(tx.plan);
+  if (plan === 'FREE') return null;
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const durationDays = tx.billingCycle === 'YEARLY' ? 365 : 30;
+  const expiresAt = tx.expiresAt ?? new Date(now.getTime() + durationDays * 24 * 60 * 60_000);
+  const paidAt = tx.paidAt ?? now;
+  const def = PLAN_CATALOG[plan];
+
+  const userRow = await prisma.user.upsert({
+    where: { id: tx.userId },
+    update: {
+      plan,
+      planCycle: tx.billingCycle,
+      planExpiresAt: expiresAt,
+      ...(params.emailOverride ? { email: params.emailOverride } : {}),
+    },
+    create: {
+      id: tx.userId,
+      email: params.emailOverride ?? null,
+      plan,
+      planCycle: tx.billingCycle,
+      planExpiresAt: expiresAt,
+      aiUsageDate: getVietnamToday(),
+      aiUsageCount: 0,
+    },
+  });
+
+  const targetEmail = params.emailOverride || userRow.email;
+  let emailSent = false;
+  if (targetEmail) {
+    const cycleLabel = tx.billingCycle === 'YEARLY' ? 'Theo năm' : 'Theo tháng';
+    const mailRes = await sendEmailSafely({
+      to: targetEmail,
+      subject: `[Pixel Planner] Xác nhận nâng cấp gói ${def.name} (${tx.orderCode})`,
+      html: buildPlanUpgradeEmailHtml({
+        email: targetEmail,
+        orderCode: tx.orderCode,
+        planLabel: def.name,
+        cycleLabel,
+        amountVnd: tx.amountVnd,
+        expiresAtIso: expiresAt.toISOString(),
+        unlockedFeatures: def.unlockedLabelsVi,
+      }),
+      text: buildPlanUpgradeEmailText({
+        email: targetEmail,
+        orderCode: tx.orderCode,
+        planLabel: def.name,
+        cycleLabel,
+        amountVnd: tx.amountVnd,
+        expiresAtIso: expiresAt.toISOString(),
+        unlockedFeatures: def.unlockedLabelsVi,
+      }),
+    }).catch(() => ({ sent: false }));
+    emailSent = mailRes.sent;
+  }
+
+  const timelineEvents =
+    tx.status === 'PAID'
+      ? parseTimelineEvents(tx.timelineEvents)
+      : appendTimelineEvents(tx.timelineEvents, [
+          { step: params.eventStep, at: nowIso, detail: params.eventDetail },
+          { step: 'PLAN_ACTIVATED', at: nowIso, detail: `Kích hoạt ${def.name} đến ${expiresAt.toISOString().slice(0, 10)}` },
+          {
+            step: emailSent ? 'EMAIL_SENT' : 'EMAIL_SKIPPED',
+            at: new Date().toISOString(),
+            detail: emailSent && targetEmail ? `Đã gửi hóa đơn tới ${targetEmail}` : 'Không có email nhận hóa đơn hoặc SMTP tạm gián đoạn',
+          },
+        ]);
+
+  const updatedTx =
+    tx.status === 'PAID'
+      ? tx
+      : await prisma.billingTransaction.update({
+          where: { id: tx.id },
+          data: {
+            status: 'PAID',
+            paidAt,
+            expiresAt,
+            activatedBy: params.activatedBy,
+            ...(params.gatewayReference ? { gatewayReference: params.gatewayReference } : {}),
+            ...(params.rawWebhookPayload ? { rawWebhookPayload: params.rawWebhookPayload as object } : {}),
+            ...(params.adminNote ? { adminNote: params.adminNote } : {}),
+            timelineEvents: timelineEvents as unknown as object[],
+          },
+        });
+
+  return {
+    transaction: updatedTx,
+    receipt: {
+      orderCode: updatedTx.orderCode,
+      plan,
+      planName: def.name,
+      billingCycle: updatedTx.billingCycle as BillingCycle,
+      amountVnd: updatedTx.amountVnd,
+      paymentMethod: updatedTx.paymentMethod as PaymentMethod,
+      status: updatedTx.status,
+      paidAt: paidAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+      unlockedFeatures: def.unlockedLabelsVi,
+      emailSent,
+    },
+    summary: await getBillingSummary(tx.userId, targetEmail),
   };
 }
 
@@ -234,87 +382,107 @@ export async function confirmCheckoutOrder(params: {
     return null;
   }
 
-  const plan = normalizePlanTier(tx.plan);
-  if (plan === 'FREE') return null;
+  const activated = await activateOrderTransaction({
+    orderCode: tx.orderCode,
+    activatedBy: tx.paymentMethod === 'DEMO_INSTANT' ? 'DEMO_INSTANT' : 'USER_CONFIRMED',
+    eventStep: 'PAYMENT_CONFIRMED',
+    eventDetail: `Xác nhận thanh toán qua ${tx.paymentMethod}`,
+    emailOverride: params.email,
+  });
+  return activated ? { receipt: activated.receipt, summary: activated.summary } : null;
+}
 
-  const now = new Date();
-  const durationDays = tx.billingCycle === 'YEARLY' ? 365 : 30;
-  const expiresAt = tx.expiresAt ?? new Date(now.getTime() + durationDays * 24 * 60 * 60_000);
-  const paidAt = tx.paidAt ?? now;
+export interface SepayWebhookPayload {
+  id?: number | string;
+  gateway?: string;
+  transactionDate?: string;
+  accountNumber?: string;
+  code?: string | null;
+  content?: string;
+  transferType?: string;
+  transferAmount?: number;
+  accumulated?: number;
+  subAccount?: string | null;
+  referenceCode?: string;
+  description?: string;
+}
 
-  const updatedTx =
-    tx.status === 'PAID'
-      ? tx
-      : await prisma.billingTransaction.update({
-          where: { id: tx.id },
-          data: { status: 'PAID', paidAt, expiresAt },
-        });
+export function extractOrderCodeFromSepayText(text: string): string | null {
+  const exact = text.match(/PP(PRO|ULTRA)[A-Z0-9]{4,10}/i);
+  if (exact) return exact[0].toUpperCase();
+  const hyphenated = text.match(/PP-(PRO|ULTRA)-[A-Z0-9]{4,10}/i);
+  if (hyphenated) return hyphenated[0].toUpperCase();
+  return null;
+}
 
-  await prisma.user.upsert({
-    where: { id: params.userId },
-    update: {
-      plan,
-      planCycle: tx.billingCycle,
-      planExpiresAt: expiresAt,
-      ...(params.email ? { email: params.email } : {}),
-    },
-    create: {
-      id: params.userId,
-      email: params.email ?? null,
-      plan,
-      planCycle: tx.billingCycle,
-      planExpiresAt: expiresAt,
-      aiUsageDate: getVietnamToday(),
-      aiUsageCount: 0,
+export async function processSepayWebhook(payload: SepayWebhookPayload) {
+  if (payload.transferType && payload.transferType.toLowerCase() !== 'in') {
+    return { success: true, ignored: true, reason: 'NOT_INBOUND' };
+  }
+
+  const gatewayReference =
+    String(payload.referenceCode || '').trim() ||
+    (payload.id != null ? `SEPAY-${String(payload.id).trim()}` : '');
+
+  if (gatewayReference) {
+    const existingByRef = await prisma.billingTransaction.findUnique({
+      where: { gatewayReference },
+    });
+    if (existingByRef) {
+      return { success: true, duplicate: true, orderCode: existingByRef.orderCode };
+    }
+  }
+
+  const combinedText = `${payload.code || ''} ${payload.content || ''} ${payload.description || ''}`;
+  const candidate = extractOrderCodeFromSepayText(combinedText);
+  if (!candidate) {
+    return { success: false, reason: 'ORDER_CODE_NOT_FOUND' };
+  }
+
+  const compactCandidate = candidate.replace(/-/g, '');
+  const hyphenCandidate = compactCandidate.replace(/^PP(PRO|ULTRA)/, 'PP-$1-');
+  const tx = await prisma.billingTransaction.findFirst({
+    where: {
+      OR: [{ orderCode: compactCandidate }, { orderCode: hyphenCandidate }],
     },
   });
 
-  const def = PLAN_CATALOG[plan];
-  const targetEmail = params.email || (await prisma.user.findUnique({ where: { id: params.userId }, select: { email: true } }))?.email;
-  let emailSent = false;
-  if (targetEmail) {
-    const cycleLabel = tx.billingCycle === 'YEARLY' ? 'Theo năm' : 'Theo tháng';
-    const mailRes = await sendEmailSafely({
-      to: targetEmail,
-      subject: `[Pixel Planner] Xác nhận nâng cấp gói ${def.name} (${updatedTx.orderCode})`,
-      html: buildPlanUpgradeEmailHtml({
-        email: targetEmail,
-        orderCode: updatedTx.orderCode,
-        planLabel: def.name,
-        cycleLabel,
-        amountVnd: updatedTx.amountVnd,
-        expiresAtIso: expiresAt.toISOString(),
-        unlockedFeatures: def.unlockedLabelsVi,
-      }),
-      text: buildPlanUpgradeEmailText({
-        email: targetEmail,
-        orderCode: updatedTx.orderCode,
-        planLabel: def.name,
-        cycleLabel,
-        amountVnd: updatedTx.amountVnd,
-        expiresAtIso: expiresAt.toISOString(),
-        unlockedFeatures: def.unlockedLabelsVi,
-      }),
-    }).catch(() => ({ sent: false }));
-    emailSent = mailRes.sent;
+  if (!tx) {
+    return { success: false, reason: 'TRANSACTION_NOT_FOUND', candidate };
   }
 
-  return {
-    receipt: {
-      orderCode: updatedTx.orderCode,
-      plan,
-      planName: def.name,
-      billingCycle: updatedTx.billingCycle as BillingCycle,
-      amountVnd: updatedTx.amountVnd,
-      paymentMethod: updatedTx.paymentMethod as PaymentMethod,
-      status: updatedTx.status,
-      paidAt: paidAt.toISOString(),
-      expiresAt: expiresAt.toISOString(),
-      unlockedFeatures: def.unlockedLabelsVi,
-      emailSent,
-    },
-    summary: await getBillingSummary(params.userId, targetEmail),
-  };
+  if (tx.status === 'PAID') {
+    return { success: true, duplicate: true, orderCode: tx.orderCode };
+  }
+
+  const receivedAmount = Number(payload.transferAmount || 0);
+  if (receivedAmount < tx.amountVnd) {
+    await prisma.billingTransaction.update({
+      where: { id: tx.id },
+      data: {
+        rawWebhookPayload: payload as object,
+        timelineEvents: appendTimelineEvents(tx.timelineEvents, [
+          {
+            step: 'SEPAY_UNDERPAID',
+            at: new Date().toISOString(),
+            detail: `Nhận ${receivedAmount}đ (yêu cầu ${tx.amountVnd}đ) — chờ đối soát`,
+          },
+        ]) as unknown as object[],
+      },
+    });
+    return { success: false, reason: 'UNDERPAID', orderCode: tx.orderCode, expected: tx.amountVnd, received: receivedAmount };
+  }
+
+  const result = await activateOrderTransaction({
+    orderCode: tx.orderCode,
+    activatedBy: 'WEBHOOK_AUTO',
+    eventStep: 'SEPAY_WEBHOOK_RECEIVED',
+    eventDetail: `SePay đối soát thành công (${payload.gateway || 'Bank'} · ${receivedAmount}đ)`,
+    gatewayReference: gatewayReference || null,
+    rawWebhookPayload: payload as unknown as Record<string, unknown>,
+  });
+
+  return { success: Boolean(result), duplicate: false, orderCode: tx.orderCode };
 }
 
 export async function listBillingHistory(userId: string) {

@@ -13,6 +13,7 @@ import {
   Pencil,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash2,
@@ -28,7 +29,7 @@ import { PlanTierBadge } from '../billing/PlanTierBadge';
 import { AuthHeaderControl } from './AuthHeaderControl';
 import type { DesktopToolModalTab } from './DesktopNavRail';
 
-export type MobileDrawerDestination = 'ai' | 'schedule' | 'calendar' | 'settings';
+export type MobileDrawerDestination = 'ai' | 'schedule' | 'calendar' | 'settings' | 'admin';
 
 interface MobileNavDrawerProps {
   open: boolean;
@@ -37,6 +38,8 @@ interface MobileNavDrawerProps {
   sessions: ChatSession[];
   activeSessionId: string | null;
   pendingCount: number;
+  isAdmin?: boolean;
+  adminBadgeCount?: number;
   onClose: () => void;
   onNavigate: (dest: MobileDrawerDestination) => void;
   onOpenBrainDump?: () => void;
@@ -62,6 +65,8 @@ export function MobileNavDrawer({
   sessions,
   activeSessionId,
   pendingCount,
+  isAdmin = false,
+  adminBadgeCount = 0,
   onClose,
   onNavigate,
   onOpenBrainDump,
@@ -112,6 +117,16 @@ export function MobileNavDrawer({
     { id: 'schedule', label: t.workspace.nav.schedule, Icon: CalendarCheck2, badge: pendingCount > 0 ? pendingCount : undefined },
     { id: 'calendar', label: t.workspace.nav.calendar, Icon: CalendarDays },
     { id: 'settings', label: t.workspace.nav.settings, Icon: Settings },
+    ...(isAdmin
+      ? [
+          {
+            id: 'admin' as const,
+            label: 'Quản trị vận hành',
+            Icon: ShieldCheck,
+            badge: adminBadgeCount > 0 ? adminBadgeCount : undefined,
+          },
+        ]
+      : []),
   ];
 
   return createPortal(

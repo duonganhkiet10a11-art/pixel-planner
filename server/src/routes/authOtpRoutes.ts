@@ -1,8 +1,9 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
-import { prisma } from '../lib/prisma';
+import { getVietnamToday, prisma } from '../lib/prisma';
 import { createRateLimiter } from '../lib/rateLimit';
 import { requireTurnstile } from '../lib/verifyTurnstile';
+import { isEmailInAdminAllowlist } from '../middlewares/adminGuard';
 import {
   AuthOtpError,
   precheckEmailLogin,
@@ -79,6 +80,53 @@ function handleOtpError(err: unknown, res: Response, next: NextFunction) {
   }
   next(err);
 }
+
+// GET /api/auth/me — Returns verified session identity & server-checked Zero-Trust isAdmin flag
+authOtpRouter.get('/me', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.verifiedUid) {
+      res.json({
+        authenticated: false,
+        uid: null,
+        email: null,
+        isAdmin: false,
+        plan: 'FREE',
+        planCycle: null,
+        planExpiresAt: null,
+      });
+      return;
+    }
+
+    const email = req.verifiedEmail ? req.verifiedEmail.trim().toLowerCase() : null;
+    const today = getVietnamToday();
+    const dbUser = await prisma.user.upsert({
+      where: { id: req.verifiedUid },
+      update: email ? { email } : {},
+      create: {
+        id: req.verifiedUid,
+        email,
+        plan: 'FREE',
+        aiUsageDate: today,
+        aiUsageCount: 0,
+      },
+    });
+
+    const canonicalEmail = dbUser.email ? dbUser.email.trim().toLowerCase() : null;
+    const isAdmin = Boolean(canonicalEmail && email && canonicalEmail === email && isEmailInAdminAllowlist(canonicalEmail));
+
+    res.json({
+      authenticated: true,
+      uid: dbUser.id,
+      email: canonicalEmail,
+      isAdmin,
+      plan: dbUser.plan,
+      planCycle: dbUser.planCycle,
+      planExpiresAt: dbUser.planExpiresAt ? dbUser.planExpiresAt.toISOString() : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // POST /api/auth/register — Turnstile + Rate Limit 5/15m + MX/Disposable check + OTP Email
 authOtpRouter.post('/register', authLimiter, requireTurnstile, async (req: Request, res: Response, next: NextFunction) => {

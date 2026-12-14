@@ -28,7 +28,11 @@ import { feedbackRouter, supportRouter } from './routes/feedbackRoutes';
 import { accountSecurityRouter } from './routes/accountSecurityRoutes';
 import { authOtpRouter } from './routes/authOtpRoutes';
 import { adminBroadcastRouter } from './routes/adminBroadcastRoutes';
+import { adminOpsRouter } from './routes/adminOpsRoutes';
 import { billingRouter } from './routes/billingRoutes';
+import { systemRouter } from './routes/systemRoutes';
+import { requireAdmin } from './middlewares/adminGuard';
+import { recordSystemError } from './services/errorLogService';
 import { prisma } from './lib/prisma';
 import { installOfflineEgressFirewall, setOfflineLockState } from './services/offlineEgressGuard';
 
@@ -114,7 +118,8 @@ app.use('/api/feedback', feedbackLimiter, feedbackRouter);
 app.use('/api/support', feedbackLimiter, supportRouter);
 app.use('/api/account', apiLimiter, accountSecurityRouter);
 app.use('/api/auth', authOtpRouter);
-app.use('/api/admin', apiLimiter, adminBroadcastRouter);
+app.use('/api/system', systemRouter);
+app.use('/api/admin', apiLimiter, requireAdmin, adminOpsRouter, adminBroadcastRouter);
 app.use('/api/billing', apiLimiter, billingRouter);
 
 if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
@@ -137,7 +142,7 @@ if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true') {
   }
 }
 
-app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof ZodError) {
     const { message, details } = zodErrorToVietnamese(err);
     res.status(400).json({ error: message, code: 'ERR_VALIDATION', details });
@@ -153,6 +158,15 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     return;
   }
   console.error('[server error]', err);
+  void recordSystemError({
+    source: 'SERVER',
+    level: 'ERROR',
+    message: err instanceof Error ? err.message : toUserMessage(err, 'Internal server error'),
+    stackTrace: err instanceof Error ? err.stack : undefined,
+    route: req.originalUrl,
+    userId: req.verifiedUid ?? null,
+    userEmail: req.verifiedEmail ?? null,
+  }).catch(() => {});
   const isProd = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
   res.status(500).json({
     error: isProd ? 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.' : toUserMessage(err, 'Lỗi máy chủ.'),

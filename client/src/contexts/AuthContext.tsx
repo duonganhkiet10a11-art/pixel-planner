@@ -32,8 +32,11 @@ interface AuthContextValue {
   loading: boolean;
   isAuthInitializing: boolean;
   isConfigured: boolean;
+  isAdmin: boolean;
+  adminChecking: boolean;
   twoFactorPending: boolean;
   verifyLoginTwoFactor: (code: string) => Promise<void>;
+  refreshAuthMe: () => Promise<boolean>;
   signInWithGoogle: (rememberMe?: boolean) => Promise<void>;
   signInWithEmail: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   signUpWithEmail: (
@@ -62,8 +65,30 @@ export function mapFirebaseAuthError(err: unknown): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isAuthInitializing, setIsAuthInitializing] = useState<boolean>(isFirebaseConfigured);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminChecking, setAdminChecking] = useState(false);
   const [twoFactorPending, setTwoFactorPending] = useState(false);
   const [sessionVer, setSessionVer] = useState<number>(1);
+
+  const refreshAuthMe = useCallback(async (): Promise<boolean> => {
+    setAdminChecking(true);
+    try {
+      const res = await apiFetch('/api/auth/me');
+      if (!res.ok) {
+        setIsAdmin(false);
+        return false;
+      }
+      const data = (await res.json().catch(() => ({}))) as { isAdmin?: boolean };
+      const verified = data.isAdmin === true;
+      setIsAdmin(verified);
+      return verified;
+    } catch {
+      setIsAdmin(false);
+      return false;
+    } finally {
+      setAdminChecking(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!auth) {
@@ -87,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         reconnectAuthenticatedSocket();
         if (nextUser) {
           identifyAnalyticsUser(nextUser.uid, { email: nextUser.email, displayName: nextUser.displayName });
+          void refreshAuthMe();
           void apiFetch('/api/account/status')
             .then((r) => (r.ok ? r.json() : null))
             .then((st: { twoFactorEnabled?: boolean; sessionVersion?: number } | null) => {
@@ -99,6 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             })
             .catch(() => {});
         } else {
+          setIsAdmin(false);
+          setAdminChecking(false);
           setTwoFactorPending(false);
           resetAnalyticsUser();
         }
@@ -172,6 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     setTwoFactorPending(false);
+    setIsAdmin(false);
     if (!auth) return;
     await signOut(auth);
   }, []);
@@ -201,8 +230,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading: isAuthInitializing,
       isAuthInitializing,
       isConfigured: isFirebaseConfigured,
+      isAdmin,
+      adminChecking,
       twoFactorPending,
       verifyLoginTwoFactor,
+      refreshAuthMe,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,
@@ -212,8 +244,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       isAuthInitializing,
+      isAdmin,
+      adminChecking,
       twoFactorPending,
       verifyLoginTwoFactor,
+      refreshAuthMe,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,

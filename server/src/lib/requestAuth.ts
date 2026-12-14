@@ -107,6 +107,12 @@ export async function attachVerifiedAuth(req: Request, res: Response, next: Next
     next();
     return;
   }
+  if (req.path === '/billing/sepay-webhook' && /^Apikey\s+/i.test(rawAuth)) {
+    req.verifiedUid = null;
+    req.verifiedEmail = null;
+    next();
+    return;
+  }
   const match = rawAuth.match(/^Bearer\s+(.+)$/i);
   if (!match) {
     res.status(401).json({ error: 'Invalid Authorization header format' });
@@ -120,6 +126,14 @@ export async function attachVerifiedAuth(req: Request, res: Response, next: Next
   req.verifiedUid = claims.uid;
   req.verifiedEmail = claims.email ?? null;
   req.ownerUid = claims.uid;
+  next();
+}
+
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  if (!req.verifiedUid) {
+    res.status(401).json({ error: 'UNAUTHORIZED' });
+    return;
+  }
   next();
 }
 

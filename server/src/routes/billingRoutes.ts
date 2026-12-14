@@ -2,13 +2,17 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { z } from 'zod';
 import { prisma, getVietnamToday } from '../lib/prisma';
 import { resolveOwnerUid } from '../lib/requestAuth';
+import { timingSafeStringEqual } from '../lib/security';
 import { assertReportExportAllowed, PlanGuardError } from '../middlewares/planGuard';
+import { recordSystemError } from '../services/errorLogService';
 import {
   confirmCheckoutOrder,
   createCheckoutOrder,
   getBillingSummary,
   listBillingHistory,
+  processSepayWebhook,
   resolveBillingUserId,
+  type SepayWebhookPayload,
 } from '../services/subscriptionService';
 
 export const billingRouter = Router();
@@ -110,6 +114,44 @@ billingRouter.get('/export-report', async (req: Request, res: Response, next: Ne
       res.status(err.status).json({ code: err.code, requiredPlan: err.requiredPlan, error: err.message });
       return;
     }
+    next(err);
+  }
+});
+
+// POST /api/billing/sepay-webhook — Production SePay bank transfer webhook with Apikey auth & idempotency
+billingRouter.post('/sepay-webhook', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const configuredKey = String(process.env.SEPAY_API_KEY || '').trim();
+    if (!configuredKey) {
+      res.status(503).json({ error: 'SEPAY_API_KEY_NOT_CONFIGURED' });
+      return;
+    }
+
+    const authHeader = String(req.headers.authorization || '').trim();
+    const match = authHeader.match(/^Apikey\s+(.+)$/i);
+    if (!match || !timingSafeStringEqual(match[1].trim(), configuredKey)) {
+      void recordSystemError({
+        source: 'SECURITY',
+        level: 'WARN',
+        message: 'SePay webhook rejected due to invalid Apikey',
+        route: req.originalUrl,
+      }).catch(() => {});
+      res.status(401).json({ error: 'INVALID_SEPAY_APIKEY' });
+      return;
+    }
+
+    const payload = (req.body ?? {}) as SepayWebhookPayload;
+    const outcome = await processSepayWebhook(payload);
+    if (!outcome.success && outcome.reason === 'ORDER_CODE_NOT_FOUND') {
+      void recordSystemError({
+        source: 'SERVER',
+        level: 'WARN',
+        message: `SePay transfer missing orderCode (ref=${payload.referenceCode || payload.id || 'N/A'}, amount=${payload.transferAmount || 0})`,
+        route: req.originalUrl,
+      }).catch(() => {});
+    }
+    res.json(outcome);
+  } catch (err) {
     next(err);
   }
 });

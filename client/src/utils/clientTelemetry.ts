@@ -1,21 +1,7 @@
 import { apiFetch } from '../lib/api';
-import { getActiveLanguage } from '../i18n/I18nContext';
 
 const SENT_SIGNATURES = new Map<string, number>();
 const DEDUP_WINDOW_MS = 5 * 60_000;
-
-function getDeviceSummary(): string {
-  if (typeof window === 'undefined') return 'Unknown';
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const ua = window.navigator.userAgent || '';
-  const platform = /iPhone|iPad|iPod/i.test(ua)
-    ? 'iPhone/iOS'
-    : /Android/i.test(ua)
-      ? 'Android'
-      : 'PC/Desktop';
-  return `${platform} (${w}x${h})`;
-}
 
 export function resolveCurrentPageContext(): string {
   if (typeof window === 'undefined') return 'Unknown';
@@ -35,17 +21,36 @@ function sendTelemetry(message: string, stack?: string): void {
   if (prev && now - prev < DEDUP_WINDOW_MS) return;
   SENT_SIGNATURES.set(sig, now);
 
-  void apiFetch('/api/support/telemetry', {
+  const route = typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}`.slice(0, 200) : '/';
+  void apiFetch('/api/system/client-error', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       message: cleanMsg,
-      stack: stack?.slice(0, 1100),
-      pageContext: resolveCurrentPageContext(),
-      deviceInfo: getDeviceSummary(),
-      language: getActiveLanguage(),
+      stackTrace: stack?.slice(0, 2000),
+      route,
+      level: 'ERROR',
     }),
   }).catch(() => {});
+
+  const sentryDsn = import.meta.env.VITE_SENTRY_DSN?.trim();
+  if (sentryDsn) {
+    try {
+      const parsed = new URL(sentryDsn);
+      const projectId = parsed.pathname.replace(/^\/+/, '');
+      const publicKey = parsed.username;
+      if (projectId && publicKey) {
+        const endpoint = `${parsed.protocol}//${parsed.host}/api/${projectId}/store/?sentry_version=7&sentry_key=${publicKey}`;
+        void fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: cleanMsg, level: 'error', platform: 'javascript', tags: { route } }),
+        }).catch(() => {});
+      }
+    } catch {
+      // ignore invalid DSN
+    }
+  }
 }
 
 /** Registers global runtime error & unhandled promise listeners with 5-minute deduplication. */

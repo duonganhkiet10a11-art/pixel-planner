@@ -60,11 +60,18 @@ const CalendarView = lazy(() => import('./CalendarView').then((m) => ({ default:
 const Settings = lazy(() => import('./Settings').then((m) => ({ default: m.Settings })));
 const VoiceLiveOverlay = lazy(() => import('../components/companion/VoiceLiveOverlay').then((m) => ({ default: m.VoiceLiveOverlay })));
 const BrainDumpModal = lazy(() => import('../components/dashboard/BrainDumpModal').then((m) => ({ default: m.BrainDumpModal })));
+const AdminOpsDashboard = lazy(() => import('../components/admin/AdminOpsDashboard').then((m) => ({ default: m.AdminOpsDashboard })));
 const VIEW_EASE = [0.22, 1, 0.36, 1] as const;
+
+function isAdminRouteUrl(): boolean {
+  if (typeof window === 'undefined') return false;
+  const p = window.location.pathname.replace(/\/+$/, '');
+  return p === '/admin' || new URLSearchParams(window.location.search).get('view') === 'admin';
+}
 
 export function Dashboard() {
   const { lang, t } = useTranslation();
-  const { user, isAuthInitializing } = useAuth();
+  const { user, isAuthInitializing, isAdmin, adminChecking } = useAuth();
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => getStoredSessionId());
   const { isConnected, tasks, importantTasks, settings, messages, highlightedTaskIds, setTasks, setSettings, setMessages, syncNow, highlightTasks } =
     useRealtimeSync({ activeSessionId });
@@ -78,6 +85,7 @@ export function Dashboard() {
   });
   const [activeTab, setActiveTab] = useState<DashboardTab>('today');
   const [desktopView, setDesktopView] = useState<DesktopWorkspaceView>('ai');
+  const [adminBadgeCount, setAdminBadgeCount] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [toolModalTab, setToolModalTab] = useState<DesktopToolModalTab>(null);
@@ -248,7 +256,54 @@ export function Dashboard() {
     void handleUpdateSettings({ theme: nextTheme });
   };
 
+  useEffect(() => {
+    if (isAuthInitializing || adminChecking) return;
+    if (user && isAdmin) {
+      if (isAdminRouteUrl()) {
+        setHasEnteredWorkspace(true);
+        setViewMode('workspace');
+        setActiveTab('admin');
+        setDesktopView('admin');
+      }
+      return;
+    }
+    setAdminBadgeCount(0);
+    if (isAdminRouteUrl() || activeTab === 'admin' || desktopView === 'admin') {
+      if (typeof window !== 'undefined') {
+        window.history.replaceState({}, '', '/?view=workspace');
+      }
+      setActiveTab('today');
+      setDesktopView('ai');
+      setMobileDockTab('ai');
+    }
+  }, [activeTab, adminChecking, desktopView, isAdmin, isAuthInitializing, user]);
+
+  useEffect(() => {
+    if (!user || !isAdmin || adminChecking) return;
+    let active = true;
+    void apiFetch('/api/admin/overview')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((ov: { pendingTransactions?: number; unresolvedErrors?: number } | null) => {
+        if (!active || !ov) return;
+        setAdminBadgeCount((ov.pendingTransactions ?? 0) + (ov.unresolvedErrors ?? 0));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [adminChecking, isAdmin, user]);
+
   const handleDesktopRailView = (view: DesktopWorkspaceView) => {
+    if (view === 'admin') {
+      if (!user || !isAdmin) return;
+      setDesktopView('admin');
+      setActiveTab('admin');
+      if (typeof window !== 'undefined') window.history.replaceState({}, '', '/?view=admin');
+      return;
+    }
+    if (isAdminRouteUrl() && typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/?view=workspace');
+    }
     setDesktopView(view);
     if (view === 'calendar') setActiveTab('calendar');
     else if (view === 'settings') {
@@ -261,6 +316,15 @@ export function Dashboard() {
   };
 
   const handleHeaderTabChange = (tab: DashboardTab) => {
+    if (tab === 'admin') {
+      if (!user || !isAdmin) return;
+      setActiveTab('admin');
+      setDesktopView('admin');
+      return;
+    }
+    if (isAdminRouteUrl() && typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/?view=workspace');
+    }
     setActiveTab(tab);
     if (tab === 'settings') { setMobileDockTab('settings'); setDesktopView('settings'); }
     else if (tab === 'calendar') { setMobileDockTab('schedule'); setDesktopView('calendar'); }
@@ -268,6 +332,9 @@ export function Dashboard() {
   };
 
   const handleDockSelect = (dock: MobileDockTab) => {
+    if (isAdminRouteUrl() && typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/?view=workspace');
+    }
     setMobileDockTab(dock);
     setActiveTab(dock === 'settings' ? 'settings' : 'today');
     if (dock === 'ai') setDesktopView('ai');
@@ -289,6 +356,16 @@ export function Dashboard() {
   };
 
   const handleMobileDrawerNavigate = (dest: MobileDrawerDestination) => {
+    if (dest === 'admin') {
+      if (!user || !isAdmin) return;
+      setActiveTab('admin');
+      setDesktopView('admin');
+      if (typeof window !== 'undefined') window.history.replaceState({}, '', '/?view=admin');
+      return;
+    }
+    if (isAdminRouteUrl() && typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/?view=workspace');
+    }
     if (dest === 'calendar') { setActiveTab('calendar'); setMobileDockTab('schedule'); setDesktopView('calendar'); }
     else if (dest === 'settings') { setActiveTab('settings'); setMobileDockTab('settings'); setDesktopView('settings'); }
     else { setActiveTab('today'); setMobileDockTab(dest); setDesktopView(dest === 'ai' ? 'ai' : 'today'); }
@@ -330,7 +407,7 @@ export function Dashboard() {
   const isNightShift = isCrossMidnightShift(activeSettings.workStartHour, activeSettings.workEndHour);
   const showDesktopChat = activeTab === 'today' && desktopView === 'ai';
   const showDesktopTasks = activeTab === 'today' && desktopView === 'today';
-  const mobileDrawerDest: MobileDrawerDestination = activeTab === 'calendar' ? 'calendar' : activeTab === 'settings' ? 'settings' : mobileDockTab === 'ai' ? 'ai' : 'schedule';
+  const mobileDrawerDest: MobileDrawerDestination = activeTab === 'admin' ? 'admin' : activeTab === 'calendar' ? 'calendar' : activeTab === 'settings' ? 'settings' : mobileDockTab === 'ai' ? 'ai' : 'schedule';
 
   const openSettingsTab = (tab: SettingsTabId) => {
     setSettingsTabRequest((prev) => ({ tab, seq: prev.seq + 1 }));
@@ -405,6 +482,8 @@ export function Dashboard() {
           activeTool={toolModalTab}
           sidebarOpen={sidebarOpen}
           currentPlan={currentPlan}
+          isAdmin={Boolean(user && isAdmin)}
+          adminBadgeCount={adminBadgeCount}
           onOpenPlanUpgrade={openUpgradeModal}
           onSelectView={(view) => {
             if (view !== 'ai') setSidebarOpen(false);
@@ -592,6 +671,23 @@ export function Dashboard() {
                 </Suspense>
               </main>
             )}
+
+            {activeTab === 'admin' && user && isAdmin && (
+              <main className="animate-fade-slide-in mobile-scroll-touch min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-2 custom-scrollbar">
+                <Suspense fallback={null}>
+                  <AdminOpsDashboard
+                    adminEmail={user.email || ''}
+                    onBadgeCountChange={setAdminBadgeCount}
+                    onUnauthorized={() => {
+                      if (typeof window !== 'undefined') window.history.replaceState({}, '', '/?view=workspace');
+                      setActiveTab('today');
+                      setDesktopView('ai');
+                      setMobileDockTab('ai');
+                    }}
+                  />
+                </Suspense>
+              </main>
+            )}
           </div>
         </div>
       </div>
@@ -613,6 +709,8 @@ export function Dashboard() {
         sessions={chatSessions.sessions}
         activeSessionId={activeSessionId}
         pendingCount={pendingCount}
+        isAdmin={Boolean(user && isAdmin)}
+        adminBadgeCount={adminBadgeCount}
         onClose={() => setMobileDrawerOpen(false)}
         onNavigate={handleMobileDrawerNavigate}
         onOpenBrainDump={() => setBrainDumpOpen(true)}

@@ -212,18 +212,43 @@ model User {
 }
 
 model BillingTransaction {
-  id            String    @id @default(uuid())
-  orderCode     String    @unique
-  userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan          String
-  billingCycle  String
-  amountVnd     Int
-  paymentMethod String
-  status        String    @default("PENDING")
-  paidAt        DateTime?
-  expiresAt     DateTime?
-  createdAt     DateTime  @default(now())
+  id                String    @id @default(uuid())
+  orderCode         String    @unique
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan              String
+  billingCycle      String
+  amountVnd         Int
+  paymentMethod     String
+  status            String    @default("PENDING")
+  gatewayReference  String?   @unique
+  rawWebhookPayload Json?
+  activatedBy       String?
+  adminNote         String?
+  timelineEvents    Json?
+  paidAt            DateTime?
+  expiresAt         DateTime?
+  createdAt         DateTime  @default(now())
 
   @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model SystemErrorLog {
+  id              String   @id @default(uuid())
+  fingerprint     String   @unique
+  source          String
+  level           String   @default("ERROR")
+  message         String
+  stackTrace      String?
+  route           String?
+  userId          String?
+  userEmail       String?
+  occurrenceCount Int      @default(1)
+  resolved        Boolean  @default(false)
+  lastSeenAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  @@index([resolved, lastSeenAt])
+  @@index([source, resolved])
 }
