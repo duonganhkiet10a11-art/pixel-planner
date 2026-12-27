@@ -578,6 +578,26 @@ export function useAgentExecution({
               ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
             }),
           });
+          if (res.status === 403 && activeSessionId) {
+            const errClone = await res.clone().json().catch(() => ({})) as { error?: string; code?: string };
+            if (/own this chat session/i.test(String(errClone?.error || '')) || errClone?.code === 'ERR_SESSION_FORBIDDEN') {
+              try { window.localStorage.removeItem('pp_active_session_v3_2'); } catch { /* ignore */ }
+              res = await apiFetch('/api/ai/chat/stream', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: timeoutCtrl.signal,
+                body: JSON.stringify({
+                  message, requestId: `${requestId}-r`,
+                  regenerate: opts?.regenerate,
+                  attachmentContext, attachmentMeta, ...pickAiProfile(activeSettings),
+                  language: activeLang,
+                  voiceMode: Boolean(opts?.voiceMode),
+                  streamSteps: true,
+                  reasoningMode,
+                  ...(isAuthenticated ? {} : { guestTurnsCount: countGuestUserTurns(preSendMessages) }),
+                  ...(includeTasks ? { tasksSnapshot: activeTasks.filter((t) => t.dueDate <= today).slice(0, 30) } : {}),
+                }),
+              });
+            }
+          }
         } catch (err) {
           window.clearTimeout(timeoutTimer);
           signal.removeEventListener('abort', onParentAbort);

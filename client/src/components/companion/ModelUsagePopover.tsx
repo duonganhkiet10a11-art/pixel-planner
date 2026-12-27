@@ -162,15 +162,15 @@ export function ModelUsagePopover({
         onClick={handleTogglePopover}
         className={
           embedded
-            ? 'inline-flex h-7 max-w-[168px] cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] active:scale-[0.985] disabled:opacity-45 sm:max-w-none'
-            : 'inline-flex h-9 max-w-[168px] cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[#C85A28]/55 active:scale-[0.985] disabled:opacity-45 sm:max-w-none'
+            ? 'inline-flex h-7 max-w-[116px] cursor-pointer items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] active:scale-[0.985] disabled:opacity-45 sm:max-w-none sm:px-2'
+            : 'inline-flex h-9 max-w-[116px] cursor-pointer items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[#C85A28]/55 active:scale-[0.985] disabled:opacity-45 sm:max-w-none sm:gap-1.5 sm:px-2.5'
         }
       >
         <Cpu className="h-3.5 w-3.5 shrink-0 text-[#C85A28]" strokeWidth={1.75} />
         <span className="hidden truncate sm:inline">{activeSpec?.name || 'Pixel Standard'}</span>
-        <span className="truncate sm:hidden">{activeSpec?.shortName || 'Standard'}</span>
+        <span className="hidden truncate min-[430px]:inline sm:hidden">{activeSpec?.shortName || 'Standard'}</span>
         <span className="rounded-md bg-[#C85A28]/12 px-1.5 py-0.5 text-[9.5px] font-bold text-[#C85A28]">
-          {activeSpec?.levelLabel || 'Medium'}
+          {activeSpec?.levelLabel === 'Medium' ? 'Med' : activeSpec?.levelLabel || 'Med'}
         </span>
         <ChevronDown
           className={`h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}

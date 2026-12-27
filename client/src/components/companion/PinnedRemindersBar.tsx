@@ -9,6 +9,18 @@ interface PinnedRemindersBarProps {
   onConvertToTask?: (item: PinnedMessageItem) => void;
 }
 
+function stripMarkdownInline(raw: string): string {
+  return raw
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[*_`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Collapsible top bar showing pinned reminder messages with jump, task-create, and unpin actions.
  */
@@ -47,7 +59,7 @@ export function PinnedRemindersBar({
           </span>
           {!expanded && (
             <span className="min-w-0 truncate text-[11px] text-[#6E655F] dark:text-[#A79B90]">
-              · {latest.content.replace(/\s+/g, ' ').trim()}
+              · {stripMarkdownInline(latest.content)}
             </span>
           )}
         </button>

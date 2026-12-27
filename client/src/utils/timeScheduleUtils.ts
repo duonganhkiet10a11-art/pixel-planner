@@ -145,7 +145,8 @@ export function buildTimelineHourSlots(workStartHour = '09:00', workEndHour = '1
 export function getGoldenHourRange(
   energyPeak: EnergyPeak,
   workStartHour = '09:00',
-  workEndHour = '18:00'
+  workEndHour = '18:00',
+  lang: 'vi' | 'en' | 'ja' = 'vi'
 ): {
   start: number;
   end: number;
@@ -153,15 +154,46 @@ export function getGoldenHourRange(
 } {
   const cross = isCrossMidnightShift(workStartHour, workEndHour);
   if (cross && energyPeak === 'NIGHT_OWL') {
-    return { start: 22 * 60, end: 26 * 60, label: 'Giờ vàng Ca Đêm (22:00–02:00)' };
+    return {
+      start: 22 * 60,
+      end: 26 * 60,
+      label: lang === 'ja' ? '夜勤ピーク (22:00–02:00)' : lang === 'en' ? 'Night Peak (22:00–02:00)' : 'Giờ vàng Ca Đêm (22:00–02:00)',
+    };
   }
-  if (energyPeak === 'AFTERNOON') return { start: 13 * 60, end: 17 * 60, label: 'Giờ vàng Chiều (13:00–17:00)' };
-  if (energyPeak === 'EVENING') return { start: 18 * 60, end: 21 * 60 + 30, label: 'Giờ vàng Tối (18:00–21:30)' };
-  if (energyPeak === 'NIGHT_OWL') return { start: 20 * 60, end: 23 * 60, label: 'Giờ vàng Đêm (20:00–23:00)' };
-  return { start: 8 * 60, end: 11 * 60 + 30, label: 'Giờ vàng Sáng (08:00–11:30)' };
+  if (energyPeak === 'AFTERNOON') {
+    return {
+      start: 13 * 60,
+      end: 17 * 60,
+      label: lang === 'ja' ? '午後のピーク (13:00–17:00)' : lang === 'en' ? 'Afternoon Peak (13:00–17:00)' : 'Giờ vàng Chiều (13:00–17:00)',
+    };
+  }
+  if (energyPeak === 'EVENING') {
+    return {
+      start: 18 * 60,
+      end: 21 * 60 + 30,
+      label: lang === 'ja' ? '夕方のピーク (18:00–21:30)' : lang === 'en' ? 'Evening Peak (18:00–21:30)' : 'Giờ vàng Tối (18:00–21:30)',
+    };
+  }
+  if (energyPeak === 'NIGHT_OWL') {
+    return {
+      start: 20 * 60,
+      end: 23 * 60,
+      label: lang === 'ja' ? '夜のピーク (20:00–23:00)' : lang === 'en' ? 'Late Peak (20:00–23:00)' : 'Giờ vàng Đêm (20:00–23:00)',
+    };
+  }
+  return {
+    start: 8 * 60,
+    end: 11 * 60 + 30,
+    label: lang === 'ja' ? '朝のピーク (08:00–11:30)' : lang === 'en' ? 'Morning Peak (08:00–11:30)' : 'Giờ vàng Sáng (08:00–11:30)',
+  };
 }
 
-export function parseRestWindows(note?: string | null, workStartHour = '09:00', workEndHour = '18:00'): RestWindow[] {
+export function parseRestWindows(
+  note?: string | null,
+  workStartHour = '09:00',
+  workEndHour = '18:00',
+  lang: 'vi' | 'en' | 'ja' = 'vi'
+): RestWindow[] {
   const windows: RestWindow[] = [];
   const cross = isCrossMidnightShift(workStartHour, workEndHour);
   const startMin = parseMinutes(workStartHour) ?? 540;
@@ -173,7 +205,8 @@ export function parseRestWindows(note?: string | null, workStartHour = '09:00', 
       if (cross && start < startMin) start += 1440;
       if (cross && end < start) end += 1440;
       if (end > start && start >= 0 && end <= 48 * 60) {
-        windows.push({ start, end, label: `Khung nghỉ (${formatMinutes(start)}–${formatMinutes(end)})` });
+        const prefix = lang === 'ja' ? '休憩' : lang === 'en' ? 'Break' : 'Khung nghỉ';
+        windows.push({ start, end, label: `${prefix} (${formatMinutes(start)}–${formatMinutes(end)})` });
       }
     }
     const cutoffRe = /(?:sau|từ)\s+(\d{1,2})\s*[hg:]\s*(\d{2})?\s*(?:trở đi|không|ngừng|nghỉ|hạn chế)/i;
@@ -182,15 +215,24 @@ export function parseRestWindows(note?: string | null, workStartHour = '09:00', 
       let start = Number(cut[1]) * 60 + Number(cut[2] ?? 0);
       if (cross && start < startMin) start += 1440;
       if (start >= 0 && start < 48 * 60) {
-        windows.push({ start, end: cross ? startMin + 1440 : 24 * 60, label: `Nghỉ sau ${formatMinutes(start)}` });
+        const prefix = lang === 'ja' ? '以降休憩' : lang === 'en' ? 'Rest after' : 'Nghỉ sau';
+        windows.push({ start, end: cross ? startMin + 1440 : 24 * 60, label: `${prefix} ${formatMinutes(start)}` });
       }
     }
   }
   if (windows.length === 0) {
     if (cross) {
-      windows.push({ start: 24 * 60, end: 24 * 60 + 45, label: 'Nghỉ giữa ca 00:00 – 00:45' });
+      windows.push({
+        start: 24 * 60,
+        end: 24 * 60 + 45,
+        label: lang === 'ja' ? 'シフト休憩 00:00 – 00:45' : lang === 'en' ? 'Mid-shift break 00:00 – 00:45' : 'Nghỉ giữa ca 00:00 – 00:45',
+      });
     } else {
-      windows.push({ start: 12 * 60, end: 13 * 60 + 30, label: 'Nghỉ trưa 12:00 – 13:30' });
+      windows.push({
+        start: 12 * 60,
+        end: 13 * 60 + 30,
+        label: lang === 'ja' ? '昼休憩 12:00 – 13:30' : lang === 'en' ? 'Lunch break 12:00 – 13:30' : 'Nghỉ trưa 12:00 – 13:30',
+      });
     }
   }
   return windows;

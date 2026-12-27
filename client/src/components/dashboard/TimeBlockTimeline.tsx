@@ -31,26 +31,22 @@ interface TimeBlockTimelineProps {
   onRescheduleTask?: (task: Task, nextDueTime: string, nextDurationMin: number) => void;
 }
 
-const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string; label: string }> = {
+const CATEGORY_STYLES: Record<TaskCategory, { card: string; badge: string }> = {
   WORK: {
     card: 'border-sky-300/60 bg-sky-500/10',
-    badge: 'bg-[var(--bg-surface)]/90 text-sky-700',
-    label: 'Dự án',
+    badge: 'bg-[var(--bg-surface)]/90 text-sky-700 dark:text-sky-300',
   },
   STUDY: {
     card: 'border-[#D96B38]/35 bg-[#D96B38]/10',
     badge: 'bg-[var(--bg-surface)]/90 text-[#D96B38]',
-    label: 'Học tập',
   },
   HEALTH: {
     card: 'border-emerald-300/60 bg-emerald-500/10',
-    badge: 'bg-[var(--bg-surface)]/90 text-emerald-700',
-    label: 'Sức khỏe',
+    badge: 'bg-[var(--bg-surface)]/90 text-emerald-700 dark:text-emerald-300',
   },
   PERSONAL: {
     card: 'border-rose-300/60 bg-rose-500/10',
-    badge: 'bg-[var(--bg-surface)]/90 text-rose-700',
-    label: 'Cá nhân',
+    badge: 'bg-[var(--bg-surface)]/90 text-rose-700 dark:text-rose-300',
   },
 };
 
@@ -65,6 +61,43 @@ const fmtDurShort = (durMin: number) => {
   return `${h}h`;
 };
 
+function findNearestFreeSlot(
+  targetTask: Task,
+  allTasks: Task[],
+  restWindows: Array<{ start: number; end: number }>,
+  workStartHour: string,
+  workEndHour: string,
+  defaultDur: number
+): string {
+  const cross = isCrossMidnightShift(workStartHour, workEndHour);
+  const startMin = parseMinutes(workStartHour) ?? 540;
+  const rawEnd = parseMinutes(workEndHour) ?? 1080;
+  const endMin = cross ? rawEnd + 1440 : Math.max(startMin + 60, rawEnd);
+  const taskDur = parseTaskDurationMinutes(targetTask, defaultDur);
+  const currentStart = toShiftRelativeMinutes(targetTask.dueTime, workStartHour, workEndHour) ?? startMin;
+
+  const occupied: Array<[number, number]> = [
+    ...restWindows.map((rw): [number, number] => [rw.start, rw.end]),
+    ...allTasks
+      .filter((tk) => tk.id !== targetTask.id && !tk.isCompleted && parseMinutes(tk.dueTime) !== null)
+      .map((tk): [number, number] => {
+        const s = toShiftRelativeMinutes(tk.dueTime, workStartHour, workEndHour) ?? 0;
+        const d = parseTaskDurationMinutes(tk, defaultDur);
+        return [s, s + d];
+      }),
+  ];
+
+  const isFree = (pos: number) => !occupied.some(([s, e]) => pos < e && pos + taskDur > s);
+
+  for (let candidate = currentStart + 15; candidate + taskDur <= Math.max(endMin, 23 * 60 + 45); candidate += 15) {
+    if (isFree(candidate)) return formatMinutes(candidate);
+  }
+  for (let candidate = startMin; candidate + taskDur <= currentStart; candidate += 15) {
+    if (isFree(candidate)) return formatMinutes(candidate);
+  }
+  return formatMinutes(currentStart + taskDur + 10);
+}
+
 export function TimeBlockTimeline({
   tasks,
   energyPeak,
@@ -77,12 +110,12 @@ export function TimeBlockTimeline({
   onFocusTask,
   onRescheduleTask,
 }: TimeBlockTimelineProps) {
-  const { t, fmt } = useTranslation();
+  const { lang, t, fmt } = useTranslation();
   const [unscheduledOpen, setUnscheduledOpen] = useState(false);
   const crossMidnight = isCrossMidnightShift(workStartHour, workEndHour);
   const hourSlots = buildTimelineHourSlots(workStartHour, workEndHour);
-  const golden = getGoldenHourRange(energyPeak, workStartHour, workEndHour);
-  const restWindows = parseRestWindows(dailyBriefingNote, workStartHour, workEndHour);
+  const golden = getGoldenHourRange(energyPeak, workStartHour, workEndHour, lang);
+  const restWindows = parseRestWindows(dailyBriefingNote, workStartHour, workEndHour, lang);
   const { focus } = getCadenceMinutes(breakPreference);
   const conflicts = detectTimeConflicts(tasks, Math.min(focus, 30), workStartHour, workEndHour);
   const unscheduled = tasks.filter((tk) => parseMinutes(tk.dueTime) === null);
@@ -95,6 +128,17 @@ export function TimeBlockTimeline({
       onRescheduleTask?.(task, nextDueTime, nextDurationMin);
     },
   });
+
+  const eveningDividerLabel =
+    lang === 'ja' ? '夜間 (18:00 – 23:00)' : lang === 'en' ? 'Evening (18:00 – 23:00)' : 'Ca Tối (18:00 – 23:00)';
+  const dragTitle =
+    lang === 'ja' ? 'ドラッグして時間を変更' : lang === 'en' ? 'Drag to move time slot' : 'Kéo để đổi khung giờ';
+  const resizeTitle =
+    lang === 'ja' ? '下端をドラッグして所要時間を変更' : lang === 'en' ? 'Drag bottom edge to resize (15m step)' : 'Kéo mép dưới để đổi thời lượng (bước 15 phút)';
+  const completeAria = (title: string) =>
+    lang === 'ja' ? `${title} を完了` : lang === 'en' ? `Complete ${title}` : `Hoàn thành ${title}`;
+  const resolveConflictTitle =
+    lang === 'ja' ? '空き時間に自動移動' : lang === 'en' ? 'Tap to move to nearest free slot' : 'Bấm để dời nhanh sang khung giờ trống gần nhất';
 
   return (
     <div className="space-y-3" data-testid="timeblock-timeline">
@@ -160,7 +204,7 @@ export function TimeBlockTimeline({
               {!crossMidnight && slot.hour === 18 && (
                 <div className="flex items-center gap-2 border-y border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   <MoonStar className="h-3 w-3 text-[#C85A28]" strokeWidth={1.75} />
-                  <span>Ca Tối (18:00 – 23:00)</span>
+                  <span>{eveningDividerLabel}</span>
                 </div>
               )}
 
@@ -186,7 +230,7 @@ export function TimeBlockTimeline({
                   )}
                 </div>
 
-                <div className="min-w-0 flex-1 space-y-2">
+                <div className="min-w-0 flex-1 space-y-2.5">
                   {slot.hour === hourSlots[0]?.hour && !slot.isNextDay && hourTasks.length === 0 && (
                     <div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)]">
                       <span>{crossMidnight ? t.workspace.schedule.nightWarmup : t.workspace.schedule.dayWarmup}</span>
@@ -201,7 +245,7 @@ export function TimeBlockTimeline({
                   {isGolden && slotStart === firstGoldenOffset && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/12 px-3 py-2 text-xs text-[var(--text-primary)]">
                       <div className="space-y-0.5">
-                        <div className="inline-flex items-center gap-1.5 font-semibold text-amber-600">
+                        <div className="inline-flex items-center gap-1.5 font-semibold text-amber-600 dark:text-amber-400">
                           <Sun className="h-3.5 w-3.5" />
                           <span>{golden.label}</span>
                         </div>
@@ -250,11 +294,8 @@ export function TimeBlockTimeline({
                           key={task.id}
                           data-task-id={task.id}
                           data-testid={`timeline-task-${task.id}`}
-                          onPointerDown={(e) => {
-                            if (onRescheduleTask) startTaskPointerDown(e, task, 'move', false);
-                          }}
-                          className={`group relative flex flex-col justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-2xs transition-opacity sm:flex-row sm:items-center ${
-                            isDraggingThis && dragState?.mode === 'move' ? 'opacity-40' : ''
+                          className={`group relative z-0 flex flex-col justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-2xs transition-[opacity,border-color,box-shadow] hover:z-20 focus-within:z-20 sm:flex-row sm:items-center ${
+                            isDraggingThis && dragState?.mode === 'move' ? 'z-30 opacity-40' : ''
                           } ${
                             hasConflict
                               ? 'border-amber-400 bg-amber-500/15'
@@ -267,55 +308,85 @@ export function TimeBlockTimeline({
                             {onRescheduleTask && (
                               <span
                                 data-drag-handle="true"
-                                title="Kéo để đổi khung giờ"
+                                title={dragTitle}
+                                aria-label={dragTitle}
                                 onPointerDown={(e) => {
                                   e.stopPropagation();
                                   startTaskPointerDown(e, task, 'move', true);
                                 }}
-                                className="flex h-7 w-5 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[#C85A28] active:cursor-grabbing"
+                                className="flex h-8 w-6 shrink-0 touch-none cursor-grab items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-surface)]/70 hover:text-[#C85A28] active:cursor-grabbing"
                               >
                                 <GripVertical className="h-4 w-4" strokeWidth={1.75} />
                               </span>
                             )}
-                            <AnimatedCheckbox
-                              checked={task.isCompleted}
-                              label={`Hoàn thành ${task.title}`}
-                              onChange={() => onToggle(task)}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (shouldSuppressClick()) return;
-                                onEdit(task);
-                              }}
-                              className="min-w-0 flex-1 cursor-pointer text-left"
+                            <div
+                              data-no-drag="true"
+                              onClick={(e) => e.stopPropagation()}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              className="shrink-0"
                             >
-                              <div className="font-mono-num text-[11px] font-medium text-[var(--text-muted)]">
-                                {fmtRange(task.dueTime ?? '09:00', durMin)}
-                              </div>
-                              <div className={`min-w-0 flex-1 break-words line-clamp-2 pr-2 text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
-                                {task.title}
-                              </div>
+                              <AnimatedCheckbox
+                                checked={task.isCompleted}
+                                label={completeAria(task.title)}
+                                onChange={() => onToggle(task)}
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                data-no-drag="true"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (shouldSuppressClick()) return;
+                                  onEdit(task);
+                                }}
+                                className="block w-full min-w-0 cursor-pointer text-left"
+                              >
+                                <div className="font-mono-num text-[11px] font-medium text-[var(--text-muted)]">
+                                  {fmtRange(task.dueTime ?? '09:00', durMin)}
+                                </div>
+                                <div className={`min-w-0 flex-1 break-words line-clamp-2 pr-2 text-xs font-bold sm:text-sm ${task.isCompleted ? 'line-through text-[var(--text-muted)]' : 'text-[var(--text-primary)]'}`}>
+                                  {task.title}
+                                </div>
+                              </button>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5" data-testid="task-meta">
-                                {[
-                                  hasConflict && (
-                                    <span key="conflict" className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                      <AlertTriangle className="h-2.5 w-2.5" /> {t.workspace.schedule.conflictBadge}
-                                    </span>
-                                  ),
-                                  task.priority === 'HIGH' && (
-                                    <span key="high" className="rounded-full bg-[var(--bg-surface)]/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
-                                      {t.workspace.schedule.importantBadge}
-                                    </span>
-                                  ),
-                                  <span key="cat" className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
-                                    {t.common.categories[task.category]}
-                                  </span>,
-                                ]
-                                  .filter(Boolean)
-                                  .slice(0, 2)}
+                                {hasConflict && (
+                                  <button
+                                    type="button"
+                                    data-no-drag="true"
+                                    data-attr="timeline-resolve-conflict"
+                                    title={resolveConflictTitle}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (!onRescheduleTask) return;
+                                      const freeSlot = findNearestFreeSlot(
+                                        task,
+                                        tasks,
+                                        restWindows,
+                                        workStartHour,
+                                        workEndHour,
+                                        focus
+                                      );
+                                      onRescheduleTask(task, freeSlot, durMin);
+                                    }}
+                                    className="inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-amber-400/70 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-800 transition-colors hover:bg-amber-500/35 dark:text-amber-300"
+                                  >
+                                    <AlertTriangle className="h-2.5 w-2.5 shrink-0" />
+                                    <span>{t.workspace.schedule.conflictBadge}</span>
+                                  </button>
+                                )}
+                                {task.priority === 'HIGH' && (
+                                  <span className="rounded-full bg-[var(--bg-surface)]/90 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
+                                    {t.workspace.schedule.importantBadge}
+                                  </span>
+                                )}
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
+                                  {t.common.categories[task.category]}
+                                </span>
                               </div>
-                            </button>
+                            </div>
                           </div>
 
                           {!task.isCompleted && (
@@ -328,7 +399,11 @@ export function TimeBlockTimeline({
                                 type="button"
                                 data-no-drag="true"
                                 data-attr="timeline-focus-start"
-                                onClick={() => onFocusTask(task)}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onFocusTask(task);
+                                }}
                                 className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl bg-[var(--accent-primary)] px-3 text-xs font-semibold text-[var(--accent-contrast)] shadow-2xs transition-colors hover:bg-[var(--accent-hover)]"
                               >
                                 <Play className="h-3 w-3 fill-current" />
@@ -340,14 +415,14 @@ export function TimeBlockTimeline({
                           {onRescheduleTask && !task.isCompleted && (
                             <div
                               data-resize-handle="true"
-                              title="Kéo mép dưới để đổi thời lượng (bước 15 phút)"
+                              title={resizeTitle}
                               onPointerDown={(e) => {
                                 e.stopPropagation();
                                 startTaskPointerDown(e, task, 'resize', true);
                               }}
-                              className="absolute inset-x-3 bottom-0 z-10 flex h-3 touch-none cursor-ns-resize items-center justify-center opacity-0 transition-opacity group-hover:opacity-100"
+                              className="absolute inset-x-4 bottom-0 z-10 flex h-[6px] touch-none cursor-ns-resize items-end justify-center opacity-0 transition-opacity group-hover:opacity-100"
                             >
-                              <span className="h-1 w-10 rounded-full bg-[#C85A28]/80" />
+                              <span className="mb-0.5 h-[3px] w-10 rounded-full bg-[#C85A28]/80" />
                             </div>
                           )}
                         </div>

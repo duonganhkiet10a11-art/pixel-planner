@@ -580,7 +580,7 @@ export function CompanionChatCard({
             <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} onViewSchedule={onViewSchedule} />
 
             {showChips ? (
-              <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5" aria-label={cCopy.chipsAria}>
+              <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5 lg:flex-wrap lg:overflow-x-visible" aria-label={cCopy.chipsAria}>
                 {professionMeta.promptChips.map((chip) => (
                   <button
                     key={chip}

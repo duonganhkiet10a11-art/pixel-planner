@@ -184,11 +184,18 @@ export function readStoredTheme(): PastelTheme {
 
 export function applyThemeToDocument(theme: PastelTheme, broadcast = true): void {
   const def = PASTEL_THEMES[theme] ?? PASTEL_THEMES.PASTEL_CREAM;
+  const isDark = def.id === 'OBSIDIAN_DARK';
   const root = document.documentElement;
   root.setAttribute('data-theme', def.id);
+  root.classList.toggle('dark', isDark);
+  root.style.colorScheme = isDark ? 'dark' : 'light';
   for (const [k, v] of Object.entries(def.vars)) {
     root.style.setProperty(k, v);
   }
+  root.style.setProperty('--bg-mesh-1', isDark ? 'rgba(240, 138, 93, 0.10)' : 'rgba(247, 206, 182, 0.24)');
+  root.style.setProperty('--bg-mesh-2', isDark ? 'rgba(90, 70, 55, 0.18)' : 'rgba(242, 224, 204, 0.30)');
+  root.style.setProperty('--surface-glass', isDark ? 'rgba(29, 25, 22, 0.88)' : 'rgba(255, 255, 255, 0.90)');
+  root.style.setProperty('--surface-glass-strong', isDark ? 'rgba(37, 32, 28, 0.96)' : 'rgba(255, 255, 255, 0.96)');
 
   let metaTag = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!metaTag) {
@@ -200,8 +207,8 @@ export function applyThemeToDocument(theme: PastelTheme, broadcast = true): void
 
   if (typeof window !== 'undefined') {
     window.localStorage.setItem(THEME_STORAGE_KEY, def.id);
-    const desktop = (window as unknown as { pixelDesktop?: { setTitlebarTheme?: (isDark: boolean) => void } }).pixelDesktop;
-    desktop?.setTitlebarTheme?.(def.id === 'OBSIDIAN_DARK');
+    const desktop = (window as unknown as { pixelDesktop?: { setTitlebarTheme?: (dark: boolean) => void } }).pixelDesktop;
+    desktop?.setTitlebarTheme?.(isDark);
     if (broadcast) {
       window.dispatchEvent(new CustomEvent('pp:theme-change', { detail: { theme: def.id } }));
     }

@@ -21,7 +21,7 @@ interface UseTimelineDragDropOptions {
 }
 
 const TOUCH_HOLD_MS = 180;
-const MOVE_THRESHOLD_PX = 5;
+const MOVE_THRESHOLD_PX = 8;
 const TOUCH_SCROLL_CANCEL_PX = 8;
 
 function resolveHoveredSlotOffset(clientY: number): { slotOffset: number; quarterMin: number } | null {
@@ -102,7 +102,7 @@ export function useTimelineDragDrop({
           }
           return;
         }
-        const threshold = p.fromHandle ? 3 : MOVE_THRESHOLD_PX;
+        const threshold = p.fromHandle ? 6 : MOVE_THRESHOLD_PX;
         if (dist < threshold) return;
         p.activated = true;
       }
@@ -173,7 +173,7 @@ export function useTimelineDragDrop({
     (e: React.PointerEvent, task: Task, mode: 'move' | 'resize' = 'move', fromHandle = false) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       const targetEl = e.target as HTMLElement | null;
-      if (!fromHandle && mode === 'move' && targetEl?.closest('button[data-no-drag="true"], input, [role="checkbox"]')) {
+      if (!fromHandle && mode === 'move' && targetEl?.closest('button, a, input, [role="checkbox"], [data-no-drag="true"]')) {
         return;
       }
 

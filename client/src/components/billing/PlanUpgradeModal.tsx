@@ -239,7 +239,7 @@ export function PlanUpgradeModal({
             onClick={(e) => e.stopPropagation()}
             className="custom-scrollbar max-h-[92dvh] w-full max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto rounded-3xl border border-[#E6DDD0] bg-[#FAF7F2] p-4 text-[#1C1917] shadow-2xl dark:border-[#2E2924] dark:bg-[#141210] dark:text-[#FAF7F2] sm:max-w-4xl sm:p-6"
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-2 flex items-start justify-between gap-3 border-b border-[#E6DDD0]/60 bg-[#FAF7F2]/95 px-4 pb-3 pt-4 backdrop-blur-md dark:border-[#2E2924]/70 dark:bg-[#141210]/95 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#C85A28]">
                   {copy.modal.eyebrow}

@@ -109,7 +109,7 @@ function readInitialMode(): ReasoningModeId {
 }
 
 export function useBilling(authScopeKey: string) {
-  const { accountPlan, updateAccountPlan, refreshAuthMe } = useAuth();
+  const { user, accountPlan, updateAccountPlan, refreshAuthMe } = useAuth();
   const [summary, setSummary] = useState<BillingSummary | null>(() => readCachedBillingSummary(authScopeKey));
   const [aiUsage, setAiUsage] = useState<AiUsageSnapshot>(() => {
     const cached = readCachedBillingSummary(authScopeKey);
@@ -300,6 +300,18 @@ export function useBilling(authScopeKey: string) {
   }, [commitBillingSummary, refreshAuthMe, refreshBilling]);
 
   const loadHistory = useCallback(async () => {
+    if (!user) {
+      setUpgradeModalOpen(false);
+      window.dispatchEvent(
+        new CustomEvent('pp:open-auth-modal', {
+          detail: {
+            reason:
+              'Đăng nhập tài khoản Pixel Planner để xem toàn bộ lịch sử thanh toán và hóa đơn điện tử của bạn.',
+          },
+        })
+      );
+      return;
+    }
     const res = await apiFetch('/api/billing/history');
     if (res.status === 401) {
       setUpgradeModalOpen(false);
@@ -318,7 +330,7 @@ export function useBilling(authScopeKey: string) {
       setTransactions(data.transactions ?? []);
     }
     setHistoryOpen(true);
-  }, []);
+  }, [user]);
 
   const inspectTransactionReceipt = useCallback((tx: BillingTransactionItem) => {
     const planLabel = tx.plan === 'ULTRA_PRO' ? 'Ultra Pro' : tx.plan === 'PRO' ? 'Pro' : 'Free';

@@ -16,6 +16,7 @@ interface DesktopQcBridge {
 interface QuickCaptureModalProps {
   open: boolean;
   standalone?: boolean;
+  isAuthenticated?: boolean;
   existingTasks?: Task[];
   settings: UserSetting;
   onClose: () => void;
@@ -26,6 +27,7 @@ interface QuickCaptureModalProps {
 export function QuickCaptureModal({
   open,
   standalone = false,
+  isAuthenticated = false,
   existingTasks = [],
   settings,
   onClose,
@@ -97,8 +99,9 @@ export function QuickCaptureModal({
         : [{ title: raw.slice(0, 120), dueTime: undefined, scheduledTime: undefined, durationMinutes: 45, priority: 'MEDIUM' as const, category: 'WORK' as const }];
 
     try {
-      if (canAccessProtectedApi()) {
-        await apiFetch('/api/ai/add-plan-tasks', {
+      let persistedRemotely = false;
+      if (isAuthenticated && canAccessProtectedApi()) {
+        const res = await apiFetch('/api/ai/add-plan-tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -112,9 +115,22 @@ export function QuickCaptureModal({
             })),
           }),
         });
+        if (!res.ok) {
+          setErrorMsg(
+            lang === 'ja'
+              ? '予定を保存できませんでした。もう一度お試しください。'
+              : lang === 'en'
+                ? 'Could not save tasks to your account. Please try again.'
+                : 'Không thể lưu công việc lên máy chủ. Vui lòng thử lại.'
+          );
+          return;
+        }
+        persistedRemotely = true;
       }
 
-      await onCreatedTasks?.(payloadTasks);
+      if (persistedRemotely || !isAuthenticated) {
+        await onCreatedTasks?.(payloadTasks);
+      }
       const summary = fmt(copy.addedToast, { count: payloadTasks.length });
       onToast?.(copy.title, summary);
       setText('');

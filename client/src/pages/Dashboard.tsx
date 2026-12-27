@@ -163,10 +163,22 @@ export function Dashboard() {
   const openLandingView = () => { setHasEnteredWorkspace(true); setViewMode('landing'); persistViewState('landing', false); };
 
   const cloud = useFirestoreSync(user?.uid ?? null, tasks, settings ?? DEFAULT_USER_SETTING, Boolean(settings?.localOnlyLock));
+  const guestStoredSettings = useMemo(() => {
+    if (user || typeof window === 'undefined') return null;
+    try {
+      const raw = window.localStorage.getItem('pp_guest_settings_v1');
+      if (!raw) return null;
+      return JSON.parse(raw) as Partial<typeof DEFAULT_USER_SETTING>;
+    } catch {
+      return null;
+    }
+  }, [user]);
   const activeTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudTasks : tasks;
   const activeImportantTasks = cloud.cloudEnabled && cloud.tasksLoaded ? cloud.cloudImportantTasks : importantTasks;
-  const activeSettings = (cloud.cloudEnabled ? cloud.cloudSettings : settings) ?? DEFAULT_USER_SETTING;
-  const settingsReady = cloud.cloudEnabled ? cloud.settingsLoaded : settings !== null;
+  const activeSettings = (cloud.cloudEnabled
+    ? cloud.cloudSettings
+    : { ...DEFAULT_USER_SETTING, ...(guestStoredSettings ?? {}), ...(settings ?? {}) }) ?? DEFAULT_USER_SETTING;
+  const settingsReady = cloud.cloudEnabled ? cloud.settingsLoaded : settings !== null || guestStoredSettings !== null;
   const today = useMemo(() => getVietnamToday(), []);
   const { status: networkStatus, reconnectNow } = useNetworkStatus({
     localOnlyLock: Boolean(activeSettings.localOnlyLock),
@@ -551,7 +563,7 @@ export function Dashboard() {
     let movedToday = 0;
     let movedTomorrow = 0;
     let serverHandled = false;
-    if (canAccessProtectedApi()) {
+    if (user && canAccessProtectedApi()) {
       const res = await apiFetch('/api/tasks/reschedule-overdue', { method: 'POST' }).catch(() => null);
       if (res?.ok) {
         const out = (await res.json()) as {
@@ -574,6 +586,16 @@ export function Dashboard() {
           }
           await syncNow();
         }
+      } else if (res && !res.ok) {
+        triggerNudge(
+          rCopy.label,
+          lang === 'ja'
+            ? '遅延タスクを再配置できませんでした。'
+            : lang === 'en'
+              ? 'Could not reschedule overdue tasks. Please try again.'
+              : 'Không thể dời các việc quá hạn lúc này. Vui lòng thử lại.'
+        );
+        return;
       }
     }
     if (!serverHandled) {
@@ -1039,6 +1061,7 @@ export function Dashboard() {
 
       <QuickCaptureModal
         open={quickCaptureOpen}
+        isAuthenticated={Boolean(user)}
         existingTasks={activeTasks}
         settings={activeSettings}
         onClose={() => setQuickCaptureOpen(false)}
@@ -1046,6 +1069,19 @@ export function Dashboard() {
           if (cloud.cloudEnabled) {
             for (const item of created) {
               await cloud.createCloudTask({
+                title: item.title,
+                description: item.durationMinutes ? `[${item.durationMinutes}p]` : null,
+                category: item.category,
+                priority: item.priority,
+                dueDate: today,
+                dueTime: item.dueTime ?? null,
+                isImportantDay: false,
+                repeatType: 'NONE',
+              });
+            }
+          } else if (!user) {
+            for (const item of created) {
+              await handleCreateTask({
                 title: item.title,
                 description: item.durationMinutes ? `[${item.durationMinutes}p]` : null,
                 category: item.category,

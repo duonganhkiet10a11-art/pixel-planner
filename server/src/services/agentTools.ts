@@ -171,8 +171,10 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       return new Date(Date.UTC(ty, tm - 1, td + 1)).toISOString().slice(0, 10);
     };
     const endMin = parsedEnd > startMin ? parsedEnd : crossMidnight ? parsedEnd + 1440 : startMin + 60;
+    const hasTimeOverlap = (s1: number, e1: number, s2: number, e2: number) => s1 < e2 && e1 > s2;
     const { blocked } = parseBlockedRanges(ctx.profile.dailyBriefingNote);
     const { block, gap } = resolveCadence(ctx.profile, meta.defaultBlockMinutes, meta.defaultBreakMinutes);
+    const safeGap = Math.max(10, gap);
     const [peakStart, peakEnd] = getEnergyPeakWindow(ctx.profile.energyPeak, startMin, endMin);
     const dateState = new Map<string, { existing: Task[]; occupied: Array<[number, number]>; maxOrder: number; availMin: number }>();
     const getDateState = async (d: string) => {
@@ -229,12 +231,16 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
       let slotMin: number;
       if (hasFixedTime && (Boolean(item.fixed) || isReschedule || /họp|meeting|hẹn|khám|hội chẩn|chốt|ca trực|đột xuất/i.test(title))) {
         slotMin = toShiftMin(rawTime);
-        const colliding = st.existing.filter((t) => t.id !== existingMatch?.id && isValidTime(t.dueTime) && toShiftMin(t.dueTime!) < slotMin + taskDur && toShiftMin(t.dueTime!) + inferTaskDuration(t.title, t.description, block) > slotMin);
+        const colliding = st.existing.filter((t) => {
+          if (t.id === existingMatch?.id || !isValidTime(t.dueTime)) return false;
+          const s2 = toShiftMin(t.dueTime!);
+          return hasTimeOverlap(slotMin, slotMin + taskDur, s2, s2 + inferTaskDuration(t.title, t.description, block));
+        });
         st.occupied = st.occupied.filter(([s]) => !colliding.some((c) => toShiftMin(c.dueTime!) === s));
         st.occupied.push([slotMin, slotMin + taskDur]);
         for (const col of colliding) {
           const colDur = inferTaskDuration(col.title, col.description, block);
-          const nextMin = findFreeTimeSlot(startMin, colDur, blocked, st.occupied, gap, startMin, endMin);
+          const nextMin = findFreeTimeSlot(slotMin + taskDur + safeGap, colDur, blocked, st.occupied, safeGap, startMin, endMin);
           const nextTime = fromMinutes(nextMin);
           const nextRemDate = shiftDateForMinutes(dueDate, nextMin);
           await prisma.task.update({ where: { id: col.id }, data: { dueTime: nextTime, reminderAt: buildVietnamReminderDate(nextRemDate, nextTime) } });
@@ -244,12 +250,12 @@ export async function executeAgentTool(name: string, rawArgs: Record<string, unk
         }
       } else if (hasFixedTime) {
         const hint = toShiftMin(rawTime);
-        const collides = st.occupied.some(([s, e]) => hint < e && hint + taskDur > s);
-        slotMin = collides ? findFreeTimeSlot(hint, taskDur, [], st.occupied, gap, undefined, 24 * 60) : hint;
+        const collides = st.occupied.some(([s, e]) => hasTimeOverlap(hint, hint + taskDur, s, e));
+        slotMin = collides ? findFreeTimeSlot(hint + safeGap, taskDur, blocked, st.occupied, safeGap, startMin, endMin) : hint;
         st.occupied.push([slotMin, slotMin + taskDur]);
       } else {
         const hint = resolveEnergyCursor(priority, peakStart, peakEnd, startMin, endMin, taskDur);
-        slotMin = findFreeTimeSlot(hint, taskDur, blocked, st.occupied, gap, startMin, endMin);
+        slotMin = findFreeTimeSlot(hint, taskDur, blocked, st.occupied, safeGap, startMin, endMin);
         st.occupied.push([slotMin, slotMin + taskDur]);
       }
 

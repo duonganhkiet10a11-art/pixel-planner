@@ -1,5 +1,5 @@
 ﻿import { useCallback, useRef, useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, isLocalBackendTarget } from '../lib/api';
 import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { applyThemeToDocument } from '../styles/themes';
 import { formatMinutes, parseMinutes, parseTaskDurationMinutes, upsertTaskDurationTag } from '../utils/timeScheduleUtils';
@@ -132,22 +132,35 @@ export function useWorkspaceActions({
 
   const handleUpdateSettings = useCallback(async (patch: Partial<UserSetting>) => {
     if (patch.theme) applyThemeToDocument(patch.theme, true);
-    setSettings?.((prev) => ({ ...(prev ?? DEFAULT_USER_SETTING), ...patch }));
+    let mergedNext: UserSetting = { ...activeSettings, ...patch };
+    setSettings?.((prev) => {
+      mergedNext = { ...(prev ?? DEFAULT_USER_SETTING), ...patch };
+      return mergedNext;
+    });
+    if (!isAuthenticated) {
+      try {
+        window.localStorage.setItem('pp_guest_settings_v1', JSON.stringify(mergedNext));
+      } catch { /* ignore storage quota */ }
+    }
     const localLockNext = patch.localOnlyLock ?? activeSettings.localOnlyLock;
-    const res = await apiFetch('/api/settings', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    }).catch(() => null);
-    if (res?.ok) {
-      const saved = (await res.json().catch(() => null)) as UserSetting | null;
-      if (saved) setSettings?.(saved);
+    if (isAuthenticated || isLocalBackendTarget()) {
+      const res = await apiFetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      }).catch(() => null);
+      if (res?.ok) {
+        const saved = (await res.json().catch(() => null)) as UserSetting | null;
+        if (saved) setSettings?.(saved);
+      }
     }
     if (cloud.cloudEnabled && !localLockNext) {
       await cloud.updateCloudSettings(patch);
     }
-    if (!isConnected || patch.localOnlyLock !== undefined) await syncNow();
-  }, [activeSettings.localOnlyLock, cloud, isConnected, setSettings, syncNow]);
+    if ((isAuthenticated || isLocalBackendTarget()) && (!isConnected || patch.localOnlyLock !== undefined)) {
+      await syncNow();
+    }
+  }, [activeSettings, cloud, isAuthenticated, isConnected, setSettings, syncNow]);
 
   applyEffectsRef.current = async (applied: AppliedActionsSummary) => {
     if (applied.workStartHour && applied.workEndHour) {
@@ -225,6 +238,9 @@ export function useWorkspaceActions({
       writeOfflineTasksCache(next);
       return next;
     });
+    if (!isAuthenticated && !isLocalBackendTarget()) {
+      return;
+    }
     try {
       const res = await apiFetch('/api/tasks', {
         method: 'POST',
@@ -265,8 +281,11 @@ export function useWorkspaceActions({
       writeOfflineTasksCache(next);
       return next;
     });
+    if (!isAuthenticated && !isLocalBackendTarget()) {
+      return;
+    }
     try {
-      if (id.startsWith('local-')) throw new Error('local-only');
+      if (id.startsWith('local-') || id.startsWith('ai-local-')) throw new Error('local-only');
       const res = await apiFetch(`/api/tasks/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -337,7 +356,10 @@ export function useWorkspaceActions({
           });
           return;
         }
-        if (task.id.startsWith('local-')) return;
+        if (!isAuthenticated && !isLocalBackendTarget()) {
+          return;
+        }
+        if (task.id.startsWith('local-') || task.id.startsWith('ai-local-')) return;
         const res = await apiFetch(`/api/tasks/${task.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -365,7 +387,7 @@ export function useWorkspaceActions({
         );
       }
     },
-    [activeTasks, cloud, handleEditSave, highlightTasks, setTasks, showRescheduleToast]
+    [activeTasks, cloud, handleEditSave, highlightTasks, isAuthenticated, setTasks, showRescheduleToast]
   );
 
   const handleToggleTask = useCallback(async (task: Task) => {
@@ -383,8 +405,9 @@ export function useWorkspaceActions({
       return next;
     });
     if (nextCompleted) triggerSuccessSound(Math.max(0, activeTasks.filter((t) => !t.isCompleted && t.id !== task.id).length));
+    if (!isAuthenticated && !isLocalBackendTarget()) return;
     try {
-      if (task.id.startsWith('local-')) throw new Error('local-only');
+      if (task.id.startsWith('local-') || task.id.startsWith('ai-local-')) throw new Error('local-only');
       const res = await apiFetch(`/api/tasks/${task.id}/toggle`, { method: 'PATCH' });
       if (!res.ok) {
         if (res.status >= 400 && res.status < 500) {
@@ -412,8 +435,9 @@ export function useWorkspaceActions({
       writeOfflineTasksCache(next);
       return next;
     });
+    if (!isAuthenticated && !isLocalBackendTarget()) return;
     try {
-      if (id.startsWith('local-')) throw new Error('local-only');
+      if (id.startsWith('local-') || id.startsWith('ai-local-')) throw new Error('local-only');
       const res = await apiFetch(`/api/tasks/${id}`, { method: 'DELETE' });
       if (!res.ok) {
         if (res.status >= 400 && res.status < 500) {
@@ -431,12 +455,14 @@ export function useWorkspaceActions({
   const handleReorderTasks = useCallback(async (nextOrdered: Task[]) => {
     if (cloud.cloudEnabled) return cloud.reorderCloudTasks(nextOrdered);
     setTasks(nextOrdered);
+    writeOfflineTasksCache(nextOrdered);
+    if (!isAuthenticated && !isLocalBackendTarget()) return;
     await apiFetch('/api/tasks/reorder', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderedIds: nextOrdered.map((t) => t.id) }),
     });
-  }, [cloud, setTasks]);
+  }, [cloud, isAuthenticated, setTasks]);
 
   const handleBatchAddPlanTasks = useCallback(async (planTasks: PlanTaskCandidate[], messageId?: string) => {
     if (cloud.cloudEnabled) {

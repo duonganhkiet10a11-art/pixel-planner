@@ -357,9 +357,9 @@ export function ChatInputForm({
           className="min-h-[38px] w-full min-w-0 resize-none overflow-y-hidden whitespace-pre-wrap break-words bg-transparent px-2 py-1.5 text-[13px] leading-[1.45] text-[var(--text-primary)] placeholder:truncate placeholder:text-[var(--text-muted)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
         />
 
-        <div className="flex items-center justify-between gap-2 pb-0.5">
+        <div className="flex min-w-0 items-center justify-between gap-2 pb-0.5">
           {/* Bottom-Left Unified Cluster: Attach + Companion + Reasoning Mode */}
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {onPickFile && (
               <button
                 type="button"
@@ -392,10 +392,10 @@ export function ChatInputForm({
                         aria-label={cCopy.selectAiAria}
                         aria-expanded={companionMenuOpen}
                         onClick={() => setCompanionMenuOpen((v) => !v)}
-                        className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] disabled:opacity-45"
+                        className="inline-flex h-7 max-w-[82px] cursor-pointer items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] disabled:opacity-45 sm:max-w-none sm:px-2"
                       >
                         <CompIcon className="h-3 w-3 shrink-0 text-[#D96B38]" strokeWidth={1.9} />
-                        <span>{companionName}</span>
+                        <span className="truncate">{companionName}</span>
                         <ChevronDown className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" />
                       </button>
                     );
@@ -453,7 +453,7 @@ export function ChatInputForm({
           </div>
 
           {/* Bottom-Right Controls: Mic / Live Voice / Send / Stop */}
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-1 flex shrink-0 items-center gap-1">
             {disabled && onAbort ? (
               <button
                 type="button"
