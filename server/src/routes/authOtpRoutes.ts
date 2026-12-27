@@ -34,33 +34,39 @@ const registerSchema = z.object({
 });
 
 const verifyOtpSchema = z.object({
-  email: z.string().trim().email('Email không hợp lệ.').max(160),
-  code: z.string().trim().regex(/^\d{6}$/, 'Mã OTP phải gồm đúng 6 chữ số.'),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ.').max(160),
+  code: z.preprocess(
+    (v) => String(v ?? '').replace(/\D/g, ''),
+    z.string().regex(/^\d{6}$/, 'Mã OTP phải gồm đúng 6 chữ số.')
+  ),
 });
 
 const resendSchema = z.object({
-  email: z.string().trim().email('Email không hợp lệ.').max(160),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ.').max(160),
   purpose: z.enum(['register', 'reset']).default('register'),
   language: z.enum(['vi', 'en', 'ja']).optional(),
 });
 
 const loginPrecheckSchema = z.object({
-  email: z.string().trim().email('Email không hợp lệ.').max(160),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ.').max(160),
   password: z.string().min(1).max(128).optional(),
   turnstileToken: z.string().trim().optional(),
   turnstileBypassReason: z.enum(['network_unreachable']).optional(),
 });
 
 const forgotSchema = z.object({
-  email: z.string().trim().email('Email không hợp lệ.').max(160),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ.').max(160),
   language: z.enum(['vi', 'en', 'ja']).optional(),
   turnstileToken: z.string().trim().optional(),
   turnstileBypassReason: z.enum(['network_unreachable']).optional(),
 });
 
 const resetSchema = z.object({
-  email: z.string().trim().email('Email không hợp lệ.').max(160),
-  code: z.string().trim().regex(/^\d{6}$/, 'Mã OTP phải gồm đúng 6 chữ số.'),
+  email: z.string().trim().toLowerCase().email('Email không hợp lệ.').max(160),
+  code: z.preprocess(
+    (v) => String(v ?? '').replace(/\D/g, ''),
+    z.string().regex(/^\d{6}$/, 'Mã OTP phải gồm đúng 6 chữ số.')
+  ),
   newPassword: z.string().min(6, 'Mật khẩu mới tối thiểu 6 ký tự.').max(128),
 });
 

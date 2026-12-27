@@ -37,10 +37,18 @@ export function verifyPasswordHash(password: string, storedHash: string): boolea
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function normalizeEmail(raw: string): string {
+  return String(raw ?? '').trim().toLowerCase();
+}
+
+function normalizeOtpCode(raw: string): string {
+  return String(raw ?? '').replace(/\D/g, '');
+}
+
 function hashOtpCode(email: string, purpose: OtpPurpose, code: string): string {
   return crypto
     .createHash('sha256')
-    .update(`${email.toLowerCase()}:${purpose}:${code.trim()}`)
+    .update(`${normalizeEmail(email)}:${purpose}:${normalizeOtpCode(code)}`)
     .digest('hex');
 }
 
@@ -109,7 +117,7 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
 }
 
 export async function registerEmailAccount(params: { fullName: string; email: string; password: string; language?: EmailLanguage }) {
-  const email = params.email.trim().toLowerCase();
+  const email = normalizeEmail(params.email);
   const fullName = params.fullName.trim();
   const language: EmailLanguage = params.language ?? 'vi';
 
@@ -118,9 +126,16 @@ export async function registerEmailAccount(params: { fullName: string; email: st
     throw new AuthOtpError(400, domainCheck.code || 'ERR_INVALID_EMAIL_MX', domainCheck.reason || 'Email không hợp lệ hoặc không có bản ghi MX.');
   }
 
-  const existing = await prisma.emailAuthAccount.findUnique({ where: { email } });
-  if (existing && existing.isVerified) {
-    throw new AuthOtpError(409, 'ERR_EMAIL_EXISTS', 'Email này đã được đăng ký và kích hoạt trước đó.');
+  const [existing, existingUser] = await Promise.all([
+    prisma.emailAuthAccount.findUnique({ where: { email } }),
+    prisma.user.findFirst({ where: { email }, select: { id: true } }),
+  ]);
+  if ((existing && existing.isVerified) || existingUser) {
+    throw new AuthOtpError(
+      409,
+      'ACCOUNT_EXISTS',
+      'Tài khoản với email này đã tồn tại. Vui lòng chuyển sang Đăng nhập hoặc Quên mật khẩu.'
+    );
   }
 
   const passwordHash = hashPassword(params.password);
@@ -135,18 +150,18 @@ export async function registerEmailAccount(params: { fullName: string; email: st
 }
 
 export async function verifyAccountOtp(params: { email: string; code: string }) {
-  const email = params.email.trim().toLowerCase();
-  const cleanCode = params.code.trim();
+  const email = normalizeEmail(params.email);
+  const cleanCode = normalizeOtpCode(params.code);
 
   const otpRow = await prisma.emailOtpCode.findFirst({
     where: { email, purpose: 'register', usedAt: null },
     orderBy: { createdAt: 'desc' },
   });
   if (!otpRow) {
-    throw new AuthOtpError(400, 'OTP_NOT_FOUND', 'Không tìm thấy mã OTP đang hiệu lực. Vui lòng yêu cầu gửi lại mã.');
+    throw new AuthOtpError(400, 'OTP_EXPIRED', 'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.');
   }
   if (otpRow.expiresAt.getTime() < Date.now()) {
-    throw new AuthOtpError(400, 'OTP_EXPIRED', 'Mã OTP đã hết hạn sau 10 phút. Vui lòng bấm gửi lại mã.');
+    throw new AuthOtpError(400, 'OTP_EXPIRED', 'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.');
   }
   if (otpRow.attempts >= MAX_OTP_ATTEMPTS) {
     throw new AuthOtpError(429, 'OTP_LOCKED', 'Bạn đã nhập sai OTP quá 5 lần. Vui lòng yêu cầu mã OTP mới.');
@@ -155,7 +170,7 @@ export async function verifyAccountOtp(params: { email: string; code: string }) 
   const matched = otpRow.codeHash === hashOtpCode(email, 'register', cleanCode);
   if (!matched) {
     await prisma.emailOtpCode.update({ where: { id: otpRow.id }, data: { attempts: { increment: 1 } } });
-    throw new AuthOtpError(400, 'OTP_INVALID', 'Mã OTP 6 chữ số không chính xác. Vui lòng kiểm tra lại.');
+    throw new AuthOtpError(400, 'OTP_INVALID', 'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.');
   }
 
   await prisma.emailOtpCode.update({ where: { id: otpRow.id }, data: { usedAt: new Date() } });
@@ -192,19 +207,26 @@ export async function precheckEmailLogin(params: { email: string }) {
 }
 
 export async function requestPasswordResetOtp(params: { email: string; language?: EmailLanguage }) {
-  const email = params.email.trim().toLowerCase();
+  const email = normalizeEmail(params.email);
   const domainCheck = await validateDeliverableEmail(email);
   if (!domainCheck.valid) {
     throw new AuthOtpError(400, domainCheck.code || 'ERR_INVALID_EMAIL_MX', domainCheck.reason || 'Email không hợp lệ.');
   }
 
-  const account = await prisma.emailAuthAccount.findUnique({ where: { email } });
-  if (!account) {
+  const [account, existingUser] = await Promise.all([
+    prisma.emailAuthAccount.findUnique({ where: { email } }),
+    prisma.user.findFirst({ where: { email }, select: { id: true, email: true } }),
+  ]);
+  if (!account && !existingUser) {
+    throw new AuthOtpError(404, 'ACCOUNT_NOT_FOUND', 'Email này chưa được đăng ký tài khoản.');
+  }
+  if (!account && existingUser) {
     await prisma.emailAuthAccount.create({
       data: {
         email,
         fullName: email.split('@')[0] || 'Bạn',
         passwordHash: hashPassword(crypto.randomBytes(16).toString('hex')),
+        firebaseUid: existingUser.id,
         isVerified: true,
       },
     });
@@ -215,18 +237,18 @@ export async function requestPasswordResetOtp(params: { email: string; language?
 }
 
 export async function resetPasswordWithOtp(params: { email: string; code: string; newPassword: string }) {
-  const email = params.email.trim().toLowerCase();
-  const cleanCode = params.code.trim();
+  const email = normalizeEmail(params.email);
+  const cleanCode = normalizeOtpCode(params.code);
 
   const otpRow = await prisma.emailOtpCode.findFirst({
     where: { email, purpose: 'reset', usedAt: null },
     orderBy: { createdAt: 'desc' },
   });
   if (!otpRow) {
-    throw new AuthOtpError(400, 'OTP_NOT_FOUND', 'Không tìm thấy mã OTP đặt lại mật khẩu.');
+    throw new AuthOtpError(400, 'OTP_EXPIRED', 'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.');
   }
   if (otpRow.expiresAt.getTime() < Date.now()) {
-    throw new AuthOtpError(400, 'OTP_EXPIRED', 'Mã OTP đã hết hạn. Vui lòng gửi lại mã.');
+    throw new AuthOtpError(400, 'OTP_EXPIRED', 'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.');
   }
   if (otpRow.attempts >= MAX_OTP_ATTEMPTS) {
     throw new AuthOtpError(429, 'OTP_LOCKED', 'Đã nhập sai quá 5 lần. Vui lòng yêu cầu mã OTP mới.');
@@ -235,7 +257,7 @@ export async function resetPasswordWithOtp(params: { email: string; code: string
   const matched = otpRow.codeHash === hashOtpCode(email, 'reset', cleanCode);
   if (!matched) {
     await prisma.emailOtpCode.update({ where: { id: otpRow.id }, data: { attempts: { increment: 1 } } });
-    throw new AuthOtpError(400, 'OTP_INVALID', 'Mã OTP 6 chữ số không chính xác.');
+    throw new AuthOtpError(400, 'OTP_INVALID', 'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.');
   }
 
   await prisma.emailOtpCode.update({ where: { id: otpRow.id }, data: { usedAt: new Date() } });

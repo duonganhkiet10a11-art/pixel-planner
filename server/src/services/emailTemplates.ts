@@ -28,6 +28,8 @@ const OTP_COPY: Record<
     regLead: string;
     prompt: string;
     copyHint: string;
+    copyBtn: string;
+    openPrefilledBtn: string;
     expiry: (m: number) => string;
     warnLabel: string;
     warnBody: string;
@@ -43,13 +45,15 @@ const OTP_COPY: Record<
     resetLead: 'Bạn vừa yêu cầu đặt lại mật khẩu cho tài khoản Pixel Planner.',
     regLead: 'Bạn vừa yêu cầu đăng ký và kích hoạt tài khoản trên Pixel Planner.',
     prompt: 'Sử dụng mã xác minh 6 chữ số bên dưới cho địa chỉ email',
-    copyHint: 'Chạm vào khung mã để chọn nhanh toàn bộ 6 chữ số và dán vào ứng dụng Pixel Planner.',
+    copyHint: 'Bấm nút bên dưới để sao chép nhanh hoặc điền sẵn mã vào trang xác minh.',
+    copyBtn: 'Sao chép mã',
+    openPrefilledBtn: 'Mở trang xác minh đã điền sẵn mã',
     expiry: (m) => `Mã xác minh này có hiệu lực trong vòng ${m} phút kể từ lúc email được gửi.`,
     warnLabel: 'Lưu ý bảo mật:',
     warnBody: 'Tuyệt đối không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này một cách an toàn.',
     footerNote: 'Email xác minh bảo mật tự động từ Pixel Planner.',
-    subjectReset: (c) => `[Pixel Planner] Mã xác minh đặt lại mật khẩu: ${c}`,
-    subjectReg: (c) => `[Pixel Planner] Mã xác minh tài khoản: ${c}`,
+    subjectReset: (c) => `[${c}] Mã đặt lại mật khẩu Pixel Planner`,
+    subjectReg: (c) => `[${c}] Mã xác minh đăng ký Pixel Planner`,
   },
   en: {
     headerSub: 'Account Security Verification',
@@ -58,13 +62,15 @@ const OTP_COPY: Record<
     resetLead: 'You recently requested to reset your Pixel Planner account password.',
     regLead: 'You recently requested to sign up and verify your Pixel Planner account.',
     prompt: 'Enter the 6-digit verification code below for',
-    copyHint: 'Tap the code box to quickly select all 6 digits and paste them into Pixel Planner.',
+    copyHint: 'Use the buttons below to copy the code in one tap or open the pre-filled verification page.',
+    copyBtn: 'Copy code',
+    openPrefilledBtn: 'Open pre-filled verification page',
     expiry: (m) => `This verification code will expire in ${m} minutes.`,
     warnLabel: 'Security notice:',
     warnBody: 'Never share this code with anyone. If you did not request this, you can safely ignore this email.',
     footerNote: 'Automated security verification email from Pixel Planner.',
-    subjectReset: (c) => `[Pixel Planner] Password reset code: ${c}`,
-    subjectReg: (c) => `[Pixel Planner] Account verification code: ${c}`,
+    subjectReset: (c) => `[${c}] Your Pixel Planner password reset code`,
+    subjectReg: (c) => `[${c}] Your Pixel Planner signup verification code`,
   },
   ja: {
     headerSub: 'アカウントセキュリティ認証',
@@ -73,24 +79,27 @@ const OTP_COPY: Record<
     resetLead: 'Pixel Plannerアカウントのパスワード再設定がリクエストされました。',
     regLead: 'Pixel Plannerアカウントの新規登録・認証がリクエストされました。',
     prompt: '以下の6桁の認証コードをアプリにご入力ください（対象メール：',
-    copyHint: 'コード枠をタップすると6桁の数字をすべて選択し、Pixel Plannerに貼り付けられます。',
+    copyHint: '下のボタンからワンタップでコピーするか、コード入力済みの認証画面を開けます。',
+    copyBtn: 'コードをコピー',
+    openPrefilledBtn: 'コード入力済みの認証画面を開く',
     expiry: (m) => `この認証コードの有効期限は ${m} 分間です。`,
     warnLabel: 'セキュリティ警告：',
     warnBody: 'このコードを他人に共有しないでください。お心当たりがない場合は、このメールを無視してください。',
     footerNote: 'Pixel Planner セキュリティ認証メール',
-    subjectReset: (c) => `[Pixel Planner] パスワード再設定コード: ${c}`,
-    subjectReg: (c) => `[Pixel Planner] アカウント認証コード: ${c}`,
+    subjectReset: (c) => `[${c}] Pixel Planner パスワード再設定コード`,
+    subjectReg: (c) => `[${c}] Pixel Planner 登録認証コード`,
   },
 };
 
 export function getOtpEmailSubject(purpose: 'register' | 'reset' | 'student', otpCode: string, language: EmailLanguage = 'vi'): string {
   const copy = OTP_COPY[language] ?? OTP_COPY.vi;
+  const cleanCode = String(otpCode ?? '').replace(/\D/g, '');
   if (purpose === 'student') {
-    if (language === 'en') return `[Pixel Planner] Student Pro verification code: ${otpCode}`;
-    if (language === 'ja') return `[Pixel Planner] 学生向けProプラン認証コード: ${otpCode}`;
-    return `[Pixel Planner] Mã xác minh gói Pro Sinh viên: ${otpCode}`;
+    if (language === 'en') return `[${cleanCode}] Pixel Planner Student Pro verification code`;
+    if (language === 'ja') return `[${cleanCode}] Pixel Planner 学生向けProプラン認証コード`;
+    return `[${cleanCode}] Mã xác minh gói Pro Sinh viên Pixel Planner`;
   }
-  return purpose === 'reset' ? copy.subjectReset(otpCode) : copy.subjectReg(otpCode);
+  return purpose === 'reset' ? copy.subjectReset(cleanCode) : copy.subjectReg(cleanCode);
 }
 
 /** Clean plain-text fallback formatted for iOS/Android/Chrome OTP autofill. */
@@ -166,7 +175,9 @@ export function buildOtpEmailHtml({
   const copy = OTP_COPY[language] ?? OTP_COPY.vi;
   const safeName = escapeHtml(fullName || email.split('@')[0] || 'there');
   const safeEmail = escapeHtml(email);
-  const safeOtp = escapeHtml(otpCode.trim());
+  const safeOtp = escapeHtml(String(otpCode ?? '').replace(/\D/g, ''));
+  const copyOtpUrl = `https://pixel-planner-153.web.app/?action=copy-otp&code=${safeOtp}`;
+  const prefillVerifyUrl = `https://pixel-planner-153.web.app/?action=verify-otp&type=${encodeURIComponent(purpose)}&email=${encodeURIComponent(email.trim().toLowerCase())}&code=${safeOtp}`;
   const isReset = purpose === 'reset';
   const isStudent = purpose === 'student';
   const headline = isReset
@@ -214,10 +225,22 @@ export function buildOtpEmailHtml({
               <h1 style="margin:0 0 12px;font-size:20px;line-height:1.35;font-weight:700;color:#1F1B18;">${headline}</h1>
               <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#2E2824;"><strong>${greeting}</strong></p>
               <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#473F39;">${lead} ${copy.prompt} <strong style="color:#1F1B18;">${safeEmail}</strong>${targetSuffix}</p>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 10px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 12px;">
                 <tr>
                   <td align="center" style="padding:22px 16px;background-color:#FAF7F2;border:1px solid #E6DDD0;border-radius:12px;">
-                    <span style="display:inline-block;font-family:'JetBrains Mono','SFMono-Regular',Consolas,monospace;font-size:32px;font-weight:700;line-height:1.2;letter-spacing:8px;padding-left:8px;color:#C85A28;user-select:all;-webkit-user-select:all;-moz-user-select:all;">${safeOtp}</span>
+                    <span style="display:inline-block;font-family:monospace;font-size:32px;font-weight:700;line-height:1.2;letter-spacing:10px;padding-left:10px;color:#C85A28;user-select:all;-webkit-user-select:all;-moz-user-select:all;">${safeOtp}</span>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 14px;">
+                <tr>
+                  <td align="center" style="padding-bottom:10px;">
+                    <a href="${copyOtpUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#D97736;color:#FFFFFF;font-size:14px;font-weight:700;line-height:1.2;text-decoration:none;padding:12px 24px;border-radius:10px;">${copy.copyBtn} (${safeOtp})</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center">
+                    <a href="${prefillVerifyUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#FFFFFF;color:#1F1B18;border:1px solid #D9CFC2;font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;padding:10px 20px;border-radius:10px;">${copy.openPrefilledBtn}</a>
                   </td>
                 </tr>
               </table>

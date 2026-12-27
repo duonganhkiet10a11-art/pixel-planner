@@ -26,6 +26,7 @@ interface PendingOtpState {
   email: string;
   fullName?: string;
   password?: string;
+  prefillCode?: string;
 }
 
 function GoogleMark() {
@@ -67,10 +68,28 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [otpState, setOtpState] = useState<PendingOtpState | null>(null);
   const [otpSuccess, setOtpSuccess] = useState(false);
+  const [accountExistsBanner, setAccountExistsBanner] = useState(false);
 
   useEffect(() => {
     if (!open || typeof window === 'undefined') return undefined;
     try {
+      const prefillRaw = window.sessionStorage.getItem('pp_prefill_otp_v1');
+      if (prefillRaw) {
+        window.sessionStorage.removeItem('pp_prefill_otp_v1');
+        const parsed = JSON.parse(prefillRaw) as { purpose?: string; email?: string; code?: string };
+        const cleanCode = String(parsed.code ?? '').replace(/\D/g, '');
+        if (/^\d{6}$/.test(cleanCode) && parsed.email) {
+          setEmail(parsed.email);
+          setErrorMsg(null);
+          setInfoMsg(null);
+          setAccountExistsBanner(false);
+          setOtpState({
+            purpose: parsed.purpose === 'reset' ? 'reset' : 'register',
+            email: parsed.email,
+            prefillCode: cleanCode,
+          });
+        }
+      }
       const keep = window.localStorage.getItem(REMEMBER_ME_KEY) !== '0';
       setRememberMe(keep);
       if (keep) {
@@ -109,6 +128,7 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
     setOtpSuccess(false);
     setErrorMsg(null);
     setInfoMsg(null);
+    setAccountExistsBanner(false);
   };
 
   const handleGoogle = async () => {
@@ -179,9 +199,19 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
         });
         const regData = (await regRes.json().catch(() => ({}))) as { email?: string; code?: string; error?: string };
         if (!regRes.ok) {
+          if (regRes.status === 409 || regData.code === 'ACCOUNT_EXISTS' || regData.code === 'ERR_EMAIL_EXISTS') {
+            setAccountExistsBanner(true);
+            setErrorMsg(
+              regData.error ||
+                'Tài khoản với email này đã tồn tại. Vui lòng chuyển sang Đăng nhập hoặc Quên mật khẩu.'
+            );
+            return;
+          }
           setTurnstileReset((v) => v + 1);
-          throw new Error(translateErrorCode(regData.code, regData.error) || regData.error || 'Không thể gửi mã OTP.');
+          setErrorMsg(regData.error || translateErrorCode(regData.code, regData.error) || 'Không thể gửi mã OTP.');
+          return;
         }
+        setAccountExistsBanner(false);
         setOtpState({
           purpose: 'register',
           email: regData.email || email.trim(),
@@ -203,7 +233,8 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
         const forgotData = (await forgotRes.json().catch(() => ({}))) as { email?: string; code?: string; error?: string };
         if (!forgotRes.ok) {
           setTurnstileReset((v) => v + 1);
-          throw new Error(translateErrorCode(forgotData.code, forgotData.error) || forgotData.error || 'Không thể gửi mã OTP.');
+          setErrorMsg(forgotData.error || translateErrorCode(forgotData.code, forgotData.error) || 'Không thể gửi mã OTP.');
+          return;
         }
         setOtpState({ purpose: 'reset', email: forgotData.email || email.trim() });
         setInfoMsg(t.auth.resetOtpSentInfo);
@@ -219,43 +250,82 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
     if (!otpState || busy) return;
     setBusy(true);
     setErrorMsg(null);
+    const cleanCode = String(code ?? '').replace(/\D/g, '');
+    const normalizedEmail = otpState.email.trim().toLowerCase();
     try {
       if (otpState.purpose === 'register') {
         const res = await apiFetch('/api/auth/verify-otp', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: otpState.email, code }),
+          body: JSON.stringify({ email: normalizedEmail, code: cleanCode }),
         });
         const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
         if (!res.ok) {
-          throw new Error(translateErrorCode(data.code, data.error) || data.error || 'Mã OTP không đúng.');
+          setErrorMsg(
+            data.error ||
+              translateErrorCode(data.code, data.error) ||
+              'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.'
+          );
+          return;
         }
+        let existingFirebaseAccount = false;
         if (isConfigured && otpState.password) {
           try {
-            await signUpWithEmail(otpState.fullName || fullName, otpState.email, otpState.password);
+            await signUpWithEmail(otpState.fullName || fullName, normalizedEmail, otpState.password);
           } catch (fbErr) {
             const fbCode = String((fbErr as { code?: string } | null)?.code || '');
             if (fbCode === 'auth/email-already-in-use') {
-              await signInWithEmail(otpState.email, otpState.password);
+              // Do NOT blindly call signInWithEmail (causes misleading auth/invalid-credential inside OTP step)
+              existingFirebaseAccount = true;
             } else {
-              throw fbErr;
+              setErrorMsg(
+                fbErr instanceof Error && fbErr.message
+                  ? fbErr.message
+                  : 'Xác minh OTP thành công nhưng không thể tạo phiên đăng nhập. Vui lòng thử đăng nhập.'
+              );
+              return;
             }
           }
         }
         setOtpSuccess(true);
-        window.setTimeout(() => onClose(), 1100);
+        if (existingFirebaseAccount) {
+          window.setTimeout(() => {
+            setOtpState(null);
+            setOtpSuccess(false);
+            setTab('login');
+            setEmail(normalizedEmail);
+            setInfoMsg('Email đã được xác minh và tài khoản đã tồn tại. Vui lòng đăng nhập bằng mật khẩu hiện có hoặc Google.');
+          }, 1200);
+          return;
+        }
+        window.setTimeout(() => {
+          if (otpState.password) {
+            onClose();
+          } else {
+            setOtpState(null);
+            setOtpSuccess(false);
+            setTab('login');
+            setEmail(normalizedEmail);
+            setInfoMsg('Xác minh email thành công. Vui lòng đăng nhập.');
+          }
+        }, 1100);
       } else {
         const res = await apiFetch('/api/auth/reset-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: otpState.email, code, newPassword: nextPassword || '' }),
+          body: JSON.stringify({ email: normalizedEmail, code: cleanCode, newPassword: nextPassword || '' }),
         });
         const data = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
         if (!res.ok) {
-          throw new Error(translateErrorCode(data.code, data.error) || data.error || 'Không thể đặt lại mật khẩu.');
+          setErrorMsg(
+            data.error ||
+              translateErrorCode(data.code, data.error) ||
+              'Mã OTP không đúng hoặc đã hết hạn. Vui lòng bấm Gửi lại mã OTP.'
+          );
+          return;
         }
         if (isConfigured) {
-          await resetPassword(otpState.email).catch(() => {});
+          await resetPassword(normalizedEmail).catch(() => {});
         }
         setOtpSuccess(true);
         window.setTimeout(() => {
@@ -266,7 +336,11 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
         }, 1200);
       }
     } catch (err) {
-      setErrorMsg(mapFirebaseAuthError(err));
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể xác minh mã OTP lúc này. Vui lòng thử lại.'
+      );
     } finally {
       setBusy(false);
     }
@@ -352,10 +426,12 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
             <VerifyOtpView
               purpose={otpState.purpose}
               email={otpState.email}
+              initialCode={otpState.prefillCode}
               busy={busy}
               errorMsg={errorMsg}
               infoMsg={infoMsg}
               verifiedSuccess={otpSuccess}
+              onClearError={() => setErrorMsg(null)}
               onBack={() => {
                 setOtpState(null);
                 setOtpSuccess(false);
@@ -513,7 +589,31 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
                   resetSignal={turnstileReset}
                 />
 
-                {errorMsg && <div className="rounded-2xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-500">{errorMsg}</div>}
+                {errorMsg && (
+                  <div className="space-y-2 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500">
+                    <div>{errorMsg}</div>
+                    {accountExistsBanner && (
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          data-attr="auth-exists-switch-login"
+                          onClick={() => switchTab('login')}
+                          className="cursor-pointer rounded-full border border-rose-500/35 bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#D96B38] hover:text-[#D96B38]"
+                        >
+                          {t.auth.tabLogin}
+                        </button>
+                        <button
+                          type="button"
+                          data-attr="auth-exists-switch-forgot"
+                          onClick={() => switchTab('forgot')}
+                          className="cursor-pointer rounded-full border border-rose-500/35 bg-[var(--bg-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--text-primary)] hover:border-[#D96B38] hover:text-[#D96B38]"
+                        >
+                          {t.auth.tabForgot}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {infoMsg && <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-600 dark:text-emerald-400">{infoMsg}</div>}
 
                 <ShimmerButton type="submit" disabled={busy || (!turnstileToken && !turnstileBypassReason)} data-attr="auth-submit-btn" className="mt-1 min-h-[44px] w-full text-sm font-semibold">

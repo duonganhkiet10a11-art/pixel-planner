@@ -6,10 +6,12 @@ import { ShimmerButton } from '../ui';
 interface VerifyOtpViewProps {
   purpose: 'register' | 'reset';
   email: string;
+  initialCode?: string;
   busy?: boolean;
   errorMsg?: string | null;
   infoMsg?: string | null;
   verifiedSuccess?: boolean;
+  onClearError?: () => void;
   onBack: () => void;
   onVerify: (code: string, newPassword?: string) => Promise<void>;
   onResend: () => Promise<void>;
@@ -27,16 +29,21 @@ function formatMmSs(totalSeconds: number): string {
 export function VerifyOtpView({
   purpose,
   email,
+  initialCode,
   busy = false,
   errorMsg = null,
   infoMsg = null,
   verifiedSuccess = false,
+  onClearError,
   onBack,
   onVerify,
   onResend,
 }: VerifyOtpViewProps) {
   const { t, fmt } = useTranslation();
-  const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(''));
+  const [digits, setDigits] = useState<string[]>(() => {
+    const clean = String(initialCode ?? '').replace(/\D/g, '').slice(0, OTP_LENGTH);
+    return Array.from({ length: OTP_LENGTH }, (_, i) => clean[i] ?? '');
+  });
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [expiresInSec, setExpiresInSec] = useState(600);
@@ -60,9 +67,11 @@ export function VerifyOtpView({
   const applyCodeChunk = (raw: string, startIdx: number) => {
     const clean = raw.replace(/\D/g, '');
     if (!clean) return;
+    onClearError?.();
     const next = [...digits];
-    if (clean.length >= OTP_LENGTH && startIdx === 0) {
-      for (let i = 0; i < OTP_LENGTH; i += 1) next[i] = clean[i] ?? '';
+    if (clean.length >= OTP_LENGTH) {
+      const six = clean.slice(0, OTP_LENGTH);
+      for (let i = 0; i < OTP_LENGTH; i += 1) next[i] = six[i] ?? '';
       setDigits(next);
       inputRefs.current[OTP_LENGTH - 1]?.focus();
       return;
@@ -78,6 +87,7 @@ export function VerifyOtpView({
   };
 
   const handleDigitChange = (idx: number, val: string) => {
+    onClearError?.();
     const clean = val.replace(/\D/g, '');
     if (!clean) {
       const next = [...digits];
@@ -109,9 +119,10 @@ export function VerifyOtpView({
   };
 
   const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('text').replace(/\D/g, '');
+    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, OTP_LENGTH);
     if (!text) return;
     e.preventDefault();
+    onClearError?.();
     applyCodeChunk(text, 0);
   };
 
@@ -123,6 +134,7 @@ export function VerifyOtpView({
 
   const handleResendClick = async () => {
     if (busy || resendCooldown > 0) return;
+    onClearError?.();
     await onResend();
     setExpiresInSec(600);
     setResendCooldown(60);
