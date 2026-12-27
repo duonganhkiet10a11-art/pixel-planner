@@ -1,4 +1,4 @@
-import { MoonStar, RefreshCw } from 'lucide-react';
+import { Award, MoonStar, RefreshCw, Zap } from 'lucide-react';
 import { isElectronApp } from '../../hooks/useAppVersionCheck';
 import type { NetworkConnectionState } from '../../hooks/useNetworkStatus';
 import { useTranslation } from '../../i18n/I18nContext';
@@ -19,6 +19,7 @@ interface LuxuryHeaderProps {
   networkStatus?: NetworkConnectionState;
   onReconnectNow?: () => void;
   hasPendingUpdate?: boolean;
+  isInstallingUpdate?: boolean;
   onApplyUpdate?: () => void;
   onlineCount?: number;
   syncStatus?: 'synced' | 'syncing' | 'queued';
@@ -32,6 +33,8 @@ interface LuxuryHeaderProps {
   onOpenOnboarding?: () => void;
   onOpenLanding?: () => void;
   onOpenDailyRitual?: () => void;
+  onOpenWeeklyRecap?: () => void;
+  onOpenQuickCapture?: () => void;
 }
 
 export function LuxuryHeader({
@@ -39,10 +42,13 @@ export function LuxuryHeader({
   networkStatus = 'online',
   onReconnectNow,
   hasPendingUpdate = false,
+  isInstallingUpdate = false,
   onApplyUpdate,
   workStartHour = '09:00',
   workEndHour = '18:00',
   onOpenDailyRitual,
+  onOpenWeeklyRecap,
+  onOpenQuickCapture,
 }: LuxuryHeaderProps) {
   const { t, fmt } = useTranslation();
   const isDesktopApp = isElectronApp;
@@ -122,16 +128,42 @@ export function LuxuryHeader({
           {isElectronApp && hasPendingUpdate && onApplyUpdate && (
             <button
               type="button"
+              disabled={isInstallingUpdate}
               onClick={onApplyUpdate}
               data-attr="header-restart-update"
-              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#D96B38] px-3 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#C25928]"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#D96B38] px-3 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#C25928] disabled:cursor-wait disabled:opacity-90"
             >
-              <RefreshCw className="h-3 w-3" />
-              <span>{t.common.restartToUpdate}</span>
+              <RefreshCw className={`h-3 w-3 ${isInstallingUpdate ? 'animate-spin' : ''}`} />
+              <span>{isInstallingUpdate ? t.common.installingUpdate : t.common.restartToUpdate}</span>
             </button>
           )}
 
           <LanguageSwitcher compact />
+
+          {onOpenQuickCapture && (
+            <button
+              type="button"
+              onClick={onOpenQuickCapture}
+              data-attr="header-quick-capture"
+              title="Ctrl+Shift+Space"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+            >
+              <Zap className="h-3.5 w-3.5 text-[#D96B38]" strokeWidth={1.8} />
+              <span className="hidden xl:inline">{t.workspace.schedule.brainDump}</span>
+            </button>
+          )}
+
+          {onOpenWeeklyRecap && (
+            <button
+              type="button"
+              onClick={onOpenWeeklyRecap}
+              data-attr="header-weekly-recap"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+            >
+              <Award className="h-3.5 w-3.5 text-[#D96B38]" strokeWidth={1.8} />
+              <span className="hidden xl:inline">Recap</span>
+            </button>
+          )}
 
           {onOpenDailyRitual && (
             <button

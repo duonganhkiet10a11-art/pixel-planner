@@ -109,9 +109,6 @@ export function AuthModal({ open, authNotice = null, onClose, onContinueAsGuest 
     setOtpSuccess(false);
     setErrorMsg(null);
     setInfoMsg(null);
-    setTurnstileToken(null);
-    setTurnstileBypassReason(null);
-    setTurnstileReset((v) => v + 1);
   };
 
   const handleGoogle = async () => {

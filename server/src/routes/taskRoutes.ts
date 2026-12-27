@@ -16,6 +16,8 @@ import {
 } from '../schemas/apiSchemas';
 import { generateTaskPraise } from '../services/aiCompanionService';
 import { ensureDefaultChatSession } from '../services/chatSessionService';
+import { buildIcsCalendar } from '../services/icsExportHelper';
+import { rescueOverdueTasks } from '../services/overdueRescueService';
 import { assertTaskCreationAllowed, PlanGuardError } from '../middlewares/planGuard';
 
 export const taskRouter = Router();
@@ -45,6 +47,52 @@ taskRouter.get('/', async (req: Request, res: Response, next: NextFunction) => {
     });
 
     res.json(tasks);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/tasks/export.ics — RFC 5545 iCalendar export (day/week) scoped to ownerUid
+taskRouter.get('/export.ics', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ownerUid = resolveOwnerUid(req);
+    const scope = req.query.scope === 'week' ? 'week' : 'day';
+    const rawDate = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : getVietnamToday();
+
+    let whereDate: string | { gte: string; lte: string } = rawDate;
+    if (scope === 'week') {
+      const [y, m, d] = rawDate.split('-').map(Number);
+      const endDt = new Date(Date.UTC(y || 2026, (m || 1) - 1, (d || 1) + 6));
+      whereDate = { gte: rawDate, lte: endDt.toISOString().slice(0, 10) };
+    }
+
+    const tasks = await prisma.task.findMany({
+      where: { ownerUid, dueDate: whereDate },
+      orderBy: [{ dueDate: 'asc' }, { dueTime: 'asc' }, { orderIndex: 'asc' }],
+    });
+
+    const ics = buildIcsCalendar(tasks, `Pixel Planner (${scope})`);
+    const filename = `pixel-planner-${scope}-${rawDate}.ics`;
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(ics);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/tasks/reschedule-overdue — One-tap overdue rescue inside a single Prisma $transaction
+taskRouter.post('/reschedule-overdue', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const ownerUid = resolveOwnerUid(req);
+    const result = await rescueOverdueTasks(ownerUid);
+    if (result.rescheduledCount > 0) {
+      emitTasksSync('updated', undefined, ownerUid);
+    }
+    res.json(result);
   } catch (err) {
     next(err);
   }

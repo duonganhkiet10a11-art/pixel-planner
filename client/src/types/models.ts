@@ -424,6 +424,36 @@ export interface SystemErrorLogItem {
 }
 
 export type FeedbackCategory = 'FEATURE' | 'BUG' | 'UX' | 'OTHER';
+export type DailyEnergyLevel = 'HIGH' | 'NORMAL' | 'TIRED';
+
+export interface DailyCheckinState {
+  focusStreak: number;
+  lastCheckinDate: string | null;
+  dailyEnergyLevel: DailyEnergyLevel | null;
+  checkedInToday: boolean;
+  recommendedDeepWorkMinutes: number;
+  today: string;
+}
+
+export interface WeeklyRecapDay {
+  date: string;
+  label: string;
+  completed: number;
+  total: number;
+  minutes: number;
+}
+
+export interface WeeklyRecapData {
+  rangeStart: string;
+  rangeEnd: string;
+  totalDeepWorkMinutes: number;
+  completedTasksCount: number;
+  totalTasksCount: number;
+  completionRatePct: number;
+  peakProductivityHour: string | null;
+  focusStreak: number;
+  dailyBreakdown: WeeklyRecapDay[];
+}
 
 export interface ProductFeedbackItem {
   id: string;

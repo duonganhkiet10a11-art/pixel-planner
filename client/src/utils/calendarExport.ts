@@ -1,6 +1,8 @@
 import * as XLSX from 'xlsx';
+import { apiFetch, canAccessProtectedApi } from '../lib/api';
 import type { Task } from '../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from './analytics';
+import { getVietnamToday } from './dateTime';
 
 const FOCUS_LOG_KEY = 'pixel_planner_focus_minutes_v1';
 
@@ -20,6 +22,87 @@ function toIcsDateTime(date: string, time: string, addMinutes = 0): string {
   return `${dt.getUTCFullYear()}${pad(dt.getUTCMonth() + 1)}${pad(dt.getUTCDate())}T${pad(dt.getUTCHours())}${pad(dt.getUTCMinutes())}00`;
 }
 
+export function buildGoogleCalendarUrl(input: {
+  title: string;
+  dueDate: string;
+  dueTime?: string | null;
+  durationMinutes?: number;
+  description?: string | null;
+}): string {
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: input.title,
+    ctz: 'Asia/Ho_Chi_Minh',
+  });
+  if (input.dueTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(input.dueTime)) {
+    const start = toIcsDateTime(input.dueDate, input.dueTime, 0);
+    const end = toIcsDateTime(input.dueDate, input.dueTime, input.durationMinutes ?? 45);
+    params.set('dates', `${start}/${end}`);
+  } else {
+    const ymd = input.dueDate.replace(/-/g, '');
+    params.set('dates', `${ymd}/${ymd}`);
+  }
+  if (input.description) params.set('details', input.description);
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+export function exportPlanTasksToIcs(
+  planTasks: Array<{ title: string; scheduledTime?: string; durationMinutes?: number }>,
+  date = getVietnamToday()
+): void {
+  const mapped: Task[] = planTasks.map((pt, idx) => ({
+    id: `plan-${date}-${idx}-${Date.now()}`,
+    title: pt.title,
+    description: pt.durationMinutes ? `[${pt.durationMinutes}p]` : null,
+    category: 'WORK',
+    priority: 'MEDIUM',
+    dueDate: date,
+    dueTime: pt.scheduledTime ?? null,
+    reminderAt: null,
+    isNotified: false,
+    isCompleted: false,
+    completedAt: null,
+    isImportantDay: false,
+    repeatType: 'NONE',
+    orderIndex: idx,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+  exportTasksToIcs(mapped, `pixel-planner-ai-plan-${date}.ics`);
+}
+
+export async function downloadServerIcs(
+  fallbackTasks: Task[],
+  scope: 'day' | 'week' = 'day',
+  date = getVietnamToday()
+): Promise<boolean> {
+  if (canAccessProtectedApi()) {
+    try {
+      const res = await apiFetch(`/api/tasks/export.ics?scope=${scope}&date=${encodeURIComponent(date)}`);
+      if (res.ok) {
+        const text = await res.text();
+        if (text.includes('BEGIN:VEVENT') || fallbackTasks.length === 0) {
+          const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `pixel-planner-${scope}-${date}.ics`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          trackEvent(ANALYTICS_EVENTS.CALENDAR_EXPORTED, { format: 'ics_server', scope });
+          return true;
+        }
+      }
+    } catch {
+      // Fallback cleanly to local RFC 5545 export
+    }
+  }
+  exportTasksToIcs(fallbackTasks, `pixel-planner-${scope}-${date}.ics`);
+  return true;
+}
+
 export function exportTasksToIcs(tasks: Task[], filename = 'pixel-planner-schedule.ics'): void {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -27,16 +110,19 @@ export function exportTasksToIcs(tasks: Task[], filename = 'pixel-planner-schedu
     'PRODID:-//Pixel Planner//Schedule Export//VI',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
+    'X-WR-TIMEZONE:Asia/Ho_Chi_Minh',
   ];
 
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   for (const t of tasks) {
+    const durMatch = t.description?.match(/\[(\d{2,3})p\]/);
+    const durMin = durMatch ? Math.min(360, Math.max(15, Number(durMatch[1]))) : 45;
     lines.push('BEGIN:VEVENT');
     lines.push(`UID:${t.id}@pixelplanner.app`);
     lines.push(`DTSTAMP:${stamp}`);
     if (t.dueTime && /^\d{2}:\d{2}$/.test(t.dueTime)) {
       lines.push(`DTSTART;TZID=Asia/Ho_Chi_Minh:${toIcsDateTime(t.dueDate, t.dueTime, 0)}`);
-      lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${toIcsDateTime(t.dueDate, t.dueTime, 45)}`);
+      lines.push(`DTEND;TZID=Asia/Ho_Chi_Minh:${toIcsDateTime(t.dueDate, t.dueTime, durMin)}`);
     } else {
       const ymd = t.dueDate.replace(/-/g, '');
       lines.push(`DTSTART;VALUE=DATE:${ymd}`);

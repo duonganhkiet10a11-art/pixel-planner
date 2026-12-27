@@ -100,6 +100,9 @@ authOtpRouter.get('/me', async (req: Request, res: Response, next: NextFunction)
         planCycle: null,
         planExpiresAt: null,
         isStudentVerified: false,
+        focusStreak: 0,
+        lastCheckinDate: null,
+        dailyEnergyLevel: null,
       });
       return;
     }
@@ -120,6 +123,9 @@ authOtpRouter.get('/me', async (req: Request, res: Response, next: NextFunction)
       planCycle: dbUser.planCycle,
       planExpiresAt: dbUser.planExpiresAt ? dbUser.planExpiresAt.toISOString() : null,
       isStudentVerified: Boolean(dbUser.isStudentVerified),
+      focusStreak: dbUser.focusStreak ?? 0,
+      lastCheckinDate: dbUser.lastCheckinDate ?? null,
+      dailyEnergyLevel: dbUser.dailyEnergyLevel ?? null,
     });
   } catch (err) {
     next(err);

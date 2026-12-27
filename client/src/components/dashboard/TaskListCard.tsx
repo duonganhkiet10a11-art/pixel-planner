@@ -17,6 +17,7 @@ import { areSamplesDismissed, buildSampleTasks, dismissSampleTasks } from '../..
 import { addDaysToDate, isCrossMidnightShift, parseMinutes } from '../../utils/timeScheduleUtils';
 import { BentoCard } from '../ui';
 import { MobileWorkspaceView } from './MobileWorkspaceView';
+import { OverdueRescueBar } from './OverdueRescueBar';
 import { ShiftBriefingCard } from './ShiftBriefingCard';
 import { SortableTaskRow } from './SortableTaskRow';
 import { SchedulePageHeader, TaskListToolbar, type ScheduleViewMode, type TaskViewDensity } from './TaskListToolbar';
@@ -44,6 +45,9 @@ interface TaskListCardProps {
   highlightedTaskIds?: string[];
   canMultiDayAutoSchedule?: boolean;
   canExportReport?: boolean;
+  overdueCount?: number;
+  onRescheduleOverdue?: () => Promise<void>;
+  onOpenWeeklyRecap?: () => void;
   onMultiDayAutoSchedule?: () => void;
   onExportReport?: () => void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
@@ -81,6 +85,9 @@ export const TaskListCard = memo(function TaskListCard({
   highlightedTaskIds = [],
   canMultiDayAutoSchedule = false,
   canExportReport = false,
+  overdueCount = 0,
+  onRescheduleOverdue,
+  onOpenWeeklyRecap,
   onMultiDayAutoSchedule,
   onExportReport,
   onOpenPlanUpgrade,
@@ -199,6 +206,9 @@ export const TaskListCard = memo(function TaskListCard({
       {settings && onOpenBrainDump && (
         <ShiftBriefingCard tasks={effectiveTasks} settings={settings} today={defaultDate} onOpenBrainDump={onOpenBrainDump} />
       )}
+      {!isSampleMode && onRescheduleOverdue && overdueCount > 0 && (
+        <OverdueRescueBar overdueCount={overdueCount} onRescue={onRescheduleOverdue} />
+      )}
       {viewMode === 'list' && (
         <MobileWorkspaceView
           selectedDate={selectedDate}
@@ -233,6 +243,7 @@ export const TaskListCard = memo(function TaskListCard({
           canExportReport={canExportReport}
           onMultiDayAutoSchedule={onMultiDayAutoSchedule}
           onExportReport={onExportReport}
+          onOpenWeeklyRecap={onOpenWeeklyRecap}
           onOpenPlanUpgrade={onOpenPlanUpgrade}
           onShiftDate={(d) => setSelectedDate((cur) => addDaysToDate(cur, d))}
           onResetToday={() => setSelectedDate(defaultDate)}

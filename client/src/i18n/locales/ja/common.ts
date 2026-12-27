@@ -26,6 +26,7 @@ export const jaCommon: TranslationSchema['common'] = {
   later: 'あとで',
   updateNow: '今すぐ更新',
   restartToUpdate: '↻ 再起動して更新',
+  installingUpdate: 'アップデートをインストールして再起動中...',
   restartToApply: '再起動して適用',
   newVersionReady: 'Pixel Planner v{version} の準備が整いました。新機能をご確認ください。',
   newVersionAvailable: '新バージョン v{version} が利用可能です',

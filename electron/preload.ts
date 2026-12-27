@@ -30,6 +30,19 @@ const desktopBridge = {
     ipcRenderer.on('pixel:tray-action', handler);
     return () => ipcRenderer.removeListener('pixel:tray-action', handler);
   },
+  hideQuickCapture: () => ipcRenderer.invoke('quick-capture:hide'),
+  toggleQuickCapture: () => ipcRenderer.invoke('quick-capture:toggle'),
+  notifyQuickCaptureCreated: (payload: unknown) => ipcRenderer.invoke('quick-capture:submitted', payload),
+  onQuickCaptureCreated: (cb: (payload: unknown) => void) => {
+    const handler = (_e: unknown, payload: unknown) => cb(payload);
+    ipcRenderer.on('pixel:quick-capture-created', handler);
+    return () => ipcRenderer.removeListener('pixel:quick-capture-created', handler);
+  },
+  onQuickCaptureOpen: (cb: () => void) => {
+    const handler = () => cb();
+    ipcRenderer.on('pixel:quick-capture-open', handler);
+    return () => ipcRenderer.removeListener('pixel:quick-capture-open', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('pixelDesktop', desktopBridge);

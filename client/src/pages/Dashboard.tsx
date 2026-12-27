@@ -17,13 +17,14 @@ import { useWorkspaceActions } from '../hooks/useWorkspaceActions';
 import { useTranslation } from '../i18n/I18nContext';
 import { getStudioExtensionCopy } from '../i18n/studioExtensionCopy';
 import { applyThemeToDocument } from '../styles/themes';
-import { apiFetch, isLocalBackendTarget } from '../lib/api';
-import type { AgentReceipt, BillingCycle, ChatMessage, PinnedMessageItem, PlanTier, Task } from '../types/models';
+import { apiFetch, canAccessProtectedApi, isLocalBackendTarget } from '../lib/api';
+import type { AgentReceipt, BillingCycle, ChatMessage, DailyEnergyLevel, PinnedMessageItem, PlanTier, Task } from '../types/models';
+import { getRetentionCopy } from '../i18n/retentionCopy';
 import { ANALYTICS_EVENTS, setAnalyticsLocked, trackEvent } from '../utils/analytics';
 import { getVietnamToday } from '../utils/dateTime';
 import { buildSampleTasks } from '../utils/sampleTasks';
 import { buildShiftBriefing } from '../utils/shiftBriefingUtils';
-import { isCrossMidnightShift, SHIFT_PRESETS } from '../utils/timeScheduleUtils';
+import { addDaysToDate, formatMinutes, isCrossMidnightShift, parseMinutes, parseTaskDurationMinutes, SHIFT_PRESETS } from '../utils/timeScheduleUtils';
 import { soundManager } from '../utils/soundManager';
 import { DEFAULT_USER_SETTING } from '../utils/professionPrompts';
 import { readGuestChatSnapshot } from '../utils/guestChatSnapshot';
@@ -40,8 +41,11 @@ import { DesktopNavRail, type DesktopToolModalTab, type DesktopWorkspaceView } f
 import { DesktopSessionSidebar } from '../components/dashboard/DesktopSessionSidebar';
 import { DesktopStatusBar } from '../components/dashboard/DesktopStatusBar';
 import { LuxuryHeader, type DashboardTab } from '../components/dashboard/LuxuryHeader';
+import { DailyCheckinCard } from '../components/dashboard/DailyCheckinCard';
 import { OnboardingChecklist } from '../components/dashboard/OnboardingChecklist';
+import { QuickCaptureModal } from '../components/dashboard/QuickCaptureModal';
 import { RailSettingsPopover } from '../components/dashboard/RailSettingsPopover';
+import { WeeklyRecapModal } from '../components/dashboard/WeeklyRecapModal';
 import { WhatsNewModal } from '../components/dashboard/WhatsNewModal';
 import type { SettingsTabId } from '../components/settings/SettingsShell';
 import { type MobileDockTab } from '../components/dashboard/MobileBottomDock';
@@ -117,6 +121,10 @@ export function Dashboard() {
   const [settingsPopoverOpen, setSettingsPopoverOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
+  const [weeklyRecapOpen, setWeeklyRecapOpen] = useState(false);
+  const [dailyEnergyLevel, setDailyEnergyLevel] = useState<DailyEnergyLevel | null>(null);
+  const [focusStreak, setFocusStreak] = useState(0);
   const [commandPaletteSignal, setCommandPaletteSignal] = useState(0);
   const pendingBillingIntentRef = useRef<
     { type: 'checkout'; plan: Exclude<PlanTier, 'FREE'>; cycle: BillingCycle } | { type: 'student' } | null
@@ -133,7 +141,7 @@ export function Dashboard() {
   const [hasFocusedOnce, setHasFocusedOnce] = useState(false);
   const autoOpenedForKeyRef = useRef<string | null>(null);
   const importingGuestUidRef = useRef<string | null>(null);
-  const { pendingUpdate, checkStatus, applyUpdateNow, checkNow } = useAppVersionCheck();
+  const { pendingUpdate, checkStatus, isInstallingUpdate, applyUpdateNow, checkNow } = useAppVersionCheck();
 
   const showLanding = (!isAuthInitializing || viewMode !== 'auto') && (viewMode === 'landing' || (viewMode === 'auto' && !user && !hasEnteredWorkspace));
   const canReturnToWorkspace = Boolean(user) || hasEnteredWorkspace;
@@ -451,6 +459,8 @@ export function Dashboard() {
 
   const paletteActions = {
     onCreateTask: () => setCreateDateModal(today),
+    onOpenQuickCapture: () => setQuickCaptureOpen(true),
+    onOpenWeeklyRecap: () => setWeeklyRecapOpen(true),
     onOpenAi: () => { handleDockSelect('ai'); setExpandChatSignal((n) => n + 1); },
     onOpenToday: () => { handleDockSelect('schedule'); },
     onOpenDeepWork: startDeepWork,
@@ -463,6 +473,144 @@ export function Dashboard() {
   };
 
   const pendingCount = activeTasks.filter((t) => !t.isCompleted).length;
+  const overdueTasks = useMemo(() => {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const nowMin = (Number(parts.find((p) => p.type === 'hour')?.value ?? '9') % 24) * 60 + Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+    return activeTasks.filter((tk) => {
+      if (tk.isCompleted) return false;
+      if (tk.dueDate < today) return true;
+      if (tk.dueDate !== today) return false;
+      const startMin = parseMinutes(tk.dueTime);
+      if (startMin === null) return false;
+      const dur = parseTaskDurationMinutes(tk, 45);
+      return startMin + dur < nowMin;
+    });
+  }, [activeTasks, today]);
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'Space') {
+        e.preventDefault();
+        setQuickCaptureOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    const desk = (window as unknown as {
+      pixelDesktop?: { onQuickCaptureCreated?: (cb: (p: { summary?: string; tasks?: Array<{ title: string; scheduledTime?: string; durationMinutes?: number; category: Task['category']; priority: Task['priority'] }> }) => void) => () => void };
+    }).pixelDesktop;
+    const unsubQc = desk?.onQuickCaptureCreated?.((payload) => {
+      void syncNow();
+      if (payload?.tasks?.length && cloud.cloudEnabled) {
+        void Promise.all(
+          payload.tasks.map((pt) =>
+            cloud.createCloudTask({
+              title: pt.title,
+              description: pt.durationMinutes ? `[${pt.durationMinutes}p]` : null,
+              category: pt.category,
+              priority: pt.priority,
+              dueDate: today,
+              dueTime: pt.scheduledTime ?? null,
+              isImportantDay: false,
+              repeatType: 'NONE',
+            })
+          )
+        );
+      }
+      if (payload?.summary) triggerNudge('Quick Capture', payload.summary);
+    });
+    return () => {
+      window.removeEventListener('keydown', onShortcut);
+      unsubQc?.();
+    };
+  }, [cloud, syncNow, today]);
+
+  useEffect(() => {
+    if (showLanding) return;
+    const dow = new Date(`${today}T12:00:00+07:00`).getUTCDay();
+    if (dow !== 0) return;
+    const key = `pp_sunday_recap_nudged_${today}`;
+    try {
+      if (window.localStorage.getItem(key) === '1') return;
+      window.localStorage.setItem(key, '1');
+      const rCopy = getRetentionCopy(lang).weeklyRecap;
+      triggerNudge(rCopy.openBtn, rCopy.sundayNudge);
+    } catch { /* ignore */ }
+  }, [showLanding, today, lang]);
+
+  const handleRescueOverdue = async () => {
+    const rCopy = getRetentionCopy(lang).overdueRescue;
+    if (overdueTasks.length === 0) {
+      triggerNudge(rCopy.label, rCopy.noneLeft);
+      return;
+    }
+    let movedToday = 0;
+    let movedTomorrow = 0;
+    let serverHandled = false;
+    if (canAccessProtectedApi()) {
+      const res = await apiFetch('/api/tasks/reschedule-overdue', { method: 'POST' }).catch(() => null);
+      if (res?.ok) {
+        const out = (await res.json()) as {
+          rescheduledCount: number;
+          movedTodayCount: number;
+          movedTomorrowCount: number;
+          tasks?: Task[];
+        };
+        if (out.rescheduledCount > 0) {
+          serverHandled = true;
+          movedToday = out.movedTodayCount;
+          movedTomorrow = out.movedTomorrowCount;
+          if (cloud.cloudEnabled && out.tasks?.length) {
+            for (const updated of out.tasks) {
+              await cloud.updateCloudTask(updated.id, {
+                dueDate: updated.dueDate,
+                dueTime: updated.dueTime,
+              });
+            }
+          }
+          await syncNow();
+        }
+      }
+    }
+    if (!serverHandled) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date());
+      const nowMin = (Number(parts.find((p) => p.type === 'hour')?.value ?? '9') % 24) * 60 + Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+      const endMin = isCrossMidnightShift(activeSettings.workStartHour, activeSettings.workEndHour)
+        ? 23 * 60 + 45
+        : Math.max((parseMinutes(activeSettings.workStartHour) ?? 540) + 60, parseMinutes(activeSettings.workEndHour) ?? 1080);
+      const tomorrow = addDaysToDate(today, 1);
+      let cursorToday = Math.ceil(Math.max(parseMinutes(activeSettings.workStartHour) ?? 540, nowMin + 10) / 15) * 15;
+      let cursorTomorrow = parseMinutes(activeSettings.workStartHour) ?? 540;
+      for (const tk of overdueTasks) {
+        const dur = parseTaskDurationMinutes(tk, 45);
+        if (cursorToday + dur <= endMin) {
+          const nextTime = formatMinutes(cursorToday);
+          await handleEditSave(tk.id, { dueDate: today, dueTime: nextTime });
+          cursorToday += dur + 10;
+          movedToday += 1;
+        } else {
+          const nextTime = formatMinutes(Math.min(23 * 60 + 30, cursorTomorrow));
+          await handleEditSave(tk.id, { dueDate: tomorrow, dueTime: nextTime });
+          cursorTomorrow += dur + 10;
+          movedTomorrow += 1;
+        }
+      }
+    }
+    const msg =
+      movedTomorrow > 0
+        ? rCopy.doneSplit.replace('{today}', String(movedToday)).replace('{tomorrow}', String(movedTomorrow))
+        : rCopy.doneToday.replace('{count}', String(movedToday));
+    triggerNudge(rCopy.label, msg);
+  };
   const userDisplayName = activeSettings.displayName?.trim() || user?.displayName?.trim() || user?.email?.split('@')[0] || 'Bạn';
   const accountTierLabel = Boolean(activeSettings.localOnlyLock)
     ? 'Local Mode'
@@ -630,6 +778,7 @@ export function Dashboard() {
             networkStatus={networkStatus}
             onReconnectNow={reconnectNow}
             hasPendingUpdate={Boolean(pendingUpdate)}
+            isInstallingUpdate={isInstallingUpdate}
             onApplyUpdate={applyUpdateNow}
             professionLabel={roleBadgeLabel}
             userDisplayName={userDisplayName}
@@ -638,12 +787,24 @@ export function Dashboard() {
             localOnlyLock={Boolean(activeSettings.localOnlyLock)}
             currentPlan={currentPlan}
             onOpenPlanUpgrade={openUpgradeModal}
+            onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+            onOpenWeeklyRecap={() => setWeeklyRecapOpen(true)}
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
           <div className={`mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 pt-1 sm:px-5 lg:px-6 lg:py-4 ${activeTab === 'today' && mobileDockTab === 'ai' ? 'overflow-hidden pb-1' : 'mobile-scroll-touch overflow-y-auto pb-8 lg:overflow-hidden lg:pb-4'}`}>
             <div className="shrink-0">
               <IosInstallAndPushBanner />
+              {activeTab === 'today' && (
+                <DailyCheckinCard
+                  scopeKey={user?.uid ?? 'guest'}
+                  isAuthenticated={Boolean(user)}
+                  onEnergyChange={(level, _mins, streak) => {
+                    setDailyEnergyLevel(level);
+                    setFocusStreak(streak);
+                  }}
+                />
+              )}
               {activeTab === 'today' && (
                 <OnboardingChecklist
                   scopeKey={user?.uid ?? 'guest'}
@@ -722,6 +883,9 @@ export function Dashboard() {
                     viewMode={scheduleViewMode} onChangeViewMode={setScheduleViewMode} highlightedTaskIds={highlightedTaskIds}
                     canMultiDayAutoSchedule={entitlements.canMultiDayAutoSchedule}
                     canExportReport={entitlements.canExportReport}
+                    overdueCount={overdueTasks.length}
+                    onRescheduleOverdue={handleRescueOverdue}
+                    onOpenWeeklyRecap={() => setWeeklyRecapOpen(true)}
                     onOpenPlanUpgrade={openUpgradeModal}
                     onMultiDayAutoSchedule={() => {
                       void apiFetch('/api/ai/auto-schedule', {
@@ -831,6 +995,8 @@ export function Dashboard() {
         onClose={() => setMobileDrawerOpen(false)}
         onNavigate={handleMobileDrawerNavigate}
         onOpenBrainDump={() => setBrainDumpOpen(true)}
+        onOpenQuickCapture={() => setQuickCaptureOpen(true)}
+        onOpenWeeklyRecap={() => setWeeklyRecapOpen(true)}
         onOpenTool={setToolModalTab}
         onOpenNotifications={() => setToolModalTab('notifications')}
         onToggleTheme={handleToggleLightDark}
@@ -870,6 +1036,41 @@ export function Dashboard() {
       />
 
       <WhatsNewModal open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} />
+
+      <QuickCaptureModal
+        open={quickCaptureOpen}
+        existingTasks={activeTasks}
+        settings={activeSettings}
+        onClose={() => setQuickCaptureOpen(false)}
+        onCreatedTasks={async (created) => {
+          if (cloud.cloudEnabled) {
+            for (const item of created) {
+              await cloud.createCloudTask({
+                title: item.title,
+                description: item.durationMinutes ? `[${item.durationMinutes}p]` : null,
+                category: item.category,
+                priority: item.priority,
+                dueDate: today,
+                dueTime: item.dueTime ?? null,
+                isImportantDay: false,
+                repeatType: 'NONE',
+              });
+            }
+          } else {
+            await syncNow();
+          }
+        }}
+        onToast={(title, body) => triggerNudge(title, body)}
+      />
+
+      <WeeklyRecapModal
+        open={weeklyRecapOpen}
+        tasks={activeTasks}
+        focusStreak={focusStreak}
+        isDark={activeSettings.theme === 'OBSIDIAN_DARK'}
+        onClose={() => setWeeklyRecapOpen(false)}
+        onToast={(title, body) => triggerNudge(title, body)}
+      />
 
       <WorkspaceToolsModal
         activeTab={toolModalTab}
@@ -918,6 +1119,8 @@ export function Dashboard() {
       <DashboardModals
         today={today} activeSettings={activeSettings} activeTasks={activeTasks}
         editingTask={editingTask} createDateModal={createDateModal} focusTask={focusTask} dailyRitualOpen={dailyRitualOpen} onboardingOpen={onboardingOpen}
+        dailyEnergyLevel={dailyEnergyLevel}
+        onOpenWeeklyRecap={() => setWeeklyRecapOpen(true)}
         onCloseEdit={() => setEditingTask(null)} onSaveEdit={handleEditSave} onCloseCreate={() => setCreateDateModal(null)} onCreateTask={handleCreateTask}
         onCloseFocus={() => setFocusTask(null)}
         onWrapUpFocus={(completedTask) => {

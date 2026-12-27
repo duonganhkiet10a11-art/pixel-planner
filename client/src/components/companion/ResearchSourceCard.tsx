@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { CalendarPlus, Check, CheckCircle2, ExternalLink, FileText, Globe } from 'lucide-react';
+import { CalendarPlus, Check, CheckCircle2, Download, ExternalLink, FileText, Globe } from 'lucide-react';
+import { useTranslation } from '../../i18n/I18nContext';
+import { getRetentionCopy } from '../../i18n/retentionCopy';
 import type { ExecutionStepItem, TaskCategory, TaskPriority, WebSourceMeta } from '../../types/models';
+import { buildGoogleCalendarUrl, exportPlanTasksToIcs } from '../../utils/calendarExport';
+import { getVietnamToday } from '../../utils/dateTime';
 import { LuxuryButton } from '../ui';
 
 export interface PlanTaskCandidate {
@@ -118,10 +122,26 @@ export function ResearchSourceBar({
   onBatchAddTasks?: (tasks: PlanTaskCandidate[], messageId?: string) => Promise<void>;
   onViewSchedule?: () => void;
 }) {
+  const { lang } = useTranslation();
+  const calCopy = getRetentionCopy(lang).calendarSync;
   const [adding, setAdding] = useState(false);
   const [localAdded, setLocalAdded] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const added = Boolean(isApplied || localAdded);
+  const today = getVietnamToday();
+  const firstPlanTask = planTasks[0];
+  const gcalHref = firstPlanTask
+    ? buildGoogleCalendarUrl({
+        title: firstPlanTask.title,
+        dueDate: today,
+        dueTime: firstPlanTask.scheduledTime,
+        durationMinutes: firstPlanTask.durationMinutes ?? 45,
+        description:
+          planTasks.length > 1
+            ? planTasks.map((pt) => `${pt.scheduledTime || '--:--'} · ${pt.title}`).join('\n')
+            : undefined,
+      })
+    : null;
 
   if (sources.length === 0 && planTasks.length === 0 && !appliedBanner) return null;
 
@@ -250,6 +270,27 @@ export function ResearchSourceBar({
             >
               {expanded ? 'Thu gọn' : 'Xem chi tiết'}
             </button>
+            <button
+              type="button"
+              data-attr="research-download-ics"
+              onClick={() => exportPlanTasksToIcs(planTasks, today)}
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span>{calCopy.downloadIcs}</span>
+            </button>
+            {gcalHref && (
+              <a
+                href={gcalHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-attr="research-add-google-calendar"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+              >
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                <span>{calCopy.addGoogle}</span>
+              </a>
+            )}
           </div>
         </div>
       )}

@@ -129,6 +129,7 @@ export function TurnstileWidget({
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: resolveTurnstileSiteKey(),
           theme,
+          'refresh-expired': 'auto',
           language: lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'vi',
           callback: (token: string) => {
             if (cancelled) return;

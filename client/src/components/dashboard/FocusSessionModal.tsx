@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Coffee, FileText, Headphones, Pause, Play, RotateCcw, Sparkles, Target, X } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
-import type { BreakPreference, Task } from '../../types/models';
+import type { BreakPreference, DailyEnergyLevel, Task } from '../../types/models';
 import { ANALYTICS_EVENTS, trackEvent } from '../../utils/analytics';
 import { addDailyFocusMinutes } from '../../utils/calendarExport';
 import { soundManager } from '../../utils/soundManager';
@@ -12,14 +12,22 @@ interface FocusSessionModalProps {
   task: Task | null;
   today: string;
   breakPreference: BreakPreference;
+  dailyEnergyLevel?: DailyEnergyLevel | null;
   onClose: () => void;
   onCompleteTask: (task: Task) => Promise<void>;
   onWrapUpNext?: (completedTask: Task) => void;
 }
 
-export function FocusSessionModal({ task, today, breakPreference, onClose, onCompleteTask, onWrapUpNext }: FocusSessionModalProps) {
+function resolveAdaptiveCadence(breakPreference: BreakPreference, level?: DailyEnergyLevel | null): { focus: number; rest: number } {
+  if (level === 'TIRED') return { focus: 25, rest: 5 };
+  if (level === 'NORMAL') return { focus: 45, rest: 10 };
+  if (level === 'HIGH') return { focus: 55, rest: 10 };
+  return getCadenceMinutes(breakPreference);
+}
+
+export function FocusSessionModal({ task, today, breakPreference, dailyEnergyLevel = null, onClose, onCompleteTask, onWrapUpNext }: FocusSessionModalProps) {
   const { t } = useTranslation();
-  const cadence = getCadenceMinutes(breakPreference);
+  const cadence = resolveAdaptiveCadence(breakPreference, dailyEnergyLevel);
   const [focusMins, setFocusMins] = useState(cadence.focus);
   const [restMins, setRestMins] = useState(cadence.rest);
   const [phase, setPhase] = useState<'focus' | 'rest'>('focus');
@@ -38,7 +46,7 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
 
   useEffect(() => {
     if (!task) return;
-    const c = getCadenceMinutes(breakPreference);
+    const c = resolveAdaptiveCadence(breakPreference, dailyEnergyLevel);
     setFocusMins(c.focus);
     setRestMins(c.rest);
     setPhase('focus');
@@ -49,7 +57,7 @@ export function FocusSessionModal({ task, today, breakPreference, onClose, onCom
     return () => {
       void cancelFocusNotification();
     };
-  }, [task?.id, breakPreference]);
+  }, [task?.id, breakPreference, dailyEnergyLevel]);
 
   useEffect(() => {
     if (!task) return;

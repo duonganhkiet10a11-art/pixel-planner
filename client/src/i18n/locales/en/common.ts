@@ -26,6 +26,7 @@ export const enCommon: TranslationSchema['common'] = {
   later: 'Later',
   updateNow: 'Update now',
   restartToUpdate: '↻ Restart to Update',
+  installingUpdate: 'Installing update & restarting...',
   restartToApply: 'Restart to apply',
   newVersionReady: 'Pixel Planner v{version} is ready. Explore what changed.',
   newVersionAvailable: 'Version v{version} available',

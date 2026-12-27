@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, FileSpreadsheet, ListTodo, Plus, Sparkles, Timer, Trash2, Zap } from 'lucide-react';
+import { Award, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Download, ExternalLink, FileSpreadsheet, ListTodo, Plus, Sparkles, Timer, Trash2, Zap } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { getBillingCopy } from '../../i18n/billingCopy';
+import { getRetentionCopy } from '../../i18n/retentionCopy';
 import type { PlanTier, Task } from '../../types/models';
-import { exportTasksToIcs, exportTasksToXlsx } from '../../utils/calendarExport';
+import { buildGoogleCalendarUrl, downloadServerIcs, exportTasksToXlsx } from '../../utils/calendarExport';
 import { FeatureLockTag } from '../billing/PlanTierBadge';
 
 export type ScheduleViewMode = 'list' | 'timeline' | 'week';
@@ -83,6 +84,7 @@ interface TaskListToolbarProps {
   canExportReport?: boolean;
   onMultiDayAutoSchedule?: () => void;
   onExportReport?: () => void;
+  onOpenWeeklyRecap?: () => void;
   onOpenPlanUpgrade?: (plan?: PlanTier) => void;
   onShiftDate: (deltaDays: number) => void;
   onResetToday: () => void;
@@ -100,6 +102,7 @@ export function TaskListToolbar({
   canExportReport = false,
   onMultiDayAutoSchedule,
   onExportReport,
+  onOpenWeeklyRecap,
   onOpenPlanUpgrade,
   onShiftDate,
   onResetToday,
@@ -109,8 +112,18 @@ export function TaskListToolbar({
 }: TaskListToolbarProps) {
   const { lang, t, intlLocale } = useTranslation();
   const billingCopy = getBillingCopy(lang);
+  const retCopy = getRetentionCopy(lang);
   const [exportOpen, setExportOpen] = useState(false);
   const isToday = selectedDate === todayDate;
+  const firstGcalTask = tasksToExport.find((x) => !x.isCompleted) ?? tasksToExport[0];
+  const gcalHref = firstGcalTask
+    ? buildGoogleCalendarUrl({
+        title: firstGcalTask.title,
+        dueDate: firstGcalTask.dueDate,
+        dueTime: firstGcalTask.dueTime,
+        description: firstGcalTask.description,
+      })
+    : null;
 
   let formattedDate = selectedDate;
   try {
@@ -221,6 +234,44 @@ export function TaskListToolbar({
             <span>{t.workspace.schedule.addTask}</span>
           </button>
 
+          {onOpenWeeklyRecap && (
+            <button
+              type="button"
+              data-attr="tasklist-weekly-recap-btn"
+              onClick={onOpenWeeklyRecap}
+              title={retCopy.weeklyRecap.openBtn}
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+            >
+              <Award className="h-3.5 w-3.5 text-[#D96B38]" strokeWidth={1.75} />
+              <span className="hidden sm:inline">{retCopy.weeklyRecap.openBtn}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            data-attr="tasklist-quick-ics-btn"
+            onClick={() => void downloadServerIcs(tasksToExport, 'day', selectedDate)}
+            title={retCopy.calendarSync.downloadIcs}
+            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            <span>{retCopy.calendarSync.icsShort}</span>
+          </button>
+
+          {gcalHref && (
+            <a
+              href={gcalHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-attr="tasklist-google-calendar-link"
+              title={retCopy.calendarSync.addGoogle}
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[#D96B38] hover:text-[#D96B38]"
+            >
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span className="hidden sm:inline">{retCopy.calendarSync.gcalShort}</span>
+            </a>
+          )}
+
           <div className="relative">
             <button
               type="button"
@@ -230,14 +281,14 @@ export function TaskListToolbar({
               onClick={() => setExportOpen((v) => !v)}
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]"
             >
-              <Download className="h-4 w-4" />
+              <FileSpreadsheet className="h-4 w-4" />
             </button>
             {exportOpen && (
               <div className="absolute right-0 top-10 z-30 w-52 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-xl">
                 <button
                   type="button"
                   data-attr="export-ics-download"
-                  onClick={() => { setExportOpen(false); exportTasksToIcs(tasksToExport); }}
+                  onClick={() => { setExportOpen(false); void downloadServerIcs(tasksToExport, 'week', selectedDate); }}
                   className="flex min-h-[38px] w-full cursor-pointer items-center rounded-xl px-3 text-left text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-canvas)]"
                 >
                   {t.workspace.schedule.exportIcs}

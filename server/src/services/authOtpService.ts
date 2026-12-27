@@ -93,15 +93,15 @@ async function issueAndSendOtp(email: string, fullName: string, purpose: OtpPurp
     await prisma.emailOtpCode.delete({ where: { id: createdOtp.id } }).catch(() => {});
     if (mailResult.code === 'EMAIL_SERVICE_UNCONFIGURED') {
       throw new AuthOtpError(
-        500,
+        503,
         'EMAIL_SERVICE_UNCONFIGURED',
-        mailResult.error || 'Thiếu cấu hình SMTP_USER hoặc SMTP_PASS trên Render.'
+        'Dịch vụ gửi mã OTP tạm thời chưa sẵn sàng trên máy chủ. Vui lòng đăng nhập bằng Google hoặc thử lại sau.'
       );
     }
     throw new AuthOtpError(
-      500,
+      502,
       'EMAIL_DELIVERY_FAILED',
-      `Không thể gửi mã OTP tới email (${mailResult.error || 'Lỗi kết nối Gmail SMTP'}).`
+      'Không thể gửi mã OTP tới email lúc này. Vui lòng thử lại sau ít phút hoặc đăng nhập bằng Google.'
     );
   }
 

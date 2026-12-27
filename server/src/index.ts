@@ -31,6 +31,8 @@ import { adminBroadcastRouter } from './routes/adminBroadcastRoutes';
 import { adminOpsRouter } from './routes/adminOpsRoutes';
 import { billingRouter } from './routes/billingRoutes';
 import { systemRouter } from './routes/systemRoutes';
+import { userRouter } from './routes/userRoutes';
+import { analyticsRouter } from './routes/analyticsRoutes';
 import { requireAdmin } from './middlewares/adminGuard';
 import { recordSystemError } from './services/errorLogService';
 import { prisma } from './lib/prisma';
@@ -109,6 +111,8 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
 app.use('/api', apiLimiter, attachVerifiedAuth, rejectSpoofedUserId, guardSessionOwnership, enforceTenantAndSecurity);
 
 app.use('/api/tasks', taskRouter);
+app.use('/api/user', userRouter);
+app.use('/api/analytics', analyticsRouter);
 app.use('/api/ai', aiLimiter, aiRouter);
 app.use('/api/ai', aiLimiter, localAiRouter);
 app.use('/api/settings', settingRouter);

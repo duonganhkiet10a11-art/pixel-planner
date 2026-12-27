@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Clock, MoonStar, Sparkles } from 'lucide-react';
+import { ArrowRight, Award, CheckCircle2, Clock, MoonStar, Sparkles } from 'lucide-react';
 import { useTranslation } from '../../i18n/I18nContext';
 import { fmtCopy, getPanelsCopy } from '../../i18n/panelsCopy';
+import { getRetentionCopy } from '../../i18n/retentionCopy';
 import type { EnergyPeak, Task } from '../../types/models';
 import { getDailyFocusMinutes } from '../../utils/calendarExport';
 import { addDaysToDate, getGoldenHourRange, isCrossMidnightShift, parseMinutes, toShiftRelativeMinutes } from '../../utils/timeScheduleUtils';
@@ -15,6 +16,7 @@ interface DailyRitualModalProps {
   workStartHour?: string;
   workEndHour?: string;
   onClose: () => void;
+  onOpenWeeklyRecap?: () => void;
   onMovePendingToTomorrow: (tomorrowDate: string) => Promise<number>;
 }
 
@@ -26,10 +28,12 @@ export function DailyRitualModal({
   workStartHour = '09:00',
   workEndHour = '18:00',
   onClose,
+  onOpenWeeklyRecap,
   onMovePendingToTomorrow,
 }: DailyRitualModalProps) {
   const { lang } = useTranslation();
   const r = getPanelsCopy(lang).ritual;
+  const recapCopy = getRetentionCopy(lang).weeklyRecap;
   const [moving, setMoving] = useState(false);
   const [movedCount, setMovedCount] = useState<number | null>(null);
 
@@ -147,6 +151,22 @@ export function DailyRitualModal({
               {fmtCopy(r.carryBtn, { count: pendingList.length, tomorrow })}
             </LuxuryButton>
           </div>
+        )}
+
+        {onOpenWeeklyRecap && (
+          <LuxuryButton
+            variant="secondary"
+            size="md"
+            fullWidth
+            data-attr="ritual-open-weekly-recap"
+            onClick={() => {
+              onClose();
+              onOpenWeeklyRecap();
+            }}
+            leftIcon={<Award className="h-4 w-4 text-[#D96B38]" strokeWidth={1.8} />}
+          >
+            {recapCopy.openBtn}
+          </LuxuryButton>
         )}
       </div>
     </BottomSheetModal>

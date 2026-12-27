@@ -44,6 +44,8 @@ interface MobileNavDrawerProps {
   onClose: () => void;
   onNavigate: (dest: MobileDrawerDestination) => void;
   onOpenBrainDump?: () => void;
+  onOpenQuickCapture?: () => void;
+  onOpenWeeklyRecap?: () => void;
   onOpenTool?: (tab: Exclude<DesktopToolModalTab, null>) => void;
   onOpenNotifications: () => void;
   onToggleTheme: () => void;
@@ -73,6 +75,8 @@ export function MobileNavDrawer({
   onClose,
   onNavigate,
   onOpenBrainDump,
+  onOpenQuickCapture,
+  onOpenWeeklyRecap,
   onOpenTool,
   onOpenNotifications,
   onToggleTheme,
@@ -215,6 +219,28 @@ export function MobileNavDrawer({
                   <Bell className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
                   <span>{t.workspace.tools.tabNotifications}</span>
                 </button>
+                {onOpenQuickCapture && (
+                  <button
+                    type="button"
+                    data-attr="drawer-quick-capture"
+                    onClick={() => { onOpenQuickCapture(); onClose(); }}
+                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#D96B38]/35 bg-[#D96B38]/10 px-2 text-[11px] font-semibold text-[#D96B38]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{lang === 'ja' ? 'クイック' : lang === 'en' ? 'Quick Add' : 'Bắt nhanh'}</span>
+                  </button>
+                )}
+                {onOpenWeeklyRecap && (
+                  <button
+                    type="button"
+                    data-attr="drawer-weekly-recap"
+                    onClick={() => { onOpenWeeklyRecap(); onClose(); }}
+                    className="flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 text-[11px] font-semibold text-[var(--text-primary)]"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#D96B38]" />
+                    <span>{lang === 'ja' ? '週間' : lang === 'en' ? 'Recap' : 'Recap tuần'}</span>
+                  </button>
+                )}
                 {onOpenBrainDump && (
                   <button
                     type="button"

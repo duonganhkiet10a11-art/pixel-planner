@@ -39,6 +39,20 @@ const LEGACY_JUST_UPDATED_KEY = 'pixel_planner_just_updated';
 const SEEN_VERSION_KEY = 'lastSeenAppVersion';
 const REMOTE_WEB_VERSION_URL = 'https://pixel-planner-153.web.app/version.json';
 
+function compareSemVer(candidate?: string | null, current?: string | null): number {
+  const parse = (raw?: string | null): [number, number, number] => {
+    const clean = String(raw || '').trim().replace(/^v/i, '').split(/[-+]/)[0] || '0.0.0';
+    const [maj = '0', min = '0', pat = '0'] = clean.split('.');
+    return [Number(maj) || 0, Number(min) || 0, Number(pat) || 0];
+  };
+  const a = parse(candidate);
+  const b = parse(current);
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
 interface DesktopBridgeOta {
   isDesktop?: boolean;
   installUpdate?: () => Promise<unknown>;
@@ -51,6 +65,7 @@ interface DesktopBridgeOta {
 export function useAppVersionCheck() {
   const [pendingUpdate, setPendingUpdate] = useState<VersionManifest | null>(null);
   const [checkStatus, setCheckStatus] = useState<'idle' | 'checking' | 'latest' | 'available'>('idle');
+  const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
   const [justUpdatedVersion, setJustUpdatedVersion] = useState<string | null>(() => {
     if (!isElectronApp || typeof window === 'undefined') return null;
     try {
@@ -86,7 +101,8 @@ export function useAppVersionCheck() {
   }, [justUpdatedVersion]);
 
   const applyUpdateNow = useCallback(async () => {
-    if (!isElectronApp) return;
+    if (!isElectronApp || isInstallingUpdate) return;
+    setIsInstallingUpdate(true);
     const targetVersion = pendingUpdate?.version || __APP_VERSION__;
     if (typeof window !== 'undefined') {
       try {
@@ -106,20 +122,24 @@ export function useAppVersionCheck() {
       pixelDesktop?: DesktopBridgeOta;
     };
     const bridge = winObj.electronAPI || winObj.pixelDesktop;
-    if (bridge?.restartAndClearCache) {
-      await bridge.restartAndClearCache();
-      return;
+    try {
+      if (bridge?.restartAndClearCache) {
+        await bridge.restartAndClearCache();
+        return;
+      }
+      if (bridge?.isDesktop && bridge.restartToUpdate) {
+        await bridge.restartToUpdate();
+        return;
+      }
+      if (pendingUpdate?.source === 'desktop' && bridge?.installUpdate) {
+        await bridge.installUpdate();
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setIsInstallingUpdate(false);
     }
-    if (bridge?.isDesktop && bridge.restartToUpdate) {
-      await bridge.restartToUpdate();
-      return;
-    }
-    if (pendingUpdate?.source === 'desktop' && bridge?.installUpdate) {
-      await bridge.installUpdate();
-      return;
-    }
-    window.location.reload();
-  }, [pendingUpdate]);
+  }, [isInstallingUpdate, pendingUpdate]);
 
   const checkForUpdate = useCallback(async (manual = false) => {
     if (!isElectronApp) return;
@@ -152,9 +172,7 @@ export function useAppVersionCheck() {
         return;
       }
 
-      const currentBuildId = typeof __APP_BUILD_ID__ !== 'undefined' ? __APP_BUILD_ID__ : __BUILD_TIME__;
-      const incomingBuild = manifest.buildId || manifest.buildTime;
-      const isNewer = manifest.version !== __APP_VERSION__ || (Boolean(incomingBuild) && incomingBuild !== currentBuildId);
+      const isNewer = compareSemVer(manifest.version, __APP_VERSION__) > 0;
       if (!isNewer) {
         if (manual) {
           setCheckStatus('latest');
@@ -183,10 +201,14 @@ export function useAppVersionCheck() {
 
     const desktopApi = (window as unknown as { pixelDesktop?: DesktopBridgeOta }).pixelDesktop;
     const unsubDesktop = desktopApi?.onUpdateStatus?.((payload) => {
-      if (payload.status === 'downloaded') {
+      if (payload.status === 'installing') {
+        setIsInstallingUpdate(true);
+        return;
+      }
+      if (payload.status === 'downloaded' && payload.version && compareSemVer(payload.version, __APP_VERSION__) > 0) {
         setCheckStatus('available');
         setPendingUpdate({
-          version: payload.version || __APP_VERSION__,
+          version: payload.version,
           buildTime: new Date().toISOString(),
           source: 'desktop',
         });
@@ -206,6 +228,7 @@ export function useAppVersionCheck() {
     hasUpdate: isElectronApp && Boolean(pendingUpdate),
     isElectronApp,
     checkStatus,
+    isInstallingUpdate,
     pendingUpdate: isElectronApp ? pendingUpdate : null,
     justUpdatedVersion: isElectronApp ? justUpdatedVersion : null,
     applyUpdateNow: () => void applyUpdateNow(),

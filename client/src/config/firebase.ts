@@ -2,9 +2,14 @@ import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
+const envAuthDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || '';
+const preferSameOriginDomain =
+  typeof window !== 'undefined' &&
+  window.location.hostname.toLowerCase() === 'pixel-planner-153.web.app';
+
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY?.trim() || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN?.trim() || '',
+  authDomain: preferSameOriginDomain ? 'pixel-planner-153.web.app' : envAuthDomain,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim() || '',
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET?.trim() || '',
   messagingSenderId:

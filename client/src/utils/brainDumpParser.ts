@@ -51,7 +51,7 @@ export function extractDuration(segment: string, fallback: number): number {
 
 function splitRawBrainDump(raw: string): string[] {
   const lines = raw
-    .split(/\r?\n|;+/)
+    .split(/\r?\n|;+|\s+\+\s+/)
     .flatMap((line) => line.split(/\s+và\s+(?=(?:lúc\s*)?\d{1,2}\s*[:hg])/i))
     .flatMap((line) => {
       // Split on commas when followed by time or distinct action clause
@@ -91,14 +91,16 @@ export function parseBrainDumpText(
   ];
 
   const results: BrainDumpCandidate[] = [];
+  let inheritedTime: string | null = null;
   for (let idx = 0; idx < segments.length; idx += 1) {
     const seg = segments[idx];
     const explicitTime = extractExplicitTime(seg);
+    if (explicitTime) inheritedTime = explicitTime;
     const dur = extractDuration(seg, focus);
     const priority = inferPriority(seg);
     const category = inferCategory(seg);
     const cleanTitle = seg
-      .replace(/\b(?:lúc|vào|tầm)?\s*([01]?\d|2[0-3])\s*[:hg]\s*([0-5]\d)?\b/gi, '')
+      .replace(/\b(?:lúc|vào|tầm|sáng|trưa|chiều|tối|đêm)?\s*([01]?\d|2[0-3])\s*[:hg]\s*([0-5]\d)?\b/gi, '')
       .replace(/\b\d{2,3}\s*(?:p|phút|min)\b/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim() || seg;
@@ -115,6 +117,11 @@ export function parseBrainDumpText(
         suggestedTime = check.suggestedTime;
       }
       const shiftM = toShiftRelativeMinutes(explicitTime, settings.workStartHour, settings.workEndHour);
+      if (shiftM !== null) occupied.push([shiftM, shiftM + dur]);
+    } else if (inheritedTime && idx > 0) {
+      const baseMin = toShiftRelativeMinutes(inheritedTime, settings.workStartHour, settings.workEndHour) ?? startMin;
+      assignedTime = findFreeShiftSlot(occupied, dur, settings.workStartHour, settings.workEndHour, baseMin);
+      const shiftM = toShiftRelativeMinutes(assignedTime, settings.workStartHour, settings.workEndHour);
       if (shiftM !== null) occupied.push([shiftM, shiftM + dur]);
     } else {
       const preferred = priority === 'HIGH' ? golden.start : startMin;

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import type { Task, UserSetting } from '../types/models';
+import type { DailyEnergyLevel, Task, UserSetting } from '../types/models';
 import type { CreateTaskModal as CreateTaskModalType } from './CreateTaskModal';
 
 const EditTaskModal = lazy(() => import('./EditTaskModal').then((m) => ({ default: m.EditTaskModal })));
@@ -17,6 +17,8 @@ interface DashboardModalsProps {
   focusTask: Task | null;
   dailyRitualOpen: boolean;
   onboardingOpen: boolean;
+  dailyEnergyLevel?: DailyEnergyLevel | null;
+  onOpenWeeklyRecap?: () => void;
   onCloseEdit: () => void;
   onSaveEdit: (id: string, patch: Partial<Task>) => Promise<void>;
   onCloseCreate: () => void;
@@ -39,6 +41,8 @@ export function DashboardModals({
   focusTask,
   dailyRitualOpen,
   onboardingOpen,
+  dailyEnergyLevel = null,
+  onOpenWeeklyRecap,
   onCloseEdit,
   onSaveEdit,
   onCloseCreate,
@@ -69,6 +73,7 @@ export function DashboardModals({
           task={focusTask}
           today={today}
           breakPreference={activeSettings.breakPreference}
+          dailyEnergyLevel={dailyEnergyLevel}
           onClose={onCloseFocus}
           onCompleteTask={onToggleTask}
           onWrapUpNext={onWrapUpFocus}
@@ -83,6 +88,7 @@ export function DashboardModals({
           workStartHour={activeSettings.workStartHour}
           workEndHour={activeSettings.workEndHour}
           onClose={onCloseDailyRitual}
+          onOpenWeeklyRecap={onOpenWeeklyRecap}
           onMovePendingToTomorrow={onMovePendingToTomorrow}
         />
       )}

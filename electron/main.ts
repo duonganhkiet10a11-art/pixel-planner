@@ -12,7 +12,7 @@ import {
 const approvedFolders = new Set<string>();
 const recordedUndoMoves = new Set<string>();
 import { createAppTray, resolveResourcePath, type ElectronWindowBasic } from './trayHelper';
-import { initDesktopAutoUpdater, triggerDownloadedInstall } from './updaterHelper';
+import { initDesktopAutoUpdater, isDownloadedUpdateReady, triggerDownloadedInstall } from './updaterHelper';
 
 const PRODUCTION_OTA_URL = 'https://pixel-planner-153.web.app/?view=workspace&electron=1';
 const PRODUCTION_VERSION_PING_URL = 'https://pixel-planner-153.web.app/version.json';
@@ -29,6 +29,7 @@ const ALLOWED_NAVIGATION_HOSTS = new Set([
 interface ElectronModuleLike {
   app: {
     isPackaged: boolean;
+    getVersion: () => string;
     getPath: (name: string) => string;
     whenReady: () => Promise<void>;
     on: (event: string, listener: (...args: unknown[]) => void) => void;
@@ -76,7 +77,87 @@ process.env.PORT = process.env.PORT || '3001';
 
 let offlineLockActive = false;
 let isQuitting = false;
+let isInstallingUpdate = false;
+let appTray: { destroy: () => void } | null = null;
 let mainWindow: InstanceType<ElectronModuleLike['BrowserWindow']> | null = null;
+let quickCaptureWindow: InstanceType<ElectronModuleLike['BrowserWindow']> | null = null;
+
+function cleanupBeforeUpdateInstall(): void {
+  isInstallingUpdate = true;
+  isQuitting = true;
+  try { electron.globalShortcut.unregisterAll(); } catch { /* noop */ }
+  try { appTray?.destroy(); appTray = null; } catch { /* noop */ }
+  try {
+    if (quickCaptureWindow) {
+      quickCaptureWindow.hide();
+      quickCaptureWindow = null;
+    }
+  } catch { /* noop */ }
+}
+
+async function ensureQuickCaptureWindow() {
+  if (quickCaptureWindow) return quickCaptureWindow;
+  const publicIcon = resolveResourcePath('client/public/icons/icon.ico');
+  const distIcon = resolveResourcePath('client/dist/icons/icon.ico');
+  const winIcon = fs.existsSync(publicIcon) ? publicIcon : distIcon;
+  const win = new electron.BrowserWindow({
+    width: 620,
+    height: 188,
+    frame: false,
+    transparent: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    center: true,
+    backgroundColor: '#FAF8F5',
+    icon: winIcon,
+    title: 'Pixel Planner Quick Capture',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      preload: path.join(__dirname, 'preload.js'),
+    },
+  });
+  win.on('close', (e) => {
+    if (!isQuitting && !isInstallingUpdate) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
+  const localQcUrl = `http://127.0.0.1:${process.env.PORT}/?view=quick-capture&electron=1`;
+  const devQcUrl = 'http://127.0.0.1:5173/?view=quick-capture&electron=1';
+  if (!electron.app.isPackaged && process.env.NODE_ENV === 'development') {
+    await win.loadURL(devQcUrl);
+  } else if (!offlineLockActive && (await isProductionWebReachable())) {
+    await win.loadURL(`https://pixel-planner-153.web.app/?view=quick-capture&electron=1&v=${Date.now()}`);
+  } else {
+    const distHtml = resolveResourcePath('client/dist/index.html');
+    if (fs.existsSync(distHtml)) {
+      await win.loadFile(distHtml, { query: { view: 'quick-capture', electron: '1' } }).catch(() => win.loadURL(localQcUrl));
+    } else {
+      await win.loadURL(localQcUrl);
+    }
+  }
+  quickCaptureWindow = win;
+  return win;
+}
+
+async function toggleQuickCaptureWindow(): Promise<void> {
+  const win = await ensureQuickCaptureWindow();
+  if (win.isVisible()) {
+    win.hide();
+  } else {
+    win.show();
+    win.focus();
+    win.webContents.send('pixel:quick-capture-open');
+  }
+}
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 
 function isAllowedOfflineRequest(rawUrl: string): boolean {
@@ -194,7 +275,7 @@ async function createMainWindow() {
   });
 
   win.on('close', (e) => {
-    if (!isQuitting) {
+    if (!isQuitting && !isInstallingUpdate) {
       e.preventDefault();
       win.hide();
     }
@@ -249,13 +330,19 @@ electron.ipcMain.handle('window:set-titlebar-theme', (_e, isDark) => {
 });
 
 electron.ipcMain.handle('app:restart-to-update', async () => {
+  if (isInstallingUpdate) return { ok: true, mode: 'installing' };
+  mainWindow?.webContents.send('pixel:update-status', { status: 'installing' });
   await electron.session.defaultSession.clearCache().catch(() => {});
   await electron.session.defaultSession
     .clearStorageData?.({ storages: ['serviceworkers', 'cachestorage'] })
     .catch(() => {});
-  if (triggerDownloadedInstall()) {
+  if (isDownloadedUpdateReady()) {
+    isInstallingUpdate = true;
+    isQuitting = true;
+    triggerDownloadedInstall(cleanupBeforeUpdateInstall);
     return { ok: true, mode: 'binary' };
   }
+  await new Promise((resolve) => setTimeout(resolve, 180));
   if (mainWindow) {
     if (electron.app.isPackaged && !offlineLockActive) {
       await mainWindow.loadURL(`${PRODUCTION_OTA_URL}&ota=${Date.now()}`);
@@ -267,6 +354,19 @@ electron.ipcMain.handle('app:restart-to-update', async () => {
 });
 
 electron.ipcMain.handle('offline-lock:get', () => ({ offlineLockActive }));
+electron.ipcMain.handle('quick-capture:hide', () => {
+  quickCaptureWindow?.hide();
+  return { ok: true };
+});
+electron.ipcMain.handle('quick-capture:toggle', async () => {
+  await toggleQuickCaptureWindow();
+  return { ok: true };
+});
+electron.ipcMain.handle('quick-capture:submitted', (_e, payload) => {
+  quickCaptureWindow?.hide();
+  mainWindow?.webContents.send('pixel:quick-capture-created', payload ?? {});
+  return { ok: true };
+});
 electron.ipcMain.handle('offline-lock:set', (_e, enabled) => {
   offlineLockActive = Boolean(enabled);
   return { offlineLockActive };
@@ -322,24 +422,25 @@ if (!electron.app.requestSingleInstanceLock()) {
     bootEmbeddedServer();
     attachChromiumOfflineFirewall();
     await createMainWindow();
-    createAppTray(electron, () => mainWindow, () => { isQuitting = true; });
+    appTray = createAppTray(electron, () => mainWindow, () => { isQuitting = true; });
     if (!offlineLockActive && typeof fetch === 'function') {
       void fetch(RENDER_BACKEND_HEALTH_URL, { method: 'GET', signal: AbortSignal.timeout(15000) }).catch(() => {});
     }
     initDesktopAutoUpdater(
       electron.app.isPackaged,
+      electron.app.getVersion(),
       () => offlineLockActive,
       () => mainWindow,
       electron.ipcMain,
-      () => { isQuitting = true; }
+      () => { isQuitting = true; isInstallingUpdate = true; },
+      cleanupBeforeUpdateInstall
     );
     electron.globalShortcut.register('CommandOrControl+Shift+Space', () => {
-      if (!mainWindow) return;
-      if (mainWindow.isVisible()) mainWindow.hide();
-      else { mainWindow.show(); mainWindow.focus(); }
+      void toggleQuickCaptureWindow();
     });
   });
 }
 
 electron.app.on('before-quit', () => { isQuitting = true; electron.globalShortcut.unregisterAll(); });
-electron.app.on('window-all-closed', () => { if (process.platform !== 'darwin' && isQuitting) electron.app.quit(); });
+electron.app.on('will-quit', () => { electron.globalShortcut.unregisterAll(); try { appTray?.destroy(); appTray = null; } catch { /* noop */ } });
+electron.app.on('window-all-closed', () => { if (process.platform !== 'darwin' && (isQuitting || isInstallingUpdate)) electron.app.quit(); });

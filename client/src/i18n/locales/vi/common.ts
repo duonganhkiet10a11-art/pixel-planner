@@ -26,6 +26,7 @@ export const viCommon = {
   later: 'Để sau',
   updateNow: 'Cập nhật ngay',
   restartToUpdate: '↻ Khởi động lại để cập nhật',
+  installingUpdate: 'Đang cài đặt bản cập nhật & khởi động lại...',
   restartToApply: 'Khởi động lại để áp dụng',
   newVersionReady: 'Pixel Planner v{version} đã sẵn sàng — Khám phá nâng cấp mới!',
   newVersionAvailable: 'Có phiên bản mới v{version}',

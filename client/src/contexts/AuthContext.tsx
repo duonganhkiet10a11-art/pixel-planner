@@ -11,11 +11,13 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   type User,
@@ -193,6 +195,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let shouldPersist = true;
     try { shouldPersist = window.localStorage.getItem('pp_remember_me_v1') !== '0'; } catch { /* default true */ }
     void setPersistence(auth, shouldPersist ? browserLocalPersistence : browserSessionPersistence).catch(() => {});
+    void getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          setUser(result.user);
+          void refreshAuthMe(result.user);
+        }
+      })
+      .catch(() => {
+        // Ignore empty/cancelled redirect states cleanly on boot
+      });
     const unsubscribe = onAuthStateChanged(
       auth,
       (nextUser) => {
@@ -249,11 +261,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error('GoogleAuthProvider chưa sẵn sàng.');
     }
     await setPersistence(instance, rememberMe ? browserLocalPersistence : browserSessionPersistence);
-    const cred = await signInWithPopup(instance, googleProvider);
-    // Google OAuth is intrinsically verified — bypass Email OTP 100%
-    if (cred.user?.providerData?.some((p) => p.providerId === 'google.com')) {
-      setUser(cred.user);
-      void refreshAuthMe(cred.user);
+    const isMobileBrowser =
+      typeof navigator !== 'undefined' &&
+      (/Android|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobile/i.test(navigator.userAgent) ||
+        (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse) and (max-width: 768px)').matches));
+
+    if (isMobileBrowser) {
+      await signInWithRedirect(instance, googleProvider);
+      return;
+    }
+
+    try {
+      const cred = await signInWithPopup(instance, googleProvider);
+      // Google OAuth is intrinsically verified — bypass Email OTP 100%
+      if (cred.user?.providerData?.some((p) => p.providerId === 'google.com')) {
+        setUser(cred.user);
+        void refreshAuthMe(cred.user);
+      }
+    } catch (err) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/web-storage-unsupported'
+      ) {
+        await signInWithRedirect(instance, googleProvider);
+        return;
+      }
+      throw err;
     }
   }, [refreshAuthMe, requireAuth]);
 

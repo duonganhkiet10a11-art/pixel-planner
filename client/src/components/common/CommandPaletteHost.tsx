@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck2, Moon, Plus, Settings2, Sparkles, Sun, Timer } from 'lucide-react';
+import { Award, CalendarCheck2, Moon, Plus, Settings2, Sparkles, Sun, Timer, Zap } from 'lucide-react';
 import { CommandPalette, type PaletteCommand } from './CommandPalette';
 
 export interface PaletteActions {
   onCreateTask: () => void;
+  onOpenQuickCapture?: () => void;
+  onOpenWeeklyRecap?: () => void;
   onOpenAi: () => void;
   onOpenToday: () => void;
   onOpenDeepWork: () => void;
@@ -40,6 +42,12 @@ export function CommandPaletteHost({
     const ic = 'h-4 w-4';
     return [
       { id: 'create-task', label: 'Tạo việc mới', hint: 'Thêm công việc vào kế hoạch hôm nay', keywords: 'them task cong viec new', icon: <Plus className={ic} />, run: actions.onCreateTask },
+      ...(actions.onOpenQuickCapture
+        ? [{ id: 'quick-capture', label: 'Bắt việc siêu tốc (Ctrl+Shift+Space)', hint: 'Ghi nhanh bằng ngôn ngữ tự nhiên', keywords: 'quick capture spotlight bat viec nhanh', icon: <Zap className={ic} />, run: actions.onOpenQuickCapture }]
+        : []),
+      ...(actions.onOpenWeeklyRecap
+        ? [{ id: 'weekly-recap', label: 'Nhìn lại tuần (Weekly Recap)', hint: 'Xem tổng kết 7 ngày & tải ảnh chia sẻ PNG', keywords: 'recap tuan wrapped analytics png', icon: <Award className={ic} />, run: actions.onOpenWeeklyRecap }]
+        : []),
       { id: 'tab-ai', label: 'Trợ lý AI', hint: 'Chuyển sang khung chat với trợ lý', keywords: 'chat ai tro ly', icon: <Sparkles className={ic} />, run: actions.onOpenAi },
       { id: 'tab-today', label: 'Kế hoạch hôm nay', hint: 'Xem lịch và việc cần làm', keywords: 'lich schedule today', icon: <CalendarCheck2 className={ic} />, run: actions.onOpenToday },
       { id: 'tab-deepwork', label: 'Deep Work', hint: 'Bắt đầu phiên tập trung với việc kế tiếp', keywords: 'focus tap trung timer pomodoro', icon: <Timer className={ic} />, run: actions.onOpenDeepWork },
