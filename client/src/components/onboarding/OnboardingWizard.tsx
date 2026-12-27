@@ -32,8 +32,8 @@ export function OnboardingWizard({
   const [saving, setSaving] = useState(false);
   const [downloadingDocx, setDownloadingDocx] = useState(false);
   const [form, setForm] = useState<OnboardingFormState>({
-    companionName: initialSettings.companionName || 'Claude',
-    companionPersona: initialSettings.companionPersona || 'Điềm tĩnh chuẩn Claude',
+    companionName: initialSettings.companionName || 'Minh',
+    companionPersona: initialSettings.companionPersona || 'Điềm tĩnh & Chuyên sâu',
     userAddressing: initialSettings.userAddressing || 'Mình – Bạn',
     profession: initialSettings.profession,
     customRoleTitle: initialSettings.customRoleTitle ?? '',
@@ -53,8 +53,8 @@ export function OnboardingWizard({
     if (open && !wasOpenRef.current) {
       setStep(1);
       setForm({
-        companionName: initialSettings.companionName || 'Claude',
-        companionPersona: initialSettings.companionPersona || 'Điềm tĩnh chuẩn Claude',
+        companionName: initialSettings.companionName || 'Minh',
+        companionPersona: initialSettings.companionPersona || 'Điềm tĩnh & Chuyên sâu',
         userAddressing: initialSettings.userAddressing || 'Mình – Bạn',
         profession: initialSettings.profession,
         customRoleTitle: initialSettings.customRoleTitle ?? '',
@@ -80,8 +80,8 @@ export function OnboardingWizard({
     setSaving(true);
     try {
       await onComplete({
-        companionName: form.companionName.trim() || 'Claude',
-        companionPersona: form.companionPersona.trim() || 'Điềm tĩnh chuẩn Claude',
+        companionName: form.companionName.trim() || 'Minh',
+        companionPersona: form.companionPersona.trim() || 'Điềm tĩnh & Chuyên sâu',
         userAddressing: form.userAddressing.trim() || 'Mình – Bạn',
         profession: form.profession,
         customRoleTitle: form.profession === 'CUSTOM' ? form.customRoleTitle.trim() || null : null,

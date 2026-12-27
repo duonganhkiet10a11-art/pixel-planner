@@ -70,7 +70,7 @@ const slugify = (text: string): string =>
     .replace(/^-+|-+$/g, '') || 'Custom';
 
 const buildSafeFilename = (ctx: GuideDownloadContext): string => {
-  const aiSlug = slugify(ctx.companionName?.trim() || 'Claude');
+  const aiSlug = slugify(ctx.companionName?.trim() || 'Minh');
   const prof = (ctx.profession || 'BUSINESS_BA').toUpperCase();
   const custom = ctx.customRole?.trim() || ctx.customRoleTitle?.trim() || '';
   const roleSlug = prof === 'CUSTOM' && custom ? slugify(custom) : prof;
@@ -123,8 +123,8 @@ function buildTable(headers: string[], rows: string[][], widths: number[]): Tabl
 }
 
 export async function generateClientFallbackDocxBlob(ctx: GuideDownloadContext): Promise<{ blob: Blob; filename: string }> {
-  const ai = ctx.companionName?.trim() || 'Claude';
-  const persona = ctx.companionPersona?.trim() || 'Điềm tĩnh chuẩn Claude';
+  const ai = ctx.companionName?.trim() || 'Minh';
+  const persona = ctx.companionPersona?.trim() || 'Điềm tĩnh & Chuyên sâu';
   const addressing = ctx.userAddressing?.trim() || 'Mình – Bạn';
   const prof = (ctx.profession || 'BUSINESS_BA').toUpperCase();
   const role = ctx.customRole?.trim() || ctx.customRoleTitle?.trim() || ROLE_LABELS[prof] || 'Chuyên môn tổng quát';

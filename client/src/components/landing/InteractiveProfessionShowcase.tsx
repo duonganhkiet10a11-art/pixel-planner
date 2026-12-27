@@ -19,7 +19,7 @@ export function InteractiveProfessionShowcase({
   onChangeAiName,
   onChangeScenario,
 }: InteractiveProfessionShowcaseProps = {}) {
-  const [localAiName, setLocalAiName] = useState<string>('Claude');
+  const [localAiName, setLocalAiName] = useState<string>('Minh');
   const [localScenarioIdx, setLocalScenarioIdx] = useState(0);
   const [scheduled, setScheduled] = useState(true);
   const [doneMap, setDoneMap] = useState<Record<string, boolean>>({});

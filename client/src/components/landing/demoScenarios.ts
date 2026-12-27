@@ -1,6 +1,6 @@
 import type { Profession } from '../../types/models';
 
-export const DEMO_COMPANIONS = ['Claude', 'An', 'Mây'] as const;
+export const DEMO_COMPANIONS = ['Minh', 'Chuyên sâu', 'Trực tuyến'] as const;
 
 export interface DemoScenario {
   id: string;

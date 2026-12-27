@@ -1,9 +1,9 @@
 import type { BreakPreference, EnergyPeak, PlanningStyle } from '../types/models';
 
-export const COMPANION_NAME_PRESETS = ['Claude', 'Nova', 'Aria', 'Sage'] as const;
+export const COMPANION_NAME_PRESETS = ['Minh', 'Nova', 'Aria', 'Sage'] as const;
 
 export const COMPANION_PERSONA_PRESETS = [
-  { id: 'Điềm tĩnh chuẩn Claude', desc: 'Sâu sắc, điềm tĩnh, phân tích rõ ràng và tinh tế' },
+  { id: 'Điềm tĩnh & Chuyên sâu', desc: 'Sâu sắc, điềm tĩnh, phân tích rõ ràng và tinh tế' },
   { id: 'Ấm áp & Thấu hiểu', desc: 'Nhẹ nhàng, lắng nghe, khích lệ bền bỉ không áp lực' },
   { id: 'Ngắn gọn & Thực tế', desc: 'Đi thẳng trọng tâm, ưu tiên hành động và kết quả' },
 ] as const;

@@ -216,7 +216,7 @@ export function runLocalFallbackAi(params: {
   const { message, tasks, settings, attachment, language = 'vi', voiceMode = false } = params;
   const trimmed = message.trim();
   const lower = trimmed.toLowerCase();
-  const companion = settings.companionName?.trim() || 'Claude';
+  const companion = settings.companionName?.trim() || 'Minh';
 
   // 1. Handle attachment locally
   if (attachment && attachment.extractedContext.trim()) {

@@ -32,12 +32,12 @@ export function LandingShowcase({
     setDownloadingDocx(true);
     try {
       await downloadPersonalizedDocxGuide({
-        companionName: 'Claude',
+        companionName: 'Minh',
         profession: 'IT_DEV',
       });
       trackEvent(ANALYTICS_EVENTS.GUIDE_DOCX_DOWNLOADED, {
         source: 'landing_hero',
-        companion: 'Claude',
+        companion: 'Minh',
         profession: 'IT_DEV',
       });
     } finally {

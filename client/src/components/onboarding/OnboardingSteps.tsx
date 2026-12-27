@@ -88,7 +88,7 @@ export function OnboardingStepContent({
             maxLength={40}
             value={form.companionName}
             onChange={(e) => onPatch({ companionName: e.target.value })}
-            placeholder="Ví dụ: Claude, Nova, Trợ lý An..."
+            placeholder="Ví dụ: Minh, Nova, Aria..."
             className="min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] px-4 py-2 text-sm text-[var(--text-primary)] focus:outline-none"
           />
           <div className="mt-2 flex flex-wrap gap-1.5">

@@ -11,10 +11,10 @@ import { filterSlashCommands, SlashCommandMenu } from './SlashCommandMenu';
 import { VoiceMicButton } from './VoiceControlBar';
 
 const MAX_VISIBLE_LINES = 4;
-const COMPANION_OPTIONS = [
-  { name: 'An', Icon: User },
-  { name: 'Claude', Icon: Sparkles },
-  { name: 'Mây', Icon: Cloud },
+const getCompanionOptions = (lang: 'vi' | 'en' | 'ja') => [
+  { name: 'Minh', label: 'Minh', Icon: User },
+  { name: 'Chuyên sâu', label: lang === 'ja' ? 'ディープ' : lang === 'en' ? 'Deep' : 'Chuyên sâu', Icon: Sparkles },
+  { name: 'Trực tuyến', label: lang === 'ja' ? 'オンライン' : lang === 'en' ? 'Online' : 'Trực tuyến', Icon: Cloud },
 ] as const;
 
 export function ChatInputForm({
@@ -380,9 +380,14 @@ export function ChatInputForm({
               {onSelectCompanion && (
                 <div ref={companionMenuRef} className="relative shrink-0">
                   {(() => {
+                    const options = getCompanionOptions(lang);
+                    const normalizedComp =
+                      /^(claude|an|herm[eè]s|)$/i.test(companionName.trim()) ? 'Minh'
+                        : /^mây$/i.test(companionName.trim()) ? 'Trực tuyến'
+                          : companionName;
                     const currentComp =
-                      COMPANION_OPTIONS.find((c) => c.name.toLowerCase() === companionName.toLowerCase()) ??
-                      COMPANION_OPTIONS[0];
+                      options.find((c) => c.name.toLowerCase() === normalizedComp.toLowerCase() || c.label.toLowerCase() === normalizedComp.toLowerCase()) ??
+                      options[0];
                     const CompIcon = currentComp.Icon;
                     return (
                       <button
@@ -392,19 +397,22 @@ export function ChatInputForm({
                         aria-label={cCopy.selectAiAria}
                         aria-expanded={companionMenuOpen}
                         onClick={() => setCompanionMenuOpen((v) => !v)}
-                        className="inline-flex h-7 max-w-[82px] cursor-pointer items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] disabled:opacity-45 sm:max-w-none sm:px-2"
+                        className="inline-flex h-7 max-w-[92px] cursor-pointer items-center gap-1 rounded-full px-1.5 text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface)] disabled:opacity-45 sm:max-w-none sm:px-2"
                       >
                         <CompIcon className="h-3 w-3 shrink-0 text-[#D96B38]" strokeWidth={1.9} />
-                        <span className="truncate">{companionName}</span>
+                        <span className="truncate">{currentComp.label}</span>
                         <ChevronDown className="h-2.5 w-2.5 shrink-0 text-[var(--text-muted)]" />
                       </button>
                     );
                   })()}
 
                   {companionMenuOpen && (
-                    <div className="absolute bottom-9 left-0 z-50 w-36 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1 text-xs shadow-xl backdrop-blur-xl">
-                      {COMPANION_OPTIONS.map(({ name, Icon }) => {
-                        const active = companionName.toLowerCase() === name.toLowerCase();
+                    <div className="absolute bottom-9 left-0 z-50 w-40 rounded-2xl border border-[var(--border-hairline)] bg-[var(--surface-elevated)] p-1 text-xs shadow-xl backdrop-blur-xl">
+                      {getCompanionOptions(lang).map(({ name, label, Icon }) => {
+                        const active =
+                          companionName.toLowerCase() === name.toLowerCase() ||
+                          companionName.toLowerCase() === label.toLowerCase() ||
+                          (name === 'Minh' && /^(claude|an|herm[eè]s|)$/i.test(companionName.trim()));
                         return (
                           <button
                             key={name}
@@ -422,7 +430,7 @@ export function ChatInputForm({
                           >
                             <span className="inline-flex items-center gap-1.5">
                               <Icon className="h-3.5 w-3.5" strokeWidth={1.8} />
-                              <span>{name}</span>
+                              <span>{label}</span>
                             </span>
                             {active && <Check className="h-3 w-3" />}
                           </button>

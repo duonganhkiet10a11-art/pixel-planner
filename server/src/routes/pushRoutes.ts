@@ -90,7 +90,7 @@ pushRouter.post('/test', async (_req: Request, res: Response, next: NextFunction
       create: { id: 1 },
     });
 
-    const companion = setting.companionName?.trim() || 'Claude';
+    const companion = setting.companionName?.trim() || 'Minh';
     const isNightShift = setting.workStartHour > setting.workEndHour;
     const shiftText = isNightShift
       ? `Ca Đêm (${setting.workStartHour}–${setting.workEndHour})`

@@ -81,8 +81,8 @@ export function resolveGuideProfile(input: GuideProfileInput): ResolvedGuideProf
   const customRoleTitle = input.customRole?.trim() || input.customRoleTitle?.trim() || '';
   const professionId = normalizeProfession(input.profession);
   const professionMeta = getProfessionMeta({ profession: professionId, customRoleTitle });
-  const companionName = input.companionName?.trim() || 'Claude';
-  const companionPersona = input.companionPersona?.trim() || 'Điềm tĩnh chuẩn Claude';
+  const companionName = input.companionName?.trim() || 'Minh';
+  const companionPersona = input.companionPersona?.trim() || 'Điềm tĩnh & Chuyên sâu';
   const userAddressing = input.userAddressing?.trim() || 'Mình – Bạn';
   const energyPeak = input.energyPeak?.trim() || 'MORNING';
   const breakPreference = input.breakPreference?.trim() || 'DEEP_50_10';

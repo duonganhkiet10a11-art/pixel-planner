@@ -80,8 +80,8 @@ model UserSetting {
   displayName           String  @default("")
   profession            String  @default("IT_DEV")
   customRoleTitle       String?
-  companionName         String  @default("Claude")
-  companionPersona      String  @default("Điềm tĩnh chuẩn Claude")
+  companionName         String  @default("Minh")
+  companionPersona      String  @default("Điềm tĩnh & Chuyên sâu")
   userAddressing        String  @default("Mình – Bạn")
   energyPeak            String  @default("MORNING")
   breakPreference       String  @default("DEEP_50_10")

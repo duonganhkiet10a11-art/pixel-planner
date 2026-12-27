@@ -65,7 +65,7 @@ export function OnboardingScheduleSteps({
 
         <div>
           <label className="mb-1.5 block text-xs font-semibold text-[var(--text-secondary)]">
-            Phong cách xếp lịch của {form.companionName || 'Claude'}
+            Phong cách xếp lịch của {form.companionName || 'Minh'}
           </label>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {PLANNING_STYLE_OPTIONS.map((item) => (

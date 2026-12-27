@@ -814,7 +814,7 @@ export function Dashboard() {
             onOpenDailyRitual={() => setDailyRitualOpen(true)}
           />
 
-          <div className={`mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 pt-1 sm:px-5 lg:px-6 lg:py-4 ${activeTab === 'today' && mobileDockTab === 'ai' ? 'overflow-hidden pb-1' : 'mobile-scroll-touch overflow-y-auto pb-8 lg:overflow-hidden lg:pb-4'}`}>
+          <div className={`mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col px-3 pt-1 sm:px-5 lg:overflow-hidden lg:px-6 lg:py-2.5 ${activeTab === 'today' && mobileDockTab === 'ai' ? 'overflow-hidden pb-1' : 'mobile-scroll-touch overflow-y-auto pb-8 lg:pb-2.5'}`}>
             <div className="shrink-0">
               <IosInstallAndPushBanner />
               {activeTab === 'today' && (
@@ -841,7 +841,7 @@ export function Dashboard() {
             </div>
 
             {activeTab === 'today' && (
-              <main className="flex min-h-0 flex-1 flex-col">
+              <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div className={`${mobileDockTab === 'ai' ? 'animate-fade-slide-in flex min-h-0 flex-1 flex-col' : 'hidden'} ${showDesktopChat ? 'animate-fade-slide-in lg:mx-auto lg:flex lg:min-h-0 lg:w-full lg:max-w-4xl lg:flex-1 lg:flex-col' : 'lg:hidden'}`}>
                   <CompanionChatCard
                     vibe={activeSettings.aiVibe} companionName={activeSettings.companionName}
@@ -1128,7 +1128,7 @@ export function Dashboard() {
         {liveVoiceOpen && (
           <VoiceLiveOverlay
             open={liveVoiceOpen}
-            companionName={activeSettings.companionName || 'Claude'}
+            companionName={activeSettings.companionName || 'Minh'}
             latestAssistantReply={[...messages].reverse().find((m) => m.role === 'assistant')?.content ?? ''}
             isBusy={isAgentExecuting}
             shiftBriefText={buildShiftBriefing(activeTasks, activeSettings, today).spokenSummary}

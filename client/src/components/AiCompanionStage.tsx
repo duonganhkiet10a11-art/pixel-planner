@@ -19,7 +19,7 @@ export interface AiCompanionStageProps {
   onClearMessages?: () => void;
 }
 
-/** Compact three-dot overflow menu for AI Companion Studio settings, history, and model routing. */
+/** Compact three-dot overflow menu for Schedule Assistant settings, history, and model routing. */
 export function AiCompanionStage({
   professionLabel,
   aiProvider,
@@ -48,7 +48,7 @@ export function AiCompanionStage({
       <button
         type="button"
         data-attr="studio-menu-toggle"
-        aria-label="Tùy chọn AI Companion Studio"
+        aria-label="Tùy chọn Trợ lý lịch trình"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)]"

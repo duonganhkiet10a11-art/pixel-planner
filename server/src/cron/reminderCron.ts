@@ -119,7 +119,7 @@ async function processDailyBriefs(): Promise<void> {
       setting
     );
 
-    const companion = setting.companionName?.trim() || 'Claude';
+    const companion = setting.companionName?.trim() || 'Minh';
     const title = isNightShift
       ? `${companion} · Khởi động Ca Đêm · ${todayCount} việc đang chờ`
       : `${companion} · Khởi động ngày mới · ${todayCount} việc đang chờ`;
@@ -166,7 +166,7 @@ async function processDailyBriefs(): Promise<void> {
       setting
     );
 
-    const companion = setting.companionName?.trim() || 'Claude';
+    const companion = setting.companionName?.trim() || 'Minh';
     const title = `${companion} · Tổng kết cuối ngày · ${completedCount}/${totalCount} việc`;
     const eveningSession = await ensureDefaultChatSession();
 

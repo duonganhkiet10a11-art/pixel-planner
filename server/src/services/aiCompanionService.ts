@@ -60,7 +60,7 @@ function buildDynamicFallbackLine(
 ): string {
   const { self, user } = parseAddressingParts(profile);
   const meta = getProfessionMeta(profile);
-  const ai = profile?.companionName?.trim() || 'Claude';
+  const ai = profile?.companionName?.trim() || 'Minh';
 
   if (context === 'MORNING_BOOST') {
     return `${self} (${ai}) chào buổi sáng! Chúc ${user} một ngày làm việc rõ ràng và bình tĩnh trong vai trò [${meta.label}].`;

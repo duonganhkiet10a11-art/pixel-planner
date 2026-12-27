@@ -18,8 +18,8 @@ interface AiConfigCardProps {
 export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
   const { lang } = useTranslation();
   const sCopy = getStudioCopy(lang).settings;
-  const [nameDraft, setNameDraft] = useState(settings.companionName || 'Claude');
-  const [personaDraft, setPersonaDraft] = useState(settings.companionPersona || 'Điềm tĩnh chuẩn Claude');
+  const [nameDraft, setNameDraft] = useState(settings.companionName || 'Minh');
+  const [personaDraft, setPersonaDraft] = useState(settings.companionPersona || 'Điềm tĩnh & Chuyên sâu');
   const [localUrl, setLocalUrl] = useState(settings.localAiUrl || 'http://localhost:3002/v1');
   const [localModel, setLocalModel] = useState(settings.localAiModel || 'auto');
   const [apiKey, setApiKey] = useState('');
@@ -29,8 +29,8 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
   const [keyMsg, setKeyMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    setNameDraft(settings.companionName || 'Claude');
-    setPersonaDraft(settings.companionPersona || 'Điềm tĩnh chuẩn Claude');
+    setNameDraft(settings.companionName || 'Minh');
+    setPersonaDraft(settings.companionPersona || 'Điềm tĩnh & Chuyên sâu');
     setLocalUrl(settings.localAiUrl || 'http://localhost:3002/v1');
     setLocalModel(settings.localAiModel || 'auto');
   }, [settings.companionName, settings.companionPersona, settings.localAiUrl, settings.localAiModel]);
@@ -142,7 +142,7 @@ export function AiConfigCard({ settings, onUpdate }: AiConfigCardProps) {
           />
           <ShimmerButton
             type="button"
-            onClick={() => void onUpdate({ companionName: nameDraft.trim() || 'Claude', companionPersona: personaDraft.trim() || 'Điềm tĩnh chuẩn Claude' })}
+            onClick={() => void onUpdate({ companionName: nameDraft.trim() || 'Minh', companionPersona: personaDraft.trim() || 'Điềm tĩnh & Chuyên sâu' })}
             className="min-h-[42px] w-full px-4 text-xs sm:w-auto"
           >
             <Save className="h-3.5 w-3.5" />

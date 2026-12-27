@@ -21,7 +21,7 @@ export const ChatMessageStream = memo(function ChatMessageStream({
   messages,
   streamingText = '',
   followUpChips = [],
-  companionName = 'Claude',
+  companionName = 'Minh',
   greeting,
   disabled = false,
   liveSteps = [],

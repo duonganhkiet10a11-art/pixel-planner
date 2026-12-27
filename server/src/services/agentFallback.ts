@@ -77,7 +77,7 @@ export async function runOfflineAgentFallback(
 
   if (attachment?.webSources && attachment.webSources.length > 0) {
     return {
-      reply: buildOfflineWebResearchReply(attachment.webSources, ctx.profile.companionName?.trim() || 'Claude'),
+      reply: buildOfflineWebResearchReply(attachment.webSources, ctx.profile.companionName?.trim() || 'Minh'),
       proposedTasks: [],
     };
   }

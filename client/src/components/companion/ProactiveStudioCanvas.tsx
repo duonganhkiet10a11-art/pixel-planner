@@ -47,16 +47,16 @@ export function ProactiveStudioCanvas({
   });
 
   return (
-    <div data-testid="proactive-studio-canvas" className="w-full max-w-2xl space-y-4">
-      <div className="space-y-2 text-center">
-        <span className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-[#D96B38]/30 bg-[#D96B38]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#D96B38]">
+    <div data-testid="proactive-studio-canvas" className="w-full max-w-2xl space-y-3">
+      <div className="space-y-1.5 text-center">
+        <span className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-[#D96B38]/30 bg-[#D96B38]/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#D96B38]">
           <Sparkles className="h-3 w-3" strokeWidth={2} />
           <span>{ext.badge}</span>
         </span>
-        <h3 className="font-editorial text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
+        <h3 className="font-editorial text-lg font-semibold text-[var(--text-primary)] sm:text-xl">
           {greetingText}
         </h3>
-        <p className="mx-auto max-w-md text-xs leading-relaxed text-[var(--text-muted)]">
+        <p className="mx-auto max-w-md text-[11.5px] leading-relaxed text-[var(--text-muted)]">
           {ext.subtitle}
         </p>
       </div>
@@ -78,16 +78,16 @@ export function ProactiveStudioCanvas({
                 }
                 onTriggerCard(card.id, card.id === 'schedule' ? schedulePrompt : undefined);
               }}
-              className="group flex cursor-pointer flex-col justify-between gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#D96B38] hover:shadow-[0_10px_24px_-12px_rgba(217,107,56,0.28)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
+              className="group flex cursor-pointer flex-col justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-[#D96B38] hover:shadow-[0_10px_24px_-12px_rgba(217,107,56,0.28)] active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-num text-[9px] font-bold uppercase tracking-[0.1em] text-[#D96B38]">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-mono-num whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.06em] text-[#D96B38]">
                     {card.badge}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     {lockedPro && <FeatureLockTag requiredPlan="PRO" />}
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#D96B38]/12 text-[#D96B38] transition-colors group-hover:bg-[#D96B38] group-hover:text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#D96B38]/12 text-[#D96B38] transition-colors group-hover:bg-[#D96B38] group-hover:text-white">
                       <Icon className="h-3.5 w-3.5" strokeWidth={1.85} />
                     </span>
                   </div>

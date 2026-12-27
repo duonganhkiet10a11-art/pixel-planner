@@ -64,7 +64,7 @@ export const TERMS_SECTIONS: TermsSectionItem[] = [
   {
     heading: '2. Bản quyền mã nguồn & Nhãn hiệu (Luật SHTT VN & Quốc tế)',
     points: [
-      'Mã nguồn giao diện, kiến trúc AI Companion Studio, bộ nhận diện thương hiệu và tài sản đồ họa thuộc quyền sở hữu trí tuệ của Pixel Planner Studio theo Luật Sở hữu trí tuệ Việt Nam và điều ước quốc tế.',
+      'Mã nguồn giao diện, kiến trúc Trợ lý lịch trình, bộ nhận diện thương hiệu và tài sản đồ họa thuộc quyền sở hữu trí tuệ của Pixel Planner Studio theo Luật Sở hữu trí tuệ Việt Nam và điều ước quốc tế.',
       'Nghiêm cấm sao chép trái phép, dịch ngược mã đóng gói vì mục đích thương mại hoặc mạo danh thương hiệu Pixel Planner.',
     ],
   },

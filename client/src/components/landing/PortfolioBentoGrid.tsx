@@ -6,9 +6,9 @@ import {
 import { useTranslation } from '../../i18n/I18nContext';
 
 const PERSONAS = [
-  { id: 'An', tone: 'bg-[#F5E4DC] text-[#8E3C20]' },
-  { id: 'Claude', tone: 'bg-[#ECE9E4] text-[#1F1B18]' },
-  { id: 'Mây', tone: 'bg-[#E7EFE8] text-[#355A3C]' },
+  { id: 'Minh', tone: 'bg-[#F5E4DC] text-[#8E3C20]' },
+  { id: 'Chuyên sâu', tone: 'bg-[#ECE9E4] text-[#1F1B18]' },
+  { id: 'Trực tuyến', tone: 'bg-[#E7EFE8] text-[#355A3C]' },
 ] as const;
 
 function CardBadge({ icon: Icon, text }: { icon: typeof Sparkles; text: string }) {
@@ -24,7 +24,7 @@ const WHITE_CARD = 'rounded-3xl border border-[#E8E2D9] bg-white p-6 shadow-[0_1
 
 export function PortfolioBentoGrid() {
   const { t } = useTranslation();
-  const [selectedPersona, setSelectedPersona] = useState<'An' | 'Claude' | 'Mây'>('Claude');
+  const [selectedPersona, setSelectedPersona] = useState<'Minh' | 'Chuyên sâu' | 'Trực tuyến'>('Minh');
 
   return (
     <section id="features" aria-label={t.landing.bento.title} className="mx-auto w-full max-w-6xl scroll-mt-24 px-4 sm:px-6">

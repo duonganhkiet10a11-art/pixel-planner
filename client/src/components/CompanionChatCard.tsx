@@ -114,7 +114,15 @@ export function CompanionChatCard({
   const prevBusyRef = useRef(isAgentExecuting);
   const sendLockRef = useRef(false);
   const professionMeta = getProfessionOption(profession, customRoleTitle, lang);
-  const displayName = companionName.trim() || 'An';
+  const rawName = companionName.trim();
+  const displayName =
+    !rawName || /^(claude|an|herm[eè]s)$/i.test(rawName)
+      ? 'Minh'
+      : /^mây$/i.test(rawName)
+        ? (lang === 'ja' ? 'オンライン' : lang === 'en' ? 'Online' : 'Trực tuyến')
+        : rawName;
+  const assistantTitle =
+    lang === 'ja' ? 'スケジュールアシスタント' : lang === 'en' ? 'Schedule Assistant' : 'Trợ lý lịch trình';
   const hasUserStarted = messages.some((m) => m.role === 'user');
   const isEmptyStage = messages.length === 0 && !streamingText && !isAgentExecuting;
   const showChips = !hasUserStarted || showChipsOverride;
@@ -316,10 +324,10 @@ export function CompanionChatCard({
 
   return (
     <section
-      aria-label="AI Companion Studio"
+      aria-label={assistantTitle}
       data-attr="companion-studio-card"
       {...dragHandlers}
-      className="relative flex h-full min-h-0 w-full min-w-0 max-w-full flex-col gap-2 overflow-hidden bg-transparent p-0 transition-colors duration-200 lg:h-[calc(100dvh-7.25rem)] lg:max-h-[calc(100dvh-7.25rem)] lg:rounded-3xl lg:border lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:p-5 lg:shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)]"
+      className="relative flex h-full min-h-0 w-full min-w-0 max-w-full flex-1 flex-col gap-2 overflow-hidden bg-transparent p-0 transition-colors duration-200 lg:rounded-3xl lg:border lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:p-4 lg:shadow-[0_12px_32px_-12px_rgba(31,27,24,0.06)]"
     >
       {isDragActive && (
         <div className="pointer-events-none absolute inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent-primary)] bg-[var(--surface-subtle)]/90 px-6 text-center backdrop-blur-xs">
@@ -340,15 +348,15 @@ export function CompanionChatCard({
         {isEmptyStage ? (
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="font-editorial hidden text-xl font-semibold text-[var(--text-primary)] lg:block sm:text-2xl">
-                AI Companion Studio
+              <h2 className="font-editorial hidden text-lg font-semibold text-[var(--text-primary)] lg:block sm:text-xl">
+                {assistantTitle}
               </h2>
-              <p className="mt-0.5 hidden text-xs text-[var(--text-muted)] lg:block">
+              <p className="mt-0.5 hidden text-[11.5px] text-[var(--text-muted)] lg:block">
                 {cCopy.studioSub}
               </p>
               <div className="flex items-center gap-2 lg:hidden">
                 <span className="font-editorial text-base font-semibold text-[var(--text-primary)]">
-                  AI Companion Studio
+                  {assistantTitle}
                 </span>
                 <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-primary)]">
                   {displayName}
@@ -394,7 +402,7 @@ export function CompanionChatCard({
             <div className="flex min-w-0 items-center gap-2">
               <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
               <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                AI Companion Studio
+                {assistantTitle}
               </span>
               <span className="hidden text-xs text-[var(--text-muted)] sm:inline">·</span>
               <span className="hidden truncate text-[11px] font-medium text-[var(--text-muted)] sm:inline">
@@ -463,41 +471,21 @@ export function CompanionChatCard({
           )}
           {isEmptyStage ? (
             <>
-              {/* Desktop Proactive Studio Stage */}
-              <div className="relative hidden min-h-0 flex-1 flex-col items-center justify-center gap-5 px-4 lg:flex bg-[radial-gradient(circle_at_50%_40%,rgba(217,107,56,0.09),transparent_64%)]">
-                <ProactiveStudioCanvas
-                  userDisplayName={userDisplayName}
-                  workStartHour={workStartHour}
-                  workEndHour={workEndHour}
-                  disabled={isAgentExecuting}
-                  canWebScan={canWebScan}
-                  onOpenPlanUpgrade={onOpenPlanUpgrade}
-                  onTriggerCard={handleStudioCardClick}
-                />
+              {/* Desktop Proactive Studio Stage (scrollable above pinned composer so footer never clips) */}
+              <div className="custom-scrollbar relative hidden min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto px-4 py-3 lg:flex bg-[radial-gradient(circle_at_50%_40%,rgba(217,107,56,0.09),transparent_64%)]">
+                <div className="my-auto flex w-full max-w-2xl flex-col items-center gap-3.5">
+                  <ProactiveStudioCanvas
+                    userDisplayName={userDisplayName}
+                    workStartHour={workStartHour}
+                    workEndHour={workEndHour}
+                    disabled={isAgentExecuting}
+                    canWebScan={canWebScan}
+                    onOpenPlanUpgrade={onOpenPlanUpgrade}
+                    onTriggerCard={handleStudioCardClick}
+                  />
 
-                {renderPlanGateBanner() && <div className="w-full max-w-2xl">{renderPlanGateBanner()}</div>}
-                {renderQuotaEmptyBanner()}
-
-                <div className="w-full max-w-2xl">
-                  <ChatInputForm {...composerProps} variant="centered-pill" />
-                </div>
-
-                <div className="no-scrollbar flex w-full max-w-3xl flex-nowrap items-center justify-start gap-1.5 overflow-x-auto pb-0.5 lg:justify-center" aria-label={cCopy.chipsAria}>
-                  {professionMeta.promptChips.map((chip, idx) => {
-                    const ChipIcon = CHIP_ICONS[idx % CHIP_ICONS.length];
-                    return (
-                      <button
-                        key={chip}
-                        type="button"
-                        disabled={isAgentExecuting}
-                        onClick={() => void sendText(chip)}
-                        className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/90 px-3 py-1 text-[11.5px] font-medium text-[var(--text-primary)] transition-[transform,border-color,background-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:border-[#D96B38] hover:bg-[#D96B38]/[0.06] active:scale-[0.985] disabled:opacity-45"
-                      >
-                        <ChipIcon className="h-3.5 w-3.5 shrink-0 text-[#D96B38]" strokeWidth={1.75} />
-                        <span>{chip}</span>
-                      </button>
-                    );
-                  })}
+                  {renderPlanGateBanner() && <div className="w-full max-w-2xl">{renderPlanGateBanner()}</div>}
+                  {renderQuotaEmptyBanner()}
                 </div>
               </div>
 
@@ -574,31 +562,35 @@ export function CompanionChatCard({
             />
           )}
 
-          {/* Bottom Composer (pinned on mobile always, pinned on desktop when chat has messages) */}
-          <div className={`${isEmptyStage ? 'lg:hidden' : ''} shrink-0 space-y-2 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:border-t lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:pb-0`}>
-            {renderPlanGateBanner()}
+          {/* Pinned Bottom Composer (ALWAYS visible above footer on 1280×720, 1366×768, 1440×900, and Mobile) */}
+          <div className="shrink-0 space-y-2 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] lg:border-t lg:border-[var(--border-hairline)] lg:bg-[var(--bg-surface)] lg:pb-1">
+            {!isEmptyStage && renderPlanGateBanner()}
             <AgentActionReceipt receipt={visibleReceipt} disabled={isAgentExecuting} onUndo={() => void handleUndo()} onViewSchedule={onViewSchedule} />
 
             {showChips ? (
               <div className="no-scrollbar -mx-1 flex flex-nowrap items-center gap-1.5 overflow-x-auto px-1 pb-0.5 lg:flex-wrap lg:overflow-x-visible" aria-label={cCopy.chipsAria}>
-                {professionMeta.promptChips.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    disabled={isAgentExecuting}
-                    onClick={() => void sendText(chip)}
-                    className="min-h-[34px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {chip}
-                  </button>
-                ))}
+                {professionMeta.promptChips.map((chip, idx) => {
+                  const ChipIcon = CHIP_ICONS[idx % CHIP_ICONS.length];
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={isAgentExecuting}
+                      onClick={() => void sendText(chip)}
+                      className="inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-left text-[11.5px] font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <ChipIcon className="h-3 w-3 shrink-0 text-[#D96B38]" strokeWidth={1.75} />
+                      <span>{chip}</span>
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowChipsOverride(true)}
-                  className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B38] hover:underline"
+                  className="inline-flex min-h-[26px] cursor-pointer items-center gap-1 text-[11px] font-semibold text-[#D96B38] hover:underline"
                 >
                   <Sparkles className="h-3 w-3" />
                   <span>{cCopy.chipsAria}</span>

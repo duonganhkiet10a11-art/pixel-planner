@@ -48,7 +48,7 @@ export function dispatchInAppNudge(title: string, body: string, task?: Task): vo
 }
 
 function buildShiftEncouragement(settings: UserSetting, phase: 'start' | 'end'): { title: string; body: string } {
-  const ai = settings.companionName?.trim() || 'Claude';
+  const ai = settings.companionName?.trim() || 'Minh';
   const cross = isCrossMidnightShift(settings.workStartHour, settings.workEndHour);
   if (phase === 'start') {
     return {
@@ -107,7 +107,7 @@ export function useWorkReminderNudge(tasks: Task[], settings: UserSetting, today
           const key = `task:${t.id}:${today}:${t.dueTime}`;
           if (!sent.has(key)) {
             markKeySent(key);
-            const ai = settings.companionName?.trim() || 'Claude';
+            const ai = settings.companionName?.trim() || 'Minh';
             triggerNudge(
               `Đến giờ (${t.dueTime}): ${t.title}`,
               `${ai} nhắc nhẹ: đã đến khung giờ dự kiến — hãy bắt đầu 5 phút đầu tiên thật nhẹ nhàng nhé.`,

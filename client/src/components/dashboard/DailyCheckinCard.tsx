@@ -145,7 +145,7 @@ export function DailyCheckinCard({
     return (
       <div
         data-testid="daily-checkin-badge"
-        className="mb-2 flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 px-3 py-2 text-xs shadow-2xs"
+        className="mb-1.5 flex flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 px-3 py-1.5 text-xs shadow-2xs"
       >
         <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-hidden sm:gap-2">
           <span
@@ -180,7 +180,7 @@ export function DailyCheckinCard({
   return (
     <section
       data-testid="daily-checkin-card"
-      className="mb-2 flex flex-col gap-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 p-3 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
+      className="mb-1.5 flex flex-col gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 px-3 py-2 shadow-2xs sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +203,7 @@ export function DailyCheckinCard({
             disabled={savingLevel !== null}
             data-attr={`checkin-energy-${id.toLowerCase()}`}
             onClick={() => void handleSelectEnergy(id)}
-            className={`flex min-h-[42px] cursor-pointer flex-col items-center justify-center rounded-xl border px-2.5 py-1.5 text-center transition-colors ${
+            className={`flex min-h-[36px] cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-1 text-center transition-colors ${
               state.dailyEnergyLevel === id
                 ? 'border-[#D96B38] bg-[#D96B38]/10 text-[var(--text-primary)]'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-border)]'

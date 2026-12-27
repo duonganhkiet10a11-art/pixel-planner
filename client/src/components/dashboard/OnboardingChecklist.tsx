@@ -61,7 +61,7 @@ export function OnboardingChecklist({
   return (
     <section
       data-testid="onboarding-checklist"
-      className="mb-3 rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-3.5 shadow-2xs"
+      className="mb-2 rounded-2xl border border-[var(--accent-border)] bg-[var(--bg-surface)] px-3 py-2 shadow-2xs"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">

@@ -227,8 +227,8 @@ export function inferProfessionTaskMeta(title: string, profile?: UserProfileCont
 
 export function buildDynamicSystemPrompt(_vibe?: string, profile?: UserProfileContext): string {
   const meta = getProfessionMeta(profile);
-  const name = profile?.companionName?.trim() || 'Claude';
-  const persona = profile?.companionPersona?.trim() || 'Điềm tĩnh chuẩn Claude';
+  const name = profile?.companionName?.trim() || 'Minh';
+  const persona = profile?.companionPersona?.trim() || 'Điềm tĩnh & Chuyên sâu';
   const addressing = profile?.userAddressing?.trim() || 'Mình – Bạn';
   const energyMap: Record<string, string> = { MORNING: 'Buổi sáng', AFTERNOON: 'Buổi chiều', EVENING: 'Buổi tối', NIGHT_OWL: 'Ban đêm' };
   const breakMap: Record<string, string> = { POMODORO_25_5: 'Pomodoro 25/5', DEEP_50_10: 'Deep Work 50/10', FLEXIBLE: 'Linh hoạt' };

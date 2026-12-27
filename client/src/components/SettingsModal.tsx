@@ -77,7 +77,7 @@ export function SettingsModal({
         {/* Custom AI Companion Persona */}
         <div>
           <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            Phong cách {settings.companionName || 'Claude'}
+            Phong cách {settings.companionName || 'Minh'}
           </h3>
           <div className="grid grid-cols-1 gap-2.5">
             {COMPANION_PERSONA_PRESETS.map((item) => {
